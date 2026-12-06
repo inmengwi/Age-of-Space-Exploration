@@ -1,6 +1,6 @@
 import type { Scene } from '../types';
 
-// Crew conversations (선원과 대화) and travel events.
+// Crew conversations (선원과 대화) and random travel events.
 
 export const TALKS: Scene[] = [
   // ───── 한서윤
@@ -39,7 +39,7 @@ export const TALKS: Scene[] = [
     nodes: {
       a: {
         speaker: 'seoyun',
-        text: '관문을 지난 뒤로 서윤은 말수가 더 줄었다. 오늘은 그녀가 먼저 입을 연다.\n"류 중령 말, 다 사실이에요. 함대가 성운에 들어갔고, 저 혼자 정찰기를 타고 돌아왔어요. 그 뒤로 기억이 군데군데 비어 있어요."',
+        text: '프록시마를 떠난 뒤로 서윤은 말수가 더 줄었다. 오늘은 그녀가 먼저 입을 연다.\n"류 중령 말, 다 사실이에요. 함대가 로스 154로 뛰었고, 저 혼자 정찰기를 타고 돌아왔어요. 그 뒤로 기억이 군데군데 비어 있어요."',
         choices: [
           { text: '"당신이 도망쳤다고는 생각 안 해요."', effect: { affinity: { seoyun: 2 } }, next: 'b' },
           { text: '"기억나는 것만 말해 줘요. 천천히."', effect: { affinity: { seoyun: 1 } }, next: 'c' },
@@ -53,7 +53,7 @@ export const TALKS: Scene[] = [
       },
       c: {
         speaker: 'seoyun',
-        text: '"노래요. 성운에 들어가기 직전에 통신기에서 노래 같은 게 들렸어요. 다들 공격 신호라고 했는데… 저는 그게 무섭지 않았어요."',
+        text: '"노래요. 도약하기 직전에 통신기에서 노래 같은 게 들렸어요. 다들 공격 신호라고 했는데… 저는 그게 무섭지 않았어요."',
         next: 'e',
       },
       d: {
@@ -61,7 +61,7 @@ export const TALKS: Scene[] = [
         text: '서윤의 얼굴이 굳는다. "…네. 그럴 수도 있죠." 그녀는 일어나서 나가 버린다.',
       },
       e: {
-        text: '서윤이 말한다. "함대의 잔해가 성운 남쪽 어딘가에 있을 거예요. 거기 가면 알 수 있을지도 몰라요."',
+        text: '서윤이 말한다. "함대의 잔해는 아직 로스 154에 있을 거예요. 거기 가면 알 수 있을지도 몰라요."',
         effect: { set: ['seoyun_wants_graveyard'] },
       },
     },
@@ -99,7 +99,7 @@ export const TALKS: Scene[] = [
   },
   {
     id: 'talk_miro_2', title: '갚지 못한 것', trigger: 'crew', crew: 'miro',
-    cond: { flag: 'crossed_gate' },
+    cond: { fame: 6 },
     start: 'a',
     nodes: {
       a: {
@@ -153,27 +153,22 @@ export const TALKS: Scene[] = [
     },
   },
   {
-    id: 'talk_elias_2', title: '강 함장의 칩', trigger: 'crew', crew: 'elias',
-    cond: { flag: 'kang_chip' },
+    id: 'talk_elias_2', title: '300년 전의 노래', trigger: 'crew', crew: 'elias',
+    cond: { done: 'kang_buoy' },
     start: 'a',
     nodes: {
       a: {
         speaker: 'elias',
-        text: '"함장님, 끝등불에서 받은 칩 말이에요. 봉인이 에코 구조로 잠겨 있어요. 강 함장님도 에코를 연구하셨나 봐요. 열어 봐도 될까요?"',
+        text: '"함장님, 2017년 메시지 말이에요. 스페인의 음악 축제가 보낸 거였어요. 음악 서른세 곡과, 그걸 해독하는 방법을 담은 튜토리얼. 고작 12광년 떨어진 별에 보낸 첫 편지였죠."',
         choices: [
-          { text: '"부탁해요."', effect: { affinity: { elias: 1 } }, next: 'b' },
-          { text: '"스승의 기록이에요. 같이 열어요."', effect: { affinity: { elias: 2 } }, next: 'b' },
+          { text: '"그 편지를 누군가 엿들었다는 거군요."', effect: { affinity: { elias: 1 } }, next: 'b' },
+          { text: '"우리가 먼저 말을 걸었던 거네요."', effect: { affinity: { elias: 2 } }, next: 'b' },
         ],
       },
       b: {
-        speaker: '강도현 (기록)',
-        text: '칩에서 짧은 메모가 흘러나온다.\n"고래는 노래를 기억하고, 정원은 문법을 기억하고, 등대는 길을 기억한다. 셋을 모두 가진 자만이 에코에 대답할 수 있다."',
-        effect: { set: ['kang_hint'], log: '강 함장의 칩: 고래는 노래를, 정원은 문법을, 등대는 길을 기억한다.' },
-        next: 'c',
-      },
-      c: {
         speaker: 'elias',
-        text: '"노래, 문법, 길…" 엘리아스가 노트에 크게 적는다. "함장님, 이건 지도예요. 해독을 위한 지도."',
+        text: '"네. 그리고 300년 동안 같은 노래로 대답하고 있었던 거예요. 우리가 알아들을 때까지." 엘리아스가 노트에 크게 적는다. "노래, 문법, 길. 이건 해독을 위한 지도예요."',
+        effect: { log: '엘리아스: 에코는 2017년 지구가 보낸 음악 메시지에 대한 300년짜리 대답일지 모른다.' },
       },
     },
   },
@@ -209,12 +204,12 @@ export const TALKS: Scene[] = [
   },
   {
     id: 'talk_noa_2', title: '노래의 주인', trigger: 'crew', crew: 'noa',
-    cond: { visited: 'whales' },
+    cond: { flag: 'key_song' },
     start: 'a',
     nodes: {
       a: {
         speaker: 'noa',
-        text: '"함장님. 고래들이 노래할 때, 나 무섭지 않았어. 오히려 집에 온 것 같았어. 이상하지?"',
+        text: '"함장님. 별이 노래할 때, 나 무섭지 않았어. 오히려 집에 온 것 같았어. 이상하지?"',
         choices: [
           { text: '"이상하지 않아. 너는 그 노래의 주인 같았어."', effect: { affinity: { noa: 2 } }, next: 'b' },
           { text: '"네 노래가 우리를 도와줄지도 몰라."', effect: { affinity: { noa: 1 } }, next: 'b' },
@@ -229,47 +224,6 @@ export const TALKS: Scene[] = [
 ];
 
 export const EVENTS: Scene[] = [
-  // ───── 노아 밀항 (끝등불 이후 첫 항해에 반드시 발생)
-  {
-    id: 'ev_stowaway', title: '화물칸의 밀항자', trigger: 'travel', priority: 10, once: true,
-    cond: { visited: 'lastlight', notCrew: 'noa', notFlag: 'noa_refused' },
-    start: 'a',
-    nodes: {
-      a: {
-        speaker: 'miro',
-        cond: { crew: 'miro' }, elseNext: 'a2',
-        text: '"함장님! 화물칸에 쥐가… 아니, 사람이 있어요!"',
-        next: 'b',
-      },
-      a2: {
-        text: '화물칸에서 덜컹 소리가 난다. 내려가 보니 식량 상자 사이에 누군가 웅크리고 있다.',
-        next: 'b',
-      },
-      b: {
-        speaker: 'noa',
-        text: '열다섯 살쯤 된 소녀가 상자 뒤에서 기어 나온다. 손에는 반쯤 먹은 건빵.\n"나는 노아. 끝등불에서 왔어. 돌려보내도 또 탈 거야. 이 배가 엄마한테 간다는 거 알아."',
-        next: 'c',
-      },
-      c: {
-        speaker: 'noa',
-        text: '"우리 엄마 이름은 하린. 이 배의 의사였어."',
-        choices: [
-          { text: '"…보리 할머니의 손녀구나. 같이 가자."', effect: { recruit: 'noa', affinity: { noa: 2 }, log: '밀항자 노아를 발견했다. 여명호의 옛 의사 하린의 딸이었다. 함께 가기로 했다.' }, next: 'd' },
-          { text: '"위험한 항해야. 대신 내 말은 꼭 들어야 해."', effect: { recruit: 'noa', affinity: { noa: 1 }, log: '밀항자 노아를 승무원으로 받아들였다.' }, next: 'd' },
-          { text: '"다음 항구에서 내려 줄게. 여긴 아이가 올 곳이 아니야."', effect: { set: ['noa_refused'], log: '밀항자 노아를 다음 항구에서 끝등불로 돌려보냈다.' }, next: 'e' },
-        ],
-      },
-      d: {
-        speaker: 'noa',
-        text: '노아의 얼굴이 환해진다. "약속할게! 나 요리도 할 줄 알아. 아, 이 건빵은 미안."',
-      },
-      e: {
-        speaker: 'noa',
-        text: '노아가 아무 말 없이 고개를 끄덕인다. 하지만 눈은 관측창 너머 성운 쪽에서 떨어지지 않는다.',
-      },
-    },
-  },
-
   // ───── 랜덤 항해 사건
   {
     id: 'ev_micrometeor', title: '미세 유성우', trigger: 'travel', weight: 3,
@@ -355,12 +309,11 @@ export const EVENTS: Scene[] = [
     },
   },
   {
-    id: 'ev_flare', title: '태양 플레어', trigger: 'travel', weight: 2,
-    cond: { notFlag: 'crossed_gate' },
+    id: 'ev_flare', title: '항성풍 폭풍', trigger: 'travel', weight: 2,
     start: 'a',
     nodes: {
       a: {
-        text: '태양이 거대한 플레어를 뿜는다. 방사선 경보가 울린다.',
+        text: '도약에서 빠져나오자마자 출발한 별의 코로나 질량 방출이 덮쳐 온다. 방사선 경보가 울린다.',
         choices: [
           { text: '방어막에 전력을 돌린다. (연료 4)', effect: { res: { fuel: -4 } } },
           { text: '그대로 버틴다.', effect: { res: { hull: -8 } } },
@@ -370,7 +323,7 @@ export const EVENTS: Scene[] = [
   },
   {
     id: 'ev_pirate', title: '해적 정찰선', trigger: 'travel', weight: 2,
-    cond: { flag: 'crossed_gate' },
+    cond: { fame: 10 },
     start: 'a',
     nodes: {
       a: {
@@ -388,12 +341,12 @@ export const EVENTS: Scene[] = [
   },
   {
     id: 'ev_signal', title: '희미한 신호', trigger: 'travel', weight: 2,
-    cond: { flag: 'crossed_gate', crew: 'elias' },
+    cond: { crew: 'elias', done: 'mars_academy' },
     start: 'a',
     nodes: {
       a: {
         speaker: 'elias',
-        text: '"함장님, 에코예요! 여기서 더 또렷해요." 엘리아스가 스피커 볼륨을 올린다. 낮고 긴 울림이 함교를 채운다.',
+        text: '"함장님, 에코예요! 도약 중에도 잡혀요." 엘리아스가 스피커 볼륨을 올린다. 낮고 긴 울림이 함교를 채운다.',
         choices: [
           { text: '함께 듣는다.', effect: { affinity: { elias: 1 } }, next: 'b' },
           { text: '"기록해 두고 쉬어요."', effect: {} },
