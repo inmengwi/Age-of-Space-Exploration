@@ -10,6 +10,8 @@ import {
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, BROKER_RATE, ODD_JOB, oddJob, nextLevel,
 } from './state';
 import { StarMap } from './map';
+import { portrait } from './art/portraits';
+import { academyScene, brokerScene, contractsScene, dockScene, marketScene, planetArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
 
 let S: GameState = newGame();
 let view: 'map' | 'station' = 'map';
@@ -19,6 +21,13 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySe
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const paras = (t: string) => t.split('\n').map((l) => `<p>${esc(l) || '&nbsp;'}</p>`).join('');
 const ly1 = (n: number) => n.toFixed(1);
+const hash = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
+/** Face image for a crew id or speaker name; falls back to an initial. */
+const face = (who: string, fallback: string, cls = '') => {
+  const svg = portrait(who);
+  return svg ? `<span class="portrait img ${cls}">${svg}</span>` : `<span class="portrait ${cls}">${esc(fallback)}</span>`;
+};
+const art = (svg: string, cls = '') => `<div class="card-art ${cls}">${svg}</div>`;
 
 $('#app').innerHTML = `
 <div class="shell">
@@ -161,7 +170,7 @@ function renderCrew() {
     if (!aboard(S, id)) return '<div class="crew-card empty"><span class="portrait">?</span><div><b>빈 자리</b><small>아직 만나지 못한 동료</small></div></div>';
     const c = CREW[id];
     return `<button class="crew-card" data-crew="${id}" style="--c:${c.color}">
-      <span class="portrait">${c.portrait}</span>
+      ${face(id, c.portrait)}
       <div><b>${c.name}</b><small>${c.role} · ${esc(c.perk)}</small>${trustPips(S.affinity[id])}</div>
       ${crewTalk(S, id) ? '<span class="talk-dot">대화</span>' : ''}
     </button>`;
@@ -197,11 +206,11 @@ function toast(items: string[]) {
 function speakerHtml(node: SceneNode) {
   if (!node.speaker) return '';
   const c = CREW[node.speaker as CrewId];
-  if (c) return `<div class="speaker" style="--c:${c.color}"><span class="portrait">${c.portrait}</span><b>${c.name}</b><small>${c.role}</small></div>`;
-  return `<div class="speaker other"><span class="portrait">${esc(node.speaker.slice(0, 1))}</span><b>${esc(node.speaker)}</b></div>`;
+  if (c) return `<div class="speaker" style="--c:${c.color}">${face(node.speaker, c.portrait, 'talk')}<b>${c.name}</b><small>${c.role}</small></div>`;
+  return `<div class="speaker other">${face(node.speaker, node.speaker.slice(0, 1), 'talk')}<b>${esc(node.speaker)}</b></div>`;
 }
 
-function playScene(sc: Scene, prefix = ''): Promise<void> {
+function playScene(sc: Scene, prefix = '', picture = ''): Promise<void> {
   return new Promise((resolve) => {
     busy = true;
     markDone(S, sc);
@@ -230,6 +239,7 @@ function playScene(sc: Scene, prefix = ''): Promise<void> {
         : `<button class="choice cont" data-cont="1">${node.next ? '계속' : '닫기'} ▸</button>`;
       box.innerHTML = `<div class="dialogue">
         <div class="scene-title">${esc(prefix)}${esc(sc.title)}</div>
+        ${picture && id === sc.start ? art(picture, 'wide') : ''}
         ${speakerHtml(node)}
         <div class="text">${paras(node.text)}</div>
         ${notes.length ? `<div class="notes">${notes.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
@@ -250,8 +260,8 @@ function playScene(sc: Scene, prefix = ''): Promise<void> {
 }
 
 /** One-node informational popup through the dialogue box. */
-function notice(title: string, text: string, notes: string[] = []): Promise<void> {
-  return playScene({ id: `_n${Date.now()}`, title, trigger: 'travel', once: false, start: 'a', nodes: { a: { text } } }).then(() => toast(notes));
+function notice(title: string, text: string, notes: string[] = [], picture = ''): Promise<void> {
+  return playScene({ id: `_n${Date.now()}`, title, trigger: 'travel', once: false, start: 'a', nodes: { a: { text } } }, '', picture).then(() => toast(notes));
 }
 
 async function playAll(scenes: Scene[]) {
@@ -312,7 +322,7 @@ async function doSurvey(body: string) {
   const notes = survey(S, body);
   save(S);
   refresh();
-  await notice(`탐사 보고 · ${b.name}`, `${b.facts}\n\n현장 기록: ${b.note}`, notes);
+  await notice(`탐사 보고 · ${b.name}`, `${b.facts}\n\n현장 기록: ${b.note}`, notes, planetArt(b.kind, hash(b.id)));
   await playAll(surveyScenes(S, body));
   await afterScenes();
 }
@@ -385,34 +395,39 @@ function renderStation() {
   }).join('') : '';
 
   $('#station').innerHTML = `
+    <div class="port-banner">${stationExterior(st.economy, FACTIONS[st.faction].color, hash(body.id))}</div>
     <div class="port-head">
       <div><h2>${esc(st.name)}</h2> <span class="tag" style="--c:${FACTIONS[st.faction].color}">${FACTIONS[st.faction].name}</span> <span class="tag">${ECON[st.economy].name}</span>
       <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p></div>
       <button class="primary" id="btn-undock">항성도로 ▸</button>
     </div>
-    ${news.length ? `<div class="port-news"><h3>정거장 소식</h3>${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)}</button>`).join('')}</div>` : ''}
+    ${news.length ? `<div class="port-news card">${art(tavernScene(), 'side')}<div><h3>정거장 소식 · 주점</h3>${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)}</button>`).join('')}</div></div>` : ''}
     <div class="port-grid">
       <div class="card">
-        <h3>보급소</h3>
+        ${art(supplyScene())}<h3>보급소</h3>
         <div class="row"><span>연료 <small>${PRICES.fuel}/단위</small></span><span class="btns"><button data-fuel="10" ${fuelNeed < 1 ? 'disabled' : ''}>+10</button><button data-fuel="${fuelNeed}" ${fuelNeed < 1 ? 'disabled' : ''}>가득 (${fuelNeed * PRICES.fuel})</button></span></div>
         <div class="row"><span>식량 <small>${PRICES.food}/단위</small></span><span class="btns"><button data-food="20" ${foodNeed < 1 ? 'disabled' : ''}>+20</button><button data-food="${foodNeed}" ${foodNeed < 1 ? 'disabled' : ''}>가득 (${foodNeed * PRICES.food})</button></span></div>
         <div class="row"><span>선체 수리 <small>${PRICES.repair}/포인트</small></span><span class="btns"><button data-repair="1" ${repairNeed < 1 ? 'disabled' : ''}>전부 (${repairNeed * PRICES.repair})</button></span></div>
-        <div class="row"><span>부두 일거리 <small>${ODD_JOB.days}일</small></span><span class="btns"><button data-job="1">짐 나르기 (+${ODD_JOB.pay})</button></span></div>
         <p class="hint">하루에 식량 ${foodPerDay(S)}. 도약 연료는 거리 1광년마다 약 1.2${aboard(S, 'miro') ? ' (미로 덕분에 20% 절약)' : ''}.</p>
       </div>
+      <div class="card">
+        ${art(dockScene())}<h3>부두 일거리</h3>
+        <p>돈이 떨어졌을 때 하역장에서 짐을 나르면 품삯을 받을 수 있다.</p>
+        <div class="row"><span>짐 나르기 <small>${ODD_JOB.days}일</small></span><span class="btns"><button data-job="1">일하기 (+${ODD_JOB.pay})</button></span></div>
+      </div>
       ${st.services.includes('contracts') ? `<div class="card">
-        <h3>의뢰 게시판</h3>
+        ${art(contractsScene())}<h3>의뢰 게시판</h3>
         ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}</small></div><button data-accept="${k.id}">맡기</button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
       </div>` : ''}
       <div class="card">
-        <h3>교역소</h3>
+        ${art(marketScene())}<h3>교역소</h3>
         ${rows ? `<table class="market"><thead><tr><th>품목</th><th class="num">살 때</th><th class="num">팔 때</th><th class="num">보유</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="hint">거래할 물건이 없다.</p>'}
         <p class="hint">시세는 정거장 경제와 날짜에 따라 변한다. 초록은 싸고 빨강은 비싸다.</p>
       </div>
-      ${st.services.includes('shipyard') ? `<div class="card"><h3>조선소</h3>${ups}${aboard(S, 'miro') && S.affinity.miro >= 4 ? '<p class="hint">미로가 흥정해서 20% 할인 중.</p>' : ''}</div>` : ''}
-      ${st.services.includes('academy') ? `<div class="card"><h3>학회 창구</h3>
+      ${st.services.includes('shipyard') ? `<div class="card">${art(shipyardScene())}<h3>조선소</h3>${ups}${aboard(S, 'miro') && S.affinity.miro >= 4 ? '<p class="hint">미로가 흥정해서 20% 할인 중.</p>' : ''}</div>` : ''}
+      ${st.services.includes('academy') ? `<div class="card">${art(academyScene())}<h3>학회 창구</h3>
         ${S.dataUnsold ? `<p>팔지 않은 탐사 자료: <b>${S.dataUnsold}</b> 크레딧어치</p><button class="primary" id="btn-sell-data">자료 넘기기</button>` : '<p class="hint">넘길 탐사 자료가 없다. 아직 아무도 탐사하지 않은 천체를 찾아가 보자.</p>'}
-      </div>` : S.dataUnsold ? `<div class="card"><h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(BROKER_RATE * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * BROKER_RATE)})</button><p class="hint">학회가 있는 곳: 화성, 에리다니 연구소, 끝등불.</p></div>` : ''}
+      </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(BROKER_RATE * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * BROKER_RATE)})</button><p class="hint">학회가 있는 곳: 화성, 에리다니 연구소, 끝등불.</p></div>` : ''}
     </div>`;
 
   const P = $('#station');
@@ -503,7 +518,7 @@ function openModal(html: string) {
 function openBody(id: string) {
   const b = BODY_BY_ID[id];
   const surveyed = S.surveyed.includes(id);
-  openModal(`<h2>${esc(b.name)}</h2><p class="meta">${KIND_NAME[b.kind]} · ${esc(SYSTEM_BY_ID[SYSTEM_OF[id]].name)}</p>
+  openModal(`${art(planetArt(b.kind, hash(b.id)), 'wide')}<h2>${esc(b.name)}</h2><p class="meta">${KIND_NAME[b.kind]} · ${esc(SYSTEM_BY_ID[SYSTEM_OF[id]].name)}</p>
     ${surveyed ? `<p>${esc(b.facts)}</p><p class="note">현장 기록: ${esc(b.note)}</p>` : `<p class="hint">아직 탐사하지 않았다. 탐사하면 이 천체에 대해 알려진 사실과 현장 기록이 남는다. 예상 자료 가치 ${surveyValue(S, b)} 크레딧.</p>`}
     ${b.station ? `<p class="meta">${esc(b.station.name)}: ${esc(b.station.desc)}</p>` : ''}`);
 }
@@ -512,7 +527,7 @@ function openCrew(id: CrewId) {
   const c = CREW[id];
   const talk = crewTalk(S, id);
   openModal(`<div class="crew-detail" style="--c:${c.color}">
-    <span class="portrait big">${c.portrait}</span>
+    ${face(id, c.portrait, 'big')}
     <div><h2>${c.name}</h2><p class="role">${c.role} · ${esc(c.perk)}</p><p>신뢰 ${trustPips(S.affinity[id])}</p></div>
   </div>
   <p class="bio">${esc(c.bio)}</p>
@@ -592,7 +607,7 @@ function openEnding() {
     <h2>${opened ? '문이 열렸다' : '대답은 아직'}</h2>
     <p>${opened ? '당신의 대답에 고리가 응답했고, 은하의 항로도가 열렸다. 대우주항해시대의 첫 페이지에 여명호의 이름이 적혔다.' : '고리는 열리지 않았지만, 저 너머에서 누군가 듣고 있다는 것을 알았다. 노래와 문법을 모두 갖춘다면 다른 결말을 볼 수 있을지도 모른다.'}</p>
     <div class="ending-stats"><div><b>${S.day}</b><small>항해 일수</small></div><div><b>${S.visited.length}</b><small>방문한 별</small></div><div><b>${S.surveyed.length}</b><small>탐사한 천체</small></div><div><b>${S.fame}</b><small>명성</small></div></div>
-    <ul class="ending-crew">${CREW_ORDER.filter((id) => aboard(S, id)).map((id) => `<li style="--c:${CREW[id].color}"><span class="portrait">${CREW[id].portrait}</span>${CREW[id].name} ${trustPips(S.affinity[id])}</li>`).join('')}</ul>
+    <ul class="ending-crew">${CREW_ORDER.filter((id) => aboard(S, id)).map((id) => `<li style="--c:${CREW[id].color}">${face(id, CREW[id].portrait)}${CREW[id].name} ${trustPips(S.affinity[id])}</li>`).join('')}</ul>
     <p class="hint">계속 항해하며 남은 별과 천체를 채워 볼 수 있습니다. 2장은 준비 중입니다.</p>
   </div>`);
 }
