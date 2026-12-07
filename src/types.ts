@@ -5,7 +5,9 @@ export type CrewId = 'seoyun' | 'miro' | 'elias' | 'noa';
 export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate';
 export type ResourceId = 'credits' | 'fuel' | 'food' | 'hull';
 export type GoodId = 'water' | 'alloy' | 'medicine' | 'electronics' | 'he3' | 'relic';
-export type UpgradeId = 'drive' | 'tank' | 'cargo' | 'sensor' | 'hull';
+export type UpgradeId = 'drive' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'arms';
+/** A unit in tactical battles: the captain or a crew member. */
+export type UnitKey = 'captain' | CrewId;
 export type Economy = 'core' | 'mining' | 'agri' | 'research' | 'frontier';
 
 /** A condition that must hold for a choice, scene or event to be available. */
@@ -22,6 +24,8 @@ export interface Cond {
   done?: string; // scene already played
   fame?: number; // fame at least
   upgrade?: { id: UpgradeId; min: number };
+  cargo?: GoodId; // holding at least one
+  rep?: { id: FactionId; min?: number; max?: number };
 }
 
 /** State changes applied when a choice is picked or a node is shown. */
@@ -47,6 +51,9 @@ export interface Choice {
   lockedHint?: string; // shown greyed out with this hint when cond fails
   effect?: Effect;
   next?: string;
+  /** Starts a tactical battle (id in data/battles). Continues at `next` on victory, `lose` on defeat. */
+  battle?: string;
+  lose?: string;
 }
 
 export interface SceneNode {
@@ -136,11 +143,12 @@ export interface Discovery {
 
 export interface Contract {
   id: string;
-  kind: 'cargo' | 'passenger' | 'survey';
+  kind: 'cargo' | 'passenger' | 'survey' | 'bounty';
   title: string;
   from: string; // station body id
   to?: string; // destination station body id (cargo/passenger)
   body?: string; // body to survey
+  system?: string; // bounty: star system of the hideout
   units?: number;
   reward: number;
   deadline: number; // day
@@ -171,4 +179,6 @@ export interface GameState {
   journal: { day: number; text: string }[];
   chapterEnded: boolean;
   seq: number;
+  /** Battle levels and experience of the captain and crew. */
+  lv: Record<UnitKey, { lv: number; xp: number }>;
 }

@@ -4,8 +4,9 @@ import { DISCOVERIES, ECON, FACTIONS, GOODS, RANKS, UPGRADES } from './data/econ
 import { BODY_BY_ID, STATIONS, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears } from './data/stars';
 import { STORY } from './data/story';
 import { EVENTS, TALKS } from './data/talks';
+import { FIGHTS } from './data/fights';
 
-export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS];
+export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
 
 const SAVE_KEY = 'aose-save-v2';
@@ -19,7 +20,7 @@ export function newGame(): GameState {
     lastStation: 'luna',
     res: { credits: 800, fuel: 30, food: 60, hull: 100 },
     cargo: { water: 0, alloy: 0, medicine: 0, electronics: 0, he3: 0, relic: 0 },
-    up: { drive: 0, tank: 0, cargo: 0, sensor: 0, hull: 0 },
+    up: { drive: 0, tank: 0, cargo: 0, sensor: 0, hull: 0, arms: 0 },
     crew: [],
     affinity: { seoyun: 0, miro: 0, elias: 0, noa: 0 },
     rep: { earth: 0, mars: 0, jupiter: 0, pirate: 0 },
@@ -35,6 +36,7 @@ export function newGame(): GameState {
     journal: [],
     chapterEnded: false,
     seq: 1,
+    lv: { captain: { lv: 1, xp: 0 }, seoyun: { lv: 1, xp: 0 }, miro: { lv: 1, xp: 0 }, elias: { lv: 1, xp: 0 }, noa: { lv: 1, xp: 0 } },
   };
 }
 
@@ -51,7 +53,12 @@ export function load(): GameState | null {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
-    return s.version === 2 ? s : null;
+    if (s.version !== 2) return null;
+    // saves from before battles existed
+    const fresh = newGame();
+    s.up.arms ??= 0;
+    s.lv ??= fresh.lv;
+    return s;
   } catch {
     return null;
   }
@@ -88,6 +95,8 @@ export function check(s: GameState, c?: Cond): boolean {
   if (c.done && !s.scenesDone.includes(c.done)) return false;
   if (c.fame !== undefined && s.fame < c.fame) return false;
   if (c.upgrade && s.up[c.upgrade.id] < c.upgrade.min) return false;
+  if (c.cargo && s.cargo[c.cargo] < 1) return false;
+  if (c.rep && ((c.rep.min !== undefined && s.rep[c.rep.id] < c.rep.min) || (c.rep.max !== undefined && s.rep[c.rep.id] > c.rep.max))) return false;
   return true;
 }
 
@@ -385,6 +394,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
   const targets = Object.values(BODY_BY_ID).filter(
     (x) => !x.station && !s.surveyed.includes(x.id) && SYSTEM_OF[x.id] !== 'trappist1' && lightYears(here, SYSTEM_OF[x.id]) <= 13,
   );
+  const hideouts = SYSTEMS.filter((x) => x.id !== here && x.id !== 'trappist1' && x.id !== 'sol' && !x.bodies.some((b) => b.station) && lightYears(here, x.id) <= 12).map((x) => x.id);
   for (let i = 0; i < 3; i++) {
     const roll = r();
     const id = `c${s.seq++}`;
@@ -405,6 +415,15 @@ export function contractBoard(s: GameState, station: string): Contract[] {
         title: `승객 수송 → ${BODY_BY_ID[to].station!.name}`,
         reward: Math.round(110 + ly * 65), deadline: s.day + Math.round(12 + ly * 2.5),
       });
+    } else if (roll > 0.86 && hideouts.length) {
+      const sys = hideouts[Math.floor(r() * hideouts.length)];
+      const ly = lightYears(here, sys);
+      const name = BOUNTY_NAMES[Math.floor(r() * BOUNTY_NAMES.length)];
+      list.push({
+        id, kind: 'bounty', from: station, system: sys, faction: st.faction,
+        title: `현상금: 해적 두목 「${name}」 (${SYSTEM_BY_ID[sys].name})`,
+        reward: Math.round(280 + ly * 40 + s.fame * 4), deadline: s.day + Math.round(25 + ly * 3),
+      });
     } else if (targets.length) {
       const t = targets[Math.floor(r() * targets.length)];
       const ly = lightYears(here, SYSTEM_OF[t.id]);
@@ -417,6 +436,16 @@ export function contractBoard(s: GameState, station: string): Contract[] {
   }
   s.board[station] = { day: s.day, list };
   return list;
+}
+
+const BOUNTY_NAMES = ['붉은 송곳니', '검은 갈매기', '외눈 하탄', '녹슨 닻', '유령 바란', '쇳소리 무겸', '늪의 오르카'];
+
+/** A bounty contract whose hideout is in the current system. */
+export const bountyHere = (s: GameState) => s.contracts.find((c) => c.kind === 'bounty' && c.system === s.system);
+
+export function completeBounty(s: GameState, c: Contract): string[] {
+  s.contracts = s.contracts.filter((x) => x !== c);
+  return payContract(s, c);
 }
 
 export function acceptContract(s: GameState, station: string, id: string): string | undefined {

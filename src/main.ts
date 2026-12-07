@@ -1,5 +1,5 @@
 import './style.css';
-import type { Body, CrewId, GameState, GoodId, Scene, SceneNode, UpgradeId } from './types';
+import type { Body, Contract, CrewId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
 import { CREW, CREW_ORDER, CAPTAIN_NAME } from './data/crew';
 import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
 import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears } from './data/stars';
@@ -7,8 +7,10 @@ import {
   aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canBuyGood, canJump, caps, cargoFree, cargoUsed, check, clearSave,
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
-  survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, BROKER_RATE, ODD_JOB, oddJob, nextLevel,
+  survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, BROKER_RATE, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
 } from './state';
+import { type BattleOpts, runBattle } from './battle/ui';
+import { CLASSES, MAX_LEVEL, SKILLS, XP_PER_LEVEL, statsAt } from './battle/units';
 import { StarMap } from './map';
 import { portrait } from './art/portraits';
 import { academyScene, brokerScene, contractsScene, dockScene, marketScene, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
@@ -160,9 +162,16 @@ function renderContracts() {
   }
   $('#contracts').innerHTML = `<h3>맡은 의뢰</h3><ul class="contracts">${S.contracts.map((c) => {
     const left = c.deadline - S.day;
-    const where = c.kind === 'survey' ? SYSTEM_BY_ID[SYSTEM_OF[c.body!]].name : SYSTEM_BY_ID[SYSTEM_OF[c.to!]].name;
-    return `<li><b>${esc(c.title)}</b><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span></small></li>`;
+    const where = c.kind === 'survey' ? SYSTEM_BY_ID[SYSTEM_OF[c.body!]].name : c.kind === 'bounty' ? SYSTEM_BY_ID[c.system!].name : SYSTEM_BY_ID[SYSTEM_OF[c.to!]].name;
+    const raid = c.kind === 'bounty' && c.system === S.system ? `<button class="danger block" data-raid="${c.id}">은신처 습격</button>` : '';
+    return `<li><b>${esc(c.title)}</b><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span></small>${raid}</li>`;
   }).join('')}</ul>`;
+  $('#contracts').querySelectorAll<HTMLButtonElement>('[data-raid]').forEach((b) => (b.onclick = async () => {
+    const c = S.contracts.find((x) => x.id === b.dataset.raid);
+    if (!c || busy) return;
+    await bountyRaid(c);
+    await afterScenes();
+  }));
 }
 
 function trustPips(v: number) {
@@ -170,18 +179,23 @@ function trustPips(v: number) {
   return `<span class="pips">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(5 - n)}</span>`;
 }
 
+const lvBadge = (k: UnitKey) => `<span class="lv-badge" title="전투 레벨">Lv ${S.lv[k].lv}</span>`;
+
 function renderCrew() {
   const order = [...CREW_ORDER.filter((id) => aboard(S, id)), ...CREW_ORDER.filter((id) => !aboard(S, id))];
-  $('#crew').innerHTML = `<h3>여명호 승무원</h3>${order.map((id) => {
+  const captain = `<button class="crew-card" data-captain="1" style="--c:#ffd38a">${face('hero', '함')}
+    <div><b>${CAPTAIN_NAME} <small class="inline">(당신)</small></b><small>${esc(CLASSES.captain.role)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
+  $('#crew').innerHTML = `<h3>여명호 승무원</h3>${captain}${order.map((id) => {
     if (!aboard(S, id)) return '<div class="crew-card empty"><span class="portrait">?</span><div><b>빈 자리</b><small>아직 만나지 못한 동료</small></div></div>';
     const c = CREW[id];
     return `<button class="crew-card" data-crew="${id}" style="--c:${c.color}">
       ${face(id, c.portrait)}
       <div><b>${c.name}</b><small>${c.role} · ${esc(c.perk)}</small>${trustPips(S.affinity[id])}</div>
-      ${crewTalk(S, id) ? '<span class="talk-dot">대화</span>' : ''}
+      ${crewTalk(S, id) ? '<span class="talk-dot">대화</span>' : ''}${lvBadge(id)}
     </button>`;
   }).join('')}`;
   $('#crew').querySelectorAll<HTMLButtonElement>('[data-crew]').forEach((b) => (b.onclick = () => openCrew(b.dataset.crew as CrewId)));
+  $('#crew').querySelector<HTMLButtonElement>('[data-captain]')!.onclick = openCaptain;
 }
 
 function refresh() {
@@ -217,7 +231,11 @@ function speakerHtml(node: SceneNode) {
   return `<div class="speaker other">${face(node.speaker, node.speaker.slice(0, 1), 'talk')}<b>${esc(node.speaker)}</b></div>`;
 }
 
-function playScene(sc: Scene, prefix = '', picture = ''): Promise<void> {
+/** Result of the last battle a scene choice started (bounty raids read it). */
+type BattleResult = { id: string; win: boolean };
+let lastBattle: BattleResult | null = null;
+
+function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts = {}): Promise<void> {
   return new Promise((resolve) => {
     busy = true;
     markDone(S, sc);
@@ -253,10 +271,19 @@ function playScene(sc: Scene, prefix = '', picture = ''): Promise<void> {
         <div class="choices">${choiceHtml}</div>
       </div>`;
       box.querySelectorAll<HTMLButtonElement>('.choice').forEach((b) => {
-        b.onclick = () => {
+        b.onclick = async () => {
           if (b.dataset.cont) return show(node.next);
           const ch = visible[Number(b.dataset.i)];
           toast(apply(S, ch.effect));
+          if (ch.battle) {
+            box.hidden = true;
+            const o = await runBattle(S, ch.battle, battleOpts);
+            lastBattle = { id: ch.battle, win: o.win };
+            box.hidden = false;
+            save(S);
+            refresh();
+            return show(o.win ? ch.next : (ch.lose ?? ch.next));
+          }
           show(ch.next);
         };
       });
@@ -306,7 +333,35 @@ async function doJump(id: string) {
   if (event) await playScene(event, '도약 중 · ');
   if (S.res.hull <= 0) return afterScenes();
   await playAll(arrivalScenes(S));
+  const bounty = bountyHere(S);
+  if (bounty && S.res.hull > 0) await bountyRaid(bounty);
   await afterScenes();
+}
+
+/** A bounty target hides in this system: raid now or come back later. */
+async function bountyRaid(c: Contract) {
+  const name = c.title.match(/「(.+?)」/)?.[1] ?? '해적 두목';
+  lastBattle = null;
+  await playScene({
+    id: `_bounty${Date.now()}`, title: `현상범의 은신처 · ${SYSTEM_BY_ID[S.system].name}`, trigger: 'arrive', once: false, start: 'a',
+    nodes: {
+      a: {
+        text: `센서에 희미한 신호가 걸렸다. 현상금이 걸린 해적 두목 「${name}」 일당이 이 항성계의 바위 그늘에 숨어 있다.\n은신처 입구는 하나뿐이다. 지금 들이치면 놓치지 않는다. 대신 녀석들도 목숨을 걸고 싸울 것이다.`,
+        choices: [
+          { text: '은신처를 습격한다', battle: 'bounty', next: 'win', lose: 'lose' },
+          { text: '아직은 때가 아니다 (의뢰 기한 안에 다시 오면 된다)' },
+        ],
+      },
+      win: { text: `「${name}」이(가) 무기를 내려놓았다. 일당을 묶어 화물칸에 가두고 의뢰를 맡긴 정거장에 연락하자, 현상금이 곧바로 송금되었다.` },
+      lose: { text: `「${name}」 일당의 반격이 매서웠다. 간신히 여명호로 물러났다. 의뢰 기한이 남아 있다면 숨을 고르고 다시 도전할 수 있다.` },
+    },
+  }, '', '', { bossName: name });
+  const fought = lastBattle as BattleResult | null; // set by the scene's battle choice
+  if (fought?.win && S.contracts.includes(c)) {
+    toast(completeBounty(S, c));
+    save(S);
+    refresh();
+  }
 }
 
 async function doMove(body: string) {
@@ -538,6 +593,7 @@ function openCrew(id: CrewId) {
     <div><h2>${c.name}</h2><p class="role">${c.role} · ${esc(c.perk)}</p><p>신뢰 ${trustPips(S.affinity[id])}</p></div>
   </div>
   <p class="bio">${esc(c.bio)}</p>
+  ${battleSheet(id)}
   ${talk ? `<button class="primary" id="btn-talk">이야기 나누기: ${esc(talk.title)}</button>` : '<p class="hint">지금은 특별히 나눌 이야기가 없다. 함께 항해하다 보면 마음을 열지도 모른다.</p>'}`);
   $('#btn-talk')?.addEventListener('click', async () => {
     $('#modal').hidden = true;
@@ -545,6 +601,30 @@ function openCrew(id: CrewId) {
     await playScene(talk);
     await afterScenes();
   });
+}
+
+/** Battle level, stats and skill for the crew and captain modals. */
+function battleSheet(k: UnitKey) {
+  const rec = S.lv[k];
+  const st = statsAt(k, rec.lv, S.up.arms);
+  const cls = CLASSES[k];
+  const sk = cls.skill ? SKILLS[cls.skill] : undefined;
+  const pct = rec.lv >= MAX_LEVEL ? 100 : Math.round((rec.xp / XP_PER_LEVEL) * 100);
+  return `<div class="sheet"><h3>전투 능력 · Lv ${rec.lv}${rec.lv >= MAX_LEVEL ? ' (최고)' : ` · 경험치 ${rec.xp}/${XP_PER_LEVEL}`}</h3>
+    <span class="bar xp"><i style="width:${pct}%"></i></span>
+    <div class="sheet-stats"><span>체력 <b>${st.hp}</b></span><span>공격 <b>${st.atk}</b></span><span>방어 <b>${st.def}</b></span><span>이동 <b>${st.mov}</b></span>
+      <span>사거리 <b>${st.rmin === st.rmax ? st.rmax : `${st.rmin}~${st.rmax}`}</b></span><span>명중 <b>${st.acc}</b></span><span>회피 <b>${st.eva}</b></span></div>
+    <p class="hint">${esc(cls.role)}${sk ? ` · 기술 <b>${sk.name}</b>: ${esc(sk.desc)}` : ''}${S.up.arms ? ` · 장비 「${UPGRADES.arms.levels[S.up.arms].label}」 적용 중` : ''}</p></div>`;
+}
+
+function openCaptain() {
+  openModal(`<div class="crew-detail" style="--c:#ffd38a">
+    ${face('hero', '함', 'big')}
+    <div><h2>${CAPTAIN_NAME}</h2><p class="role">여명호의 주인 · 지휘관</p></div>
+  </div>
+  <p class="bio">빚을 내어 산 낡은 탐사선 한 척과, 별지도의 빈칸을 채우겠다는 고집. 싸움은 피할 수 있으면 피하지만, 동료가 위험하면 맨 앞에 선다.</p>
+  ${battleSheet('captain')}
+  <p class="hint">전투에서 싸우면 경험치가 쌓여 레벨이 오른다. 조선소의 「승무원 장비」 개조는 모두의 체력, 공격, 방어를 올려 준다.</p>`);
 }
 
 type JTab = 'log' | 'codex' | 'stars' | 'rep';
@@ -596,6 +676,8 @@ function openHowTo() {
       <li>정거장의 <b>의뢰 게시판</b>, <b>교역소</b> 시세 차익, 탐사 자료로 돈을 벌어 <b>조선소</b>에서 엔진과 탱크를 개조하면 더 먼 별에 닿는다.</li>
       <li>이야기는 별과 행성 곳곳에 숨어 있다. "이야기 실마리"에 들은 소문이 쌓이고, 어떤 순서로 찾아도 된다.</li>
       <li>동료마다 능력이 있다. 승무원 카드에 <b>대화</b>가 뜨면 이야기를 나눠 보자.</li>
+      <li>항로에는 위험이 있다. 해적의 습격, 연합 검문, 난파선의 경비 드론, 유적의 파수꾼, 주점의 시비… 몇몇 선택은 <b>전투</b>로 이어진다. 격자 위에서 동료를 한 명씩 움직이는 턴제 전투이며, 엄폐물 뒤에 서면 덜 맞고 동료마다 고유 기술이 있다. 이기면 동료들의 레벨이 오른다.</li>
+      <li>의뢰 게시판의 <b>현상금</b> 의뢰는 해적 두목이 숨은 항성계로 가서 은신처를 습격하면 끝난다.</li>
     </ul>`);
 }
 
@@ -672,7 +754,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // exposed for automated play-testing
-(window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, map, lightYears, refresh, art: { supplyScene, dockScene, contractsScene, marketScene, shipyardScene, academyScene, brokerScene, tavernScene, stationExterior, planetArt } };
+(window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, map, lightYears, refresh, runBattle: (id: string) => runBattle(S, id), art: { supplyScene, dockScene, contractsScene, marketScene, shipyardScene, academyScene, brokerScene, tavernScene, stationExterior, planetArt } };
 
 refresh();
 showTitle();

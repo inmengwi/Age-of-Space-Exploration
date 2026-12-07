@@ -322,8 +322,8 @@ export const EVENTS: Scene[] = [
     },
   },
   {
-    id: 'ev_pirate', title: '해적 정찰선', trigger: 'travel', weight: 2,
-    cond: { fame: 10 },
+    id: 'ev_pirate', title: '해적 정찰선', trigger: 'travel', weight: 3,
+    cond: { fame: 6 },
     start: 'a',
     nodes: {
       a: {
@@ -332,11 +332,12 @@ export const EVENTS: Scene[] = [
         choices: [
           { text: '크레딧을 던져 준다. (100)', cond: { min: { credits: 100 } }, lockedHint: '크레딧이 부족하다', effect: { res: { credits: -100 } } },
           { text: '서윤에게 회피 기동을 맡긴다.', cond: { crew: 'seoyun' }, effect: { res: { fuel: -3 }, affinity: { seoyun: 1 } }, next: 'evade' },
-          { text: '정면으로 맞선다.', effect: { res: { hull: -15 } }, next: 'fight' },
+          { text: '승선해 오는 해적들과 맞선다.', battle: 'pirate_boarding', next: 'fight', lose: 'robbed' },
         ],
       },
       evade: { speaker: 'seoyun', text: '여명호가 소행성 그림자 사이로 미끄러져 사라진다. "따라올 테면 와 보라지."' },
-      fight: { text: '몇 번의 사격 끝에 해적선이 물러난다. 선체에 그을음이 남았다.' },
+      fight: { text: '마지막 해적이 도킹 튜브로 도망친다. 해적선이 서둘러 물러난다.' },
+      robbed: { text: '해적들이 화물칸을 뒤지고 나서야 물러갔다. 선체에 그을음이 남았다.' },
     },
   },
   {

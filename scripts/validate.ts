@@ -9,6 +9,11 @@ import {
 } from '../src/state';
 import type { Effect, GameState, Scene, UpgradeId } from '../src/types';
 import { PRICES } from '../src/data/economy';
+import { BATTLES } from '../src/data/battles';
+import { MAPS } from '../src/battle/maps';
+import { autoBattle } from '../src/battle/engine';
+import { settleBattle, startBattle } from '../src/battle/outcome';
+import { bountyHere, completeBounty } from '../src/state';
 
 const errors: string[] = [];
 const err = (m: string) => errors.push(m);
@@ -34,11 +39,36 @@ for (const sc of ALL_SCENES) {
     ce(where, n.effect);
     for (const ch of n.choices ?? []) {
       if (ch.next && !sc.nodes[ch.next]) err(`${where}: choice next ${ch.next} missing`);
+      if (ch.battle && !BATTLES[ch.battle]) err(`${where}: unknown battle ${ch.battle}`);
+      if (ch.lose && !sc.nodes[ch.lose]) err(`${where}: lose ${ch.lose} missing`);
       ce(where, ch.effect);
     }
   }
 }
 for (const s of SYSTEMS) if (!s.bodies.length) err(`${s.id}: no bodies`);
+for (const b of Object.values(BATTLES)) {
+  const m = MAPS[b.map];
+  if (!m) { err(`${b.id}: unknown map ${b.map}`); continue; }
+  if (m.rows.some((r) => r.length !== m.rows[0].length)) err(`${b.map}: ragged rows`);
+  const count = (ch: string) => m.rows.join('').split(ch).length - 1;
+  const bosses = b.enemies.filter((e) => e === 'boss' || e === 'sentinel').length;
+  if (b.enemies.length - Math.min(bosses, count('B')) > count('E')) err(`${b.id}: more enemies than spawns`);
+  if (count('P') < 5) err(`${b.map}: fewer than 5 ally spawns`);
+  if (b.objective === 'escape' && !count('x')) err(`${b.map}: escape map without exits`);
+}
+let battles = 0, battleWins = 0;
+const perBattle: Record<string, [number, number]> = {};
+function fight(s: GameState, id: string, rnd: () => number): boolean {
+  const b = startBattle(s, id, rnd);
+  autoBattle(b);
+  const o = settleBattle(s, b);
+  battles++;
+  if (o.win) battleWins++;
+  const pb = (perBattle[id] ??= [0, 0]);
+  pb[0]++;
+  if (o.win) pb[1]++;
+  return o.win;
+}
 // TRAPPIST-1 must be reachable with the top drive from somewhere
 const top = UPGRADES.drive.levels[UPGRADES.drive.levels.length - 1].value;
 if (!SYSTEMS.some((s) => s.id !== 'trappist1' && lightYears(s.id, 'trappist1') <= top)) err('TRAPPIST-1 unreachable with top drive');
@@ -61,7 +91,7 @@ function play(s: GameState, sc: Scene, rnd: () => number) {
     // mostly take the first open choice (usually the generous one), sometimes random
     const ch = rnd() < 0.6 ? open[0] : open[Math.floor(rnd() * open.length)];
     apply(s, ch.effect);
-    id = ch.next;
+    id = ch.battle && !fight(s, ch.battle, rnd) ? ch.lose : ch.next;
   }
 }
 
@@ -94,7 +124,7 @@ const STORY_STOPS: [string, string][] = [
   ['sol', 'mars'], ['sol', 'callisto'], ['alphacen', 'proxima_b'], ['ross154', ''], ['ross128', 'ross128_b'],
   ['luyten', 'luyten_b'], ['yzceti', 'yzceti_b'], ['kapteyn', 'kapteyn_b'], ['epsind', 'epsind_ab'], ['trappist1', ''],
 ];
-const UP_ORDER: UpgradeId[] = ['drive', 'tank', 'cargo', 'sensor', 'drive', 'tank', 'hull', 'drive'];
+const UP_ORDER: UpgradeId[] = ['drive', 'tank', 'cargo', 'sensor', 'arms', 'drive', 'tank', 'hull', 'arms', 'drive'];
 
 function atStation(s: GameState, rnd: () => number) {
   const body = BODY_BY_ID[s.body!];
@@ -174,9 +204,10 @@ for (let run = 0; run < RUNS; run++) {
         return !s.scenesDone.some((d) => ALL_SCENES.find((x) => x.id === d)?.at === b) && !(b && !BODY_BY_ID[b].station && s.surveyed.includes(b));
       }).map(([sy]) => sy).filter((sy) => sy !== s.system);
       const reachableStop = rnd() < 0.7 ? pending.find((sy) => route(s, sy)) : undefined;
-      const dest = s.contracts.find((c) => c.to)?.to;
+      const dc = s.contracts.find((c) => c.to || c.system);
+      const dest = dc ? (dc.to ? SYSTEM_OF[dc.to] : dc.system!) : undefined;
       if (reachableStop) target = reachableStop;
-      else if (dest && route(s, SYSTEM_OF[dest])) target = SYSTEM_OF[dest];
+      else if (dest && route(s, dest)) target = dest;
       else {
         const opts = SYSTEMS.filter((x) => x.id !== s.system && jumpCost(s, x.id).ly <= jumpRange(s)).map((x) => x.id);
         target = opts[Math.floor(rnd() * opts.length)];
@@ -197,6 +228,8 @@ for (let run = 0; run < RUNS; run++) {
     jump(s, hop, rnd);
     if (ev) play(s, ev, rnd);
     for (const sc of arrivalScenes(s)) play(s, sc, rnd);
+    const bounty = bountyHere(s);
+    if (bounty && fight(s, 'bounty', rnd)) completeBounty(s, bounty);
     if (s.res.hull <= 0) { rescue(s); rescues++; atStation(s, rnd); }
   }
   if (s.chapterEnded) {
@@ -209,6 +242,7 @@ for (let run = 0; run < RUNS; run++) {
 }
 
 console.log(`content: ${ALL_SCENES.length} scenes, ${SYSTEMS.length} stars, ${Object.keys(BODY_BY_ID).length} bodies`);
+console.log(`battles: ${battles} fought, ${Math.round((battleWins / Math.max(1, battles)) * 100)}% won by the bot's AI · ${Object.entries(perBattle).map(([k, [n, w]]) => `${k} ${Math.round((w / n) * 100)}%/${n}`).join(', ')}`);
 console.log(`bot: ${finished}/${RUNS} runs finished chapter 1 (${opened} best ending), avg ${Math.round(totalDays / Math.max(1, finished))} days (max ${maxDays}), ${rescues} rescues`);
 if (Object.keys(stuckAt).length) console.log('unfinished:', stuckAt);
 if (finished < RUNS * 0.9) err(`only ${finished}/${RUNS} bot runs finished`);

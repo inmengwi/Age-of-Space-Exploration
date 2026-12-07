@@ -189,13 +189,40 @@ const FACES: Record<string, Face> = {
     outfit: '#2a1f35', brows: 'stern', mouth: 'grin', eyes: 'narrow',
     extra: '<path d="M34 44 C38 26 50 20 60 20 C72 20 84 26 86 44 L60 40 Z" fill="#8a2a3a"/><rect x="44" y="52" width="14" height="10" rx="3" fill="#111"/><path d="M38 50 L82 46" stroke="#111" stroke-width="1.5"/>',
   },
+  hero: {
+    bg: '#2a4a7a', skin: '#e4b896', skinShade: '#c69474', hair: '#2a2430',
+    hairFront: 'M37 48 C37 32 48 26 60 26 C73 26 83 32 83 48 C80 40 74 35 66 34 C60 40 48 42 37 48 Z',
+    outfit: '#1c2a48', brows: 'flat', mouth: 'neutral', eyes: 'open',
+    outfitExtra: '<path d="M44 92 L60 112 L76 92" stroke="#c9a24a" stroke-width="3" fill="none"/><rect x="20" y="100" width="16" height="5" rx="2" fill="#c9a24a"/><rect x="84" y="100" width="16" height="5" rx="2" fill="#c9a24a"/><circle cx="60" cy="106" r="3" fill="#8fe9ff"/>',
+  },
+  boss: {
+    bg: '#5a1f2a', skin: '#b98262', skinShade: '#9a6448', hair: '#d8d0c8', head: { rx: 24, ry: 27 },
+    hairBack: 'M34 60 C30 34 44 22 60 22 C76 22 90 34 86 60 C84 46 76 38 60 38 C44 38 36 46 34 60 Z',
+    hairFront: 'M36 44 C40 30 50 26 60 26 C70 26 80 30 84 44 C76 36 68 34 60 34 C52 34 44 36 36 44 Z',
+    outfit: '#6a1a24', brows: 'stern', mouth: 'smirk', eyes: 'narrow',
+    outfitExtra: '<path d="M22 104 C34 96 46 94 60 94 C74 94 86 96 98 104" stroke="#d8b04a" stroke-width="3" fill="none"/>',
+    extra: '<path d="M68 44 L76 70" stroke="#7a3a30" stroke-width="2.4" stroke-linecap="round"/><path d="M46 68 C50 74 56 76 60 76 C64 76 70 74 74 68 C70 80 50 80 46 68 Z" fill="#d8d0c8"/><circle cx="83" cy="62" r="3" fill="#d8b04a"/>',
+  },
+  soldier: {
+    bg: '#2a3a4a', skin: '#d8ac8a', skinShade: '#b88c6a', hair: '#1a2230',
+    hairFront: 'M36 46 C36 28 48 20 60 20 C72 20 84 28 84 46 L84 50 L36 50 Z',
+    outfit: '#3a4a5e', brows: 'flat', mouth: 'neutral', eyes: 'open',
+    outfitExtra: '<rect x="30" y="96" width="60" height="26" rx="6" fill="#2a3646"/><rect x="52" y="100" width="16" height="6" rx="2" fill="#6fa8ff"/>',
+    extra: '<path d="M34 50 C34 26 48 16 60 16 C72 16 86 26 86 50 Z" fill="#4a5a70"/><rect x="38" y="48" width="44" height="14" rx="6" fill="#8fe9ff" opacity="0.55"/><rect x="38" y="48" width="44" height="4" rx="2" fill="#ffffff" opacity="0.35"/>',
+  },
+  scav: {
+    bg: '#4a3a24', skin: '#c49a74', skinShade: '#a47a56', hair: '#3a2a1a',
+    hairFront: 'M36 46 C38 30 50 24 60 24 C72 24 82 30 84 46 Z',
+    outfit: '#4a3a2a', brows: 'stern', mouth: 'neutral', eyes: 'narrow',
+    extra: '<path d="M30 42 C36 22 50 16 60 16 C72 16 86 22 90 44 L84 50 C80 36 70 32 60 32 C50 32 40 36 36 50 Z" fill="#5a4630"/><rect x="40" y="50" width="40" height="12" rx="6" fill="#1a1a1a"/><circle cx="50" cy="56" r="5" fill="#ffb347" opacity="0.8"/><circle cx="70" cy="56" r="5" fill="#ffb347" opacity="0.8"/><path d="M42 68 Q60 84 78 68 L78 80 Q60 90 42 80 Z" fill="#3a3a3a"/>',
+  },
 };
 
 /** Which portrait to show for a speaker name used in the story. */
 const SPEAKER_FACE: Record<string, string> = {
   '보리 할머니': 'bori', '아다 오세이 학장': 'osei', '화성 성간학회 서신': 'osei', '류 중령': 'ryu', '진 카스텔': 'jin',
   '강도현 (기록)': 'kang', '하린 (기록)': 'harin', '아스트라 함장 (기록)': 'fleet', '연구원 미나': 'mina',
-  '고리상회 수금원': 'thug', '술 취한 화물선 선장': 'captain', '광산선 "도토리"': 'captain', '해적': 'pirate',
+  '고리상회 수금원': 'thug', '술 취한 화물선 선장': 'captain', '광산선 "도토리"': 'captain', '해적': 'pirate', '연합 보안대원': 'soldier', '함장': 'hero',
 };
 
 const cache: Record<string, string> = {};
