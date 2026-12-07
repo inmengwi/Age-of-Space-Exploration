@@ -1,13 +1,14 @@
 // Core data types. Story and world content live in src/data as plain data,
 // so new stars, scenes and events can be added without touching the engine.
 
-export type CrewId = 'seoyun' | 'miro' | 'elias' | 'noa';
-export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate';
+/** The four companions of chapter 1 ('seoyun', 'miro', 'elias', 'noa') and the shipmates met across the galaxy (data/mates). */
+export type CrewId = string;
+export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate' | 'deep' | 'nomad';
 export type ResourceId = 'credits' | 'fuel' | 'food' | 'hull';
 export type GoodId = 'water' | 'alloy' | 'medicine' | 'electronics' | 'he3' | 'relic';
-export type UpgradeId = 'drive' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'arms' | 'guns';
+export type UpgradeId = 'drive' | 'deep' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'quarters' | 'arms' | 'guns';
 /** A unit in tactical battles: the captain or a crew member. */
-export type UnitKey = 'captain' | CrewId;
+export type UnitKey = string; // 'captain' or a crew id
 export type Economy = 'core' | 'mining' | 'agri' | 'research' | 'frontier';
 
 /** A condition that must hold for a choice, scene or event to be available. */
@@ -26,6 +27,10 @@ export interface Cond {
   upgrade?: { id: UpgradeId; min: number };
   cargo?: GoodId; // holding at least one
   rep?: { id: FactionId; min?: number; max?: number };
+  hired?: CrewId; // aboard or waiting ashore
+  notHired?: CrewId;
+  region?: string; // ship is in a star system of this region
+  deep?: boolean; // travel events: only during (true) or outside (false) a deep-space jump
 }
 
 /** State changes applied when a choice is picked or a node is shown. */
@@ -86,9 +91,12 @@ export interface Scene {
   priority?: number;
   start: string;
   nodes: Record<string, SceneNode>;
+  /** Meeting a shipmate who can join: listed in the station's tavern instead of the news. */
+  recruit?: CrewId;
 }
 
-export type BodyKind = 'star' | 'rocky' | 'superearth' | 'gas' | 'ice' | 'dwarf' | 'moon' | 'belt' | 'whitedwarf' | 'browndwarf' | 'candidate';
+export type BodyKind = 'star' | 'rocky' | 'superearth' | 'gas' | 'ice' | 'dwarf' | 'moon' | 'belt' | 'whitedwarf' | 'browndwarf' | 'candidate'
+  | 'giant' | 'nebula' | 'cluster' | 'neutron' | 'blackhole';
 
 export interface Station {
   name: string;
@@ -111,6 +119,7 @@ export interface Body {
   value: number; // data value in credits for a first survey
   skim?: 'gas' | 'ice'; // fuel can be harvested here
   station?: Station;
+  au?: number; // orbit (or distance from the centre) for the system chart
 }
 
 export interface StarSystem {
@@ -125,6 +134,20 @@ export interface StarSystem {
   facts: string;
   bodies: Body[];
   flare?: boolean; // active flare star: hull risk on arrival
+  region?: string; // RegionId in data/galaxy; the 41 ly zone when missing
+  look?: 'star' | 'nebula' | 'cluster' | 'blackhole' | 'remnant'; // how the wide charts draw it
+  lum?: number; // luminosity (Sun = 1) for the habitable zone
+}
+
+export type PerkKind =
+  | 'range' | 'fuel' | 'skim' | 'survey' | 'story' | 'trade' | 'repair' | 'food' | 'surveyDays' | 'contract' | 'deep'
+  | 'flare' | 'fame' | 'broker' | 'shipyard' | 'gear' | 'xp' | 'mend' | 'tank' | 'cargo' | 'gunnery' | 'evasion' | 'trust';
+
+export interface Perk {
+  kind: PerkKind;
+  value: number;
+  /** Only works once the companion trusts the captain this much. */
+  minTrust?: number;
 }
 
 export interface CrewDef {
@@ -133,8 +156,13 @@ export interface CrewDef {
   role: string;
   color: string;
   bio: string;
-  portrait: string;
-  perk: string;
+  portrait: string; // initial shown when no face is drawn
+  perk: string; // the perks as the player reads them
+  perks: Perk[];
+  home?: string; // station body where they can be met (shipmates)
+  quest?: string; // star system where their own story waits
+  cmd?: string; // fleet battle command they give (fleet/ships CmdId)
+  core?: boolean; // one of the four of chapter 1
 }
 
 export interface Discovery {
@@ -184,6 +212,10 @@ export interface GameState {
   seq: number;
   /** Battle levels and experience of the captain and crew. */
   lv: Record<UnitKey, { lv: number; xp: number }>;
+  /** Shipmates who joined but wait ashore (the quarters are full). Any station can swap them in. */
+  reserve: CrewId[];
+  /** Up to four crew picked to fight beside the captain in boarding battles. Empty = automatic. */
+  squad: CrewId[];
   /** Escort ships that sail with the Dawn. */
   fleet: { id: string; cls: 'corvette' | 'frigate' | 'gunship'; name: string; hull: number }[];
 }

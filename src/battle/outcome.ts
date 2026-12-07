@@ -1,22 +1,25 @@
 // Connects battles to the voyage: who fights, how strong the enemy is, and what winning or losing costs.
 import { BATTLES } from '../data/battles';
 import { FACTIONS, GOODS } from '../data/economy';
-import { addLog, apply, crewSorted } from '../state';
+import { addLog, apply, lvOf, perk, squadOf } from '../state';
 import type { GameState, GoodId, UnitKey } from '../types';
 import { type Battle, type PartyMember, createBattle } from './engine';
 import { CLASSES, MAX_LEVEL, XP_PER_LEVEL } from './units';
 
+/** The captain and up to four crew (the picked squad, or the first four aboard). */
 export const partyOf = (s: GameState): PartyMember[] => [
-  { key: 'captain', lv: s.lv.captain.lv },
-  ...crewSorted(s).map((id) => ({ key: id as UnitKey, lv: s.lv[id].lv })),
+  { key: 'captain', lv: lvOf(s, 'captain').lv },
+  ...squadOf(s).map((id) => ({ key: id as UnitKey, lv: lvOf(s, id).lv })),
 ];
+/** Crew gear level: the shipyard's upgrade plus a quartermaster's perk. */
+export const gearOf = (s: GameState) => s.up.arms + perk(s, 'gear');
 
 export const enemyLevel = (s: GameState, id: string) => Math.max(1, Math.min(12, 1 + Math.floor(s.fame / 15) + (BATTLES[id].lvAdd ?? 0)));
 
 export function startBattle(s: GameState, id: string, rnd: () => number = Math.random): Battle {
   const party = partyOf(s);
   // a small crew faces a smaller band
-  return createBattle(BATTLES[id], party, s.up.arms, enemyLevel(s, id), rnd, Math.max(2, party.length + 1));
+  return createBattle(BATTLES[id], party, gearOf(s), enemyLevel(s, id), rnd, Math.max(2, party.length + 1));
 }
 
 export interface Outcome {
@@ -50,7 +53,7 @@ export function settleBattle(s: GameState, b: Battle): Outcome {
       }
     }
     for (const [f, v] of Object.entries(p.rep ?? {}) as [keyof typeof FACTIONS, number][]) {
-      s.rep[f] += v;
+      s.rep[f] = (s.rep[f] ?? 0) + v;
       notes.push(`${FACTIONS[f].name} 평판 ${v > 0 ? '+' : ''}${v}`);
     }
     addLog(s, `${spec.title}에서 물러났다.`);
@@ -58,8 +61,8 @@ export function settleBattle(s: GameState, b: Battle): Outcome {
   const growth: Outcome['growth'] = [];
   for (const u of b.units) {
     if (u.side !== 'ally' || !u.key) continue;
-    const rec = s.lv[u.key];
-    const xp = 15 + u.kills * 20 + u.hits * 4 + (win ? 20 : 0);
+    const rec = lvOf(s, u.key);
+    const xp = Math.round((15 + u.kills * 20 + u.hits * 4 + (win ? 20 : 0)) * (1 + perk(s, 'xp')));
     rec.xp += xp;
     let up = false;
     while (rec.xp >= XP_PER_LEVEL && rec.lv < MAX_LEVEL) {

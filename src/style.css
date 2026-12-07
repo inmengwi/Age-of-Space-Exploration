@@ -208,7 +208,8 @@ button.block { display: block; width: 100%; margin-top: 10px; }
 .crew-detail h2 { margin: 0; color: var(--c); }
 .role { color: var(--muted); }
 .bio { line-height: 1.7; margin-bottom: 16px; }
-.tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tabs button { white-space: nowrap; padding: 6px 12px; font-size: 14px; }
 .tabs button.on { border-color: var(--accent); color: var(--accent); }
 .journal { list-style: none; padding: 0; margin: 0; }
 .journal li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.6; }
@@ -544,3 +545,33 @@ button.link:hover:not(:disabled) { background: none; color: var(--accent); }
 #crew h3.sub { margin-top: 12px; }
 .escort-row { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; padding: 4px 2px; font-size: 13px; }
 .escort-row .bar { grid-column: 1 / -1; }
+
+/* ───────────── galaxy & shipmates */
+.stat small.sub { display: block; font-size: 10px; color: var(--muted); line-height: 1.1; }
+.crew-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.crew-card.compact { padding: 6px 8px; gap: 8px; }
+.crew-card.compact .portrait { width: 34px; height: 34px; }
+.crew-card.compact b { font-size: 12px; }
+.crew-card.compact small { font-size: 10px; }
+.crew-card.compact .pips i { width: 5px; height: 5px; }
+.squad-mark { color: var(--accent2); }
+.mate-meet { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin: 6px 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line)); border-radius: 8px; background: color-mix(in srgb, var(--c) 8%, transparent); }
+.mate-meet:hover { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.mate-meet .portrait { width: 40px; height: 40px; flex: none; }
+.mate-meet b { display: block; }
+.mate-meet small { display: block; color: var(--muted); font-size: 11px; }
+.rumour { margin-top: 8px; font-style: italic; }
+.portrait.mini { width: 24px; height: 24px; display: inline-grid; vertical-align: middle; font-size: 11px; }
+.card h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); font-weight: 700; }
+.card select { background: var(--panel2, #121a2e); color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; font-size: 12px; }
+.perks { margin: 4px 0 8px; padding-left: 18px; }
+.perks li.off { opacity: 0.5; }
+.ok { color: #9be38a; }
+.roster { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.roster li { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.roster li.unknown { opacity: 0.5; }
+.roster li .portrait { width: 40px; height: 40px; flex: none; }
+.roster li b { display: inline; }
+.roster li small { display: block; font-size: 11px; color: var(--muted); }
+.roster li small.inline { display: inline; }
+.roster-btn { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; color: inherit; text-decoration: none; }

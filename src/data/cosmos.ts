@@ -29,22 +29,13 @@ export interface Landmark {
   note: string;
 }
 
-/** Well-known objects beyond the 41 ly the ship can reach. */
+/** Well-known objects drawn on the wide charts that are not ports of call (those live in data/galaxy). */
 export const LANDMARKS: Landmark[] = [
-  { name: '알데바란', kind: 'star', l: 180.98, b: -20.25, d: 65, color: '#ffb46b', note: '황소자리의 붉은 눈. 항해 구역 바로 바깥.' },
   { name: '히아데스 성단', kind: 'cluster', l: 180.06, b: -22.34, d: 153, size: 20, color: '#ffe2a8', note: '가장 가까운 산개성단.' },
   { name: '카노푸스', kind: 'star', l: 261.21, b: -25.29, d: 310, color: '#fff6dc', note: '밤하늘에서 두 번째로 밝은 별.' },
-  { name: '북극성', kind: 'star', l: 123.28, b: 26.46, d: 433, color: '#fff3c8', note: '지구 자전축이 가리키는 별.' },
-  { name: '플레이아데스 성단', kind: 'cluster', l: 166.57, b: -23.52, d: 444, size: 26, color: '#a9c8ff', note: '푸른 어린 별 무리, 좀생이별.' },
   { name: '황소자리 분자운', kind: 'darkcloud', l: 172, b: -15, d: 450, size: 70, color: '#3a2a3a', note: '가까운 별 탄생 구름.' },
-  { name: '뱀주인자리 로 구름', kind: 'cloud', l: 353, b: 17, d: 460, size: 60, color: '#ff9a7a', note: '지금도 별이 태어나는 구름.' },
-  { name: '베텔게우스', kind: 'star', l: 199.79, b: -8.96, d: 548, color: '#ff7a4a', note: '언젠가 초신성이 될 적색 초거성 (2020년 추정 약 550광년).' },
-  { name: '안타레스', kind: 'star', l: 351.95, b: 15.06, d: 550, color: '#ff6a4a', note: '전갈자리의 심장, 적색 초거성.' },
   { name: '석탄자루 성운', kind: 'darkcloud', l: 301, b: -1, d: 600, size: 60, color: '#2a2230', note: '은하수를 가리는 검은 구름.' },
-  { name: '리겔', kind: 'star', l: 209.24, b: -25.25, d: 860, color: '#b8d0ff', note: '오리온자리의 푸른 초거성.' },
   { name: '검 성운', kind: 'nebula', l: 258, b: -2, d: 1300, size: 220, color: '#ff6f8f', note: '오래된 초신성의 잔해가 퍼진 거대한 성운.' },
-  { name: '오리온 대성운', kind: 'nebula', l: 209.01, b: -19.38, d: 1344, size: 60, color: '#ff7fb0', note: '가장 가까운 대형 별 탄생 구역.' },
-  { name: '데네브', kind: 'star', l: 84.28, b: 1.99, d: 2600, color: '#e6eeff', note: '백조자리의 꼬리. 거리 추정이 아직 불확실하다.' },
 ];
 
 /** The Local Bubble: a ~1,000 ly cavity of hot thin gas blown by old supernovae (Zucker et al. 2022). */
@@ -53,6 +44,18 @@ export const LOCAL_BUBBLE_LY = 500;
 export const RADCLIFFE: [number, number][] = [
   [224, 3300], [212, 1800], [209, 1350], [190, 1150], [160, 950], [130, 1050], [110, 1150], [95, 1900], [85, 2600],
 ];
+
+/** Equatorial (right ascension in hours, declination in degrees) to galactic longitude / latitude in degrees (J2000). */
+export function toGalactic(raH: number, dec: number): [number, number] {
+  const rad = Math.PI / 180;
+  const aG = 192.85948 * rad, dG = 27.12825 * rad, lNCP = 122.93192;
+  const a = raH * 15 * rad, d = dec * rad;
+  const sb = Math.sin(dG) * Math.sin(d) + Math.cos(dG) * Math.cos(d) * Math.cos(a - aG);
+  const y = Math.cos(d) * Math.sin(a - aG);
+  const x = Math.sin(d) * Math.cos(dG) - Math.cos(d) * Math.sin(dG) * Math.cos(a - aG);
+  const l = (lNCP - Math.atan2(y, x) / rad + 360) % 360;
+  return [l, Math.asin(sb) / rad];
+}
 
 export const toXY = (l: number, b: number, d: number): [number, number] => {
   const r = d * Math.cos((b * Math.PI) / 180);

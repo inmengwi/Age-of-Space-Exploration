@@ -1,3 +1,5 @@
+import { MATES, type MateSpec } from '../data/mates';
+
 // Hand-built SVG portraits. Each face shares one construction (head, ears, eyes,
 // brows, nose, mouth, shoulders) and differs in hair, outfit and accessories.
 
@@ -217,6 +219,109 @@ const FACES: Record<string, Face> = {
     extra: '<path d="M30 42 C36 22 50 16 60 16 C72 16 86 22 90 44 L84 50 C80 36 70 32 60 32 C50 32 40 36 36 50 Z" fill="#5a4630"/><rect x="40" y="50" width="40" height="12" rx="6" fill="#1a1a1a"/><circle cx="50" cy="56" r="5" fill="#ffb347" opacity="0.8"/><circle cx="70" cy="56" r="5" fill="#ffb347" opacity="0.8"/><path d="M42 68 Q60 84 78 68 L78 80 Q60 90 42 80 Z" fill="#3a3a3a"/>',
   },
 };
+
+// ───────────────────────────── generated faces for the shipmates (data/mates)
+
+const SKIN: [string, string][] = [
+  ['#f6d6bd', '#dcb398'], ['#efc6a4', '#d3a483'], ['#dcab83', '#bf8c64'], ['#b98060', '#9a6446'],
+  ['#8a5a3c', '#6e4428'], ['#5e3a26', '#472a1a'], ['#b8c4d0', '#8a98a8'],
+];
+
+const HAIR: Record<string, { back?: string; front: string }> = {
+  bun: {
+    back: 'M38 50 C36 28 50 20 60 20 C74 20 86 28 84 50 L84 66 L36 66 Z',
+    front: 'M38 48 C40 32 52 26 62 26 C72 26 82 32 82 46 C76 40 70 38 62 40 L58 34 C52 38 44 42 38 48 Z M53 18 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z',
+  },
+  buzz: { front: 'M38 46 C38 32 48 27 60 27 C72 27 82 32 82 46 C78 40 70 37 60 37 C50 37 42 40 38 46 Z' },
+  ponytail: {
+    back: 'M80 40 C94 48 96 76 86 96 C84 78 82 64 78 54 Z',
+    front: 'M38 50 C40 32 52 26 62 26 C74 27 82 36 82 50 C74 40 64 36 54 40 C48 42 42 46 38 50 Z',
+  },
+  crop: { front: 'M37 48 C37 32 48 26 60 26 C73 26 83 32 83 48 C80 40 74 35 66 34 C60 40 48 42 37 48 Z' },
+  afro: {
+    back: 'M28 52 C22 24 42 10 60 10 C80 10 98 24 92 52 C88 64 80 66 76 60 L44 60 C40 66 32 64 28 52 Z',
+    front: 'M36 46 C38 30 50 26 60 26 C70 26 82 30 84 46 C76 40 68 38 60 38 C52 38 44 40 36 46 Z',
+  },
+  short: { front: 'M38 50 C36 30 50 22 62 24 C76 24 86 34 82 52 C80 44 76 38 70 36 C68 42 60 44 54 40 C50 44 44 46 38 50 Z' },
+  bob: {
+    back: 'M36 50 C34 27 46 19 60 19 C76 19 88 29 86 52 L86 76 C80 78 76 74 76 68 L44 68 C44 74 40 78 34 76 Z',
+    front: 'M37 50 C38 30 52 25 64 27 C76 29 85 38 84 52 C77 42 67 37 57 39 C49 41 42 45 37 50 Z',
+  },
+  parted: { front: 'M38 50 C38 32 50 25 58 26 L60 34 L62 26 C72 26 82 32 82 50 C78 40 70 36 62 36 L60 40 L58 36 C50 36 42 40 38 50 Z' },
+  sidecut: { front: 'M44 40 C46 28 56 22 66 24 C78 26 88 36 85 54 C82 44 74 37 64 36 C56 36 50 38 44 40 Z' },
+  messy: { front: 'M37 50 C35 30 48 20 62 22 C78 22 88 34 83 52 L78 42 L72 44 L68 36 L60 42 L52 36 L46 44 L40 42 Z' },
+  spiky: { front: 'M36 52 C33 30 46 17 62 19 C79 19 89 32 84 52 L80 41 L76 47 L72 36 L66 45 L60 33 L54 45 L48 35 L44 47 L40 40 Z' },
+  wavy: {
+    back: 'M34 54 C30 28 46 18 60 18 C76 18 92 28 86 56 C90 70 88 84 82 94 C80 80 78 70 76 64 L44 64 C42 70 40 80 38 94 C32 84 30 70 34 54 Z',
+    front: 'M38 50 C40 32 52 26 62 26 C74 27 82 36 82 50 C74 40 64 36 54 40 C48 42 42 46 38 50 Z',
+  },
+  long: {
+    back: 'M35 52 C33 28 46 19 60 19 C76 19 89 30 85 56 L90 104 L72 98 L48 98 L30 104 Z',
+    front: 'M39 51 C40 33 52 27 60 27 C70 27 80 33 81 51 C76 45 72 41 66 43 L62 36 L58 43 C50 41 44 45 39 51 Z',
+  },
+  bald: { front: '' },
+  hood: {
+    back: 'M28 64 C26 30 42 14 60 14 C78 14 94 30 92 64 L98 112 L22 112 Z',
+    front: 'M32 62 C32 34 44 22 60 22 C76 22 88 34 88 62 C86 44 76 32 60 32 C44 32 34 44 32 62 Z',
+  },
+  braids: {
+    back: 'M38 50 C36 28 50 20 60 20 C72 20 84 28 82 50 L84 102 L77 102 L76 60 L44 60 L43 102 L36 102 Z',
+    front: 'M38 50 C38 32 50 25 58 26 L60 34 L62 26 C72 26 82 32 82 50 C78 40 70 36 62 36 L60 40 L58 36 C50 36 42 40 38 50 Z',
+  },
+  helmet: { front: 'M34 50 C34 26 48 16 60 16 C72 16 86 26 86 50 L82 50 C80 36 72 30 60 30 C48 30 40 36 38 50 Z' },
+  mohawk: { front: 'M54 38 C53 22 57 8 60 8 C63 8 67 22 66 38 C62 35 58 35 54 38 Z' },
+  cap: { front: 'M38 46 C38 32 48 27 60 27 C72 27 82 32 82 46 C78 40 70 37 60 37 C50 37 42 40 38 46 Z' },
+};
+
+const EXTRA: Record<string, (c: { hair: string; acc: string; shade: string; outfit: string }) => string> = {
+  earring: (c) => `<circle cx="37" cy="66" r="1.9" fill="${c.acc}"/><circle cx="83" cy="66" r="1.9" fill="${c.acc}"/>`,
+  beard: (c) => `<path d="M40 62 C42 82 52 90 60 90 C68 90 78 82 80 62 C76 70 70 74 66 74 Q60 71 54 74 C50 74 44 70 40 62 Z" fill="${c.hair}"/>`,
+  goggles: () => '<rect x="36" y="36" width="48" height="5" rx="2.5" fill="#3b2a20"/><circle cx="50" cy="38.5" r="6" fill="#2b2b33" stroke="#c9a46a" stroke-width="1.5"/><circle cx="70" cy="38.5" r="6" fill="#2b2b33" stroke="#c9a46a" stroke-width="1.5"/><circle cx="50" cy="38.5" r="3.8" fill="#8fe9ff" opacity="0.7"/><circle cx="70" cy="38.5" r="3.8" fill="#8fe9ff" opacity="0.7"/>',
+  bandana: (c) => `<path d="M36 46 C38 30 50 24 60 24 C72 24 82 30 84 46 L60 41 Z" fill="${c.acc}"/><path d="M84 44 L92 52 L86 54 Z" fill="${c.acc}"/>`,
+  scar: () => '<path d="M66 46 L74 64" stroke="#9c5f4a" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/><path d="M67 52 l4 -1 M69 57 l4 -1" stroke="#9c5f4a" stroke-width="1" opacity="0.7"/>',
+  mustache: (c) => `<path d="M51 68.5 Q55.5 64.5 60 67 Q64.5 64.5 69 68.5 Q64.5 70.5 60 69.2 Q55.5 70.5 51 68.5 Z" fill="${c.hair}"/>`,
+  glasses: () => '<circle cx="51" cy="57" r="7" fill="rgba(200,230,255,0.15)" stroke="#3a3a44" stroke-width="1.6"/><circle cx="69" cy="57" r="7" fill="rgba(200,230,255,0.15)" stroke="#3a3a44" stroke-width="1.6"/><path d="M58 57 Q60 55 62 57" stroke="#3a3a44" stroke-width="1.6" fill="none"/>',
+  stubble: (c) => `<path d="M42 64 C44 80 52 86 60 86 C68 86 76 80 78 64 C74 74 68 77 60 77 C52 77 46 74 42 64 Z" fill="${c.hair}" opacity="0.35"/>`,
+  headband: (c) => `<rect x="37" y="39" width="46" height="5" rx="2.5" fill="${c.acc}"/>`,
+  blush: () => '<ellipse cx="46" cy="65" rx="3.6" ry="2" fill="#f28bb0" opacity="0.45"/><ellipse cx="74" cy="65" rx="3.6" ry="2" fill="#f28bb0" opacity="0.45"/>',
+  headset: (c) => `<path d="M36 56 C36 28 84 28 84 56" stroke="#2a2a33" stroke-width="2.5" fill="none"/><rect x="32" y="51" width="7" height="13" rx="3" fill="#2a2a33"/><path d="M36 63 Q42 74 51 72" stroke="#2a2a33" stroke-width="1.6" fill="none"/><circle cx="52" cy="72" r="1.8" fill="${c.acc}"/>`,
+  cyber: (c) => `<circle cx="69" cy="57" r="3.4" fill="${c.acc}"/><circle cx="69" cy="57" r="6.5" fill="${c.acc}" opacity="0.25"/><path d="M75 51 L81 49 M76 63 L81 65 M74 57 L82 57" stroke="${c.acc}" stroke-width="1"/>`,
+  eyepatch: () => '<rect x="44" y="52" width="14" height="10" rx="3" fill="#111"/><path d="M37 50 L83 46" stroke="#111" stroke-width="1.5"/>',
+  freckles: () => '<g fill="#a8644a" opacity="0.55"><circle cx="45" cy="63" r="0.9"/><circle cx="48" cy="65" r="0.9"/><circle cx="44" cy="66" r="0.8"/><circle cx="75" cy="63" r="0.9"/><circle cx="72" cy="65" r="0.9"/><circle cx="76" cy="66" r="0.8"/></g>',
+  cap: (c) => `<path d="M35 45 C35 26 48 20 60 20 C73 20 85 26 85 45 Z" fill="${c.acc}"/><path d="M35 43 Q52 47 70 44 L94 47 Q80 53 62 51 Q46 50 35 47 Z" fill="${c.outfit}"/>`,
+  mole: () => '<circle cx="72" cy="69" r="1.1" fill="#4a2a20"/>',
+  android: (c) => `<path d="M42 60 L42 70 M78 60 L78 70 M48 44 L72 44" stroke="#6a7a8a" stroke-width="1" fill="none"/><circle cx="60" cy="38" r="2.4" fill="${c.acc}"/><ellipse cx="51" cy="57" rx="3.6" ry="3.6" fill="${c.acc}" opacity="0.45"/><ellipse cx="69" cy="57" rx="3.6" ry="3.6" fill="${c.acc}" opacity="0.45"/>`,
+  tattoo: (c) => `<path d="M74 64 l4 -2 l2 4 l-3 3 M78 62 l2 -3" stroke="${c.acc}" stroke-width="1.2" fill="none" opacity="0.8"/>`,
+  hood: () => '',
+  visor: (c) => `<rect x="38" y="48" width="44" height="14" rx="6" fill="${c.acc}" opacity="0.55"/><rect x="38" y="48" width="44" height="4" rx="2" fill="#ffffff" opacity="0.35"/>`,
+  helmet: (c) => `<path d="M34 50 C34 26 48 16 60 16 C72 16 86 26 86 50 Z" fill="${c.outfit}"/>`,
+  flower: () => '<g transform="translate(79 36)"><circle cx="0" cy="-3.4" r="2.6" fill="#ff9ac8"/><circle cx="3.2" cy="-1" r="2.6" fill="#ff9ac8"/><circle cx="2" cy="2.8" r="2.6" fill="#ff9ac8"/><circle cx="-2" cy="2.8" r="2.6" fill="#ff9ac8"/><circle cx="-3.2" cy="-1" r="2.6" fill="#ff9ac8"/><circle r="1.8" fill="#ffe06a"/></g>',
+  monocle: () => '<circle cx="69" cy="57" r="6.5" fill="rgba(200,230,255,0.15)" stroke="#d8b04a" stroke-width="1.5"/><path d="M75 59 Q80 74 76 88" stroke="#d8b04a" stroke-width="0.8" fill="none"/>',
+};
+
+function mateFace(m: MateSpec): Face {
+  const l = m.look;
+  const [skin, skinShade] = SKIN[Math.max(0, Math.min(6, l.s))];
+  const hair = HAIR[l.h] ?? HAIR.short;
+  const acc = l.a ?? m.color;
+  const c = { hair: l.hc, acc, shade: skinShade, outfit: l.o };
+  // three cuts of uniform so the crew do not all look alike
+  const cut = [...m.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 3;
+  const outfitExtra = [
+    `<path d="M44 92 L60 106 L76 92" stroke="${acc}" stroke-width="3" fill="none"/><circle cx="87" cy="104" r="4.5" fill="${acc}"/>`,
+    `<path d="M46 90 Q60 98 74 90 L74 98 Q60 104 46 98 Z" fill="${acc}"/><rect x="56" y="104" width="8" height="16" fill="${acc}" opacity="0.6"/>`,
+    `<path d="M18 112 Q24 96 40 94 L44 102 Z M102 112 Q96 96 80 94 L76 102 Z" fill="${acc}" opacity="0.85"/><path d="M52 92 L60 100 L68 92" stroke="${acc}" stroke-width="2" fill="none"/>`,
+  ][cut];
+  return {
+    bg: l.bg ?? m.color,
+    skin, skinShade, hair: l.hc,
+    hairBack: hair.back, hairFront: hair.front,
+    outfit: l.o, outfitExtra,
+    eyes: l.e, brows: l.b, mouth: l.m,
+    extra: (l.x ?? []).map((k) => EXTRA[k]?.(c) ?? '').join(''),
+  };
+}
+for (const m of MATES) FACES[m.id] = mateFace(m);
 
 /** Which portrait to show for a speaker name used in the story. */
 const SPEAKER_FACE: Record<string, string> = {

@@ -87,6 +87,10 @@ export interface FleetBattle {
   crew: CmdId[]; // crew commands available (crew aboard)
   boost: number; // ally thrust bonus this turn
   aim: number; // ally accuracy bonus this turn
+  power: number; // ally damage bonus this turn (fraction)
+  dodge: number; // ally evasion bonus until the next ally phase
+  /** Who gives each crew command (names for the panel). */
+  crewBy: Partial<Record<CmdId, string>>;
   charging: boolean;
   charge: number;
   chargeNeed: number;
@@ -139,6 +143,8 @@ const SIZE: Partial<Record<Body['kind'], { r: number; well: number; rank: number
   candidate: { r: 0, well: 1, rank: 1 },
   moon: { r: 0, well: 1, rank: 1 },
   dwarf: { r: 0, well: 1, rank: 1 },
+  neutron: { r: 0, well: 2, rank: 4 },
+  blackhole: { r: 0, well: 4, rank: 6 },
 };
 
 function rngFrom(seed: number) {
@@ -189,7 +195,7 @@ export function makeField(spec: FleetSpec, system: string, seed: number): { bodi
     if (x < 4 || x > W - 5 || y < 0 || y >= H || solid(x, y) || keep.has(key(x, y))) return;
     rocks.add(key(x, y));
   };
-  if (sys?.bodies.some((x) => x.kind === 'belt')) {
+  if (sys?.bodies.some((x) => x.kind === 'belt' || x.kind === 'nebula')) {
     // an asteroid band crossing the field at a random angle
     const ang = (r() - 0.5) * 1.6 + Math.PI / 2;
     const cx = 8 + r() * 6, cy = 4 + r() * 6;
@@ -248,7 +254,7 @@ export function createFleetBattle(spec: FleetSpec, system: string, allies: ShipI
   const field = makeField(spec, system, Math.floor(rnd() * 1e9));
   const b: FleetBattle = {
     spec, system, w: W, h: H, bodies: field.bodies, rocks: field.rocks, ships: [], turn: 1, phase: 'ally', result: null, rnd, seq: 1,
-    formation: { ally: 'none', enemy: spec.formation }, cmdUsed: false, cd: {}, crew, boost: 0, aim: 0,
+    formation: { ally: 'none', enemy: spec.formation }, cmdUsed: false, cd: {}, crew, boost: 0, aim: 0, power: 0, dodge: 0, crewBy: {},
     charging: false, charge: 0, chargeNeed: spec.objective === 'escape' ? CHARGE_NEED + 1 : CHARGE_NEED, routed: false, log: [],
   };
   const as = allySpawns(spec, allies.length);
@@ -309,6 +315,7 @@ export function evadeOf(b: FleetBattle, s: Ship): number {
   if (dispersed(b, s)) e += 10;
   if (b.formation[s.side] === 'wedge' && inFormation(b, s)) e -= 10;
   if (rockAt(b, s.x, s.y)) e += 10;
+  if (s.side === 'ally' && !s.npc) e += b.dodge;
   return e;
 }
 
@@ -334,7 +341,7 @@ export function simulate(b: FleetBattle, s: Ship, qx: number, qy: number): MoveR
         if (d > body.r && d <= body.r + body.well && d < bd) { bd = d; best = [x, y]; }
       }
       if (!best) continue;
-      const m = (body.kind === 'gas' || body.kind === 'browndwarf') && bd === body.r + 1 ? 2 : 1;
+      const m = (body.kind === 'gas' || body.kind === 'browndwarf' || body.kind === 'blackhole') && bd <= body.r + (body.kind === 'blackhole' ? 2 : 1) ? 2 : 1;
       const dx = sign(body.x - best[0]) * m, dy = sign(body.y - best[1]) * m;
       vx += dx;
       vy += dy;
@@ -418,6 +425,7 @@ export function shot(b: FleetBattle, a: Ship, w: Weapon, d: Ship, ax = a.x, ay =
   if (a.jam) hit -= 30;
   let dmg = w.dmg;
   if (b.formation[a.side] === 'wedge' && inFormation(b, a)) dmg = Math.round(dmg * 1.25);
+  if (a.side === 'ally' && !a.npc && b.power) dmg = Math.round(dmg * (1 + b.power));
   return { ok: true, hit: Math.max(5, Math.min(95, Math.round(hit))), dmg, crit: w.kind === 'beam' ? 5 : 0 };
 }
 
@@ -536,6 +544,12 @@ export function useCommand(b: FleetBattle, id: CmdId, arg?: FormationId | Ship):
     t.shield = t.maxShield;
     uid = t.uid;
     text = `긴급 수리: ${t.name} 선체 +${heal}, 보호막 회복`;
+  } else if (id === 'volley') {
+    b.power += 0.2;
+    text = '일제 사격: 이번 턴 피해 +20%';
+  } else if (id === 'evade') {
+    b.dodge += 15;
+    text = '회피 기동: 다음 차례까지 회피 +15';
   } else if (id === 'jam') {
     const t = arg as Ship;
     const flag = flagOf(b, 'ally');
@@ -604,6 +618,8 @@ function beginPhase(b: FleetBattle, side: Side, out: FEv[]): void {
     b.cmdUsed = false;
     b.boost = 0;
     b.aim = 0;
+    b.power = 0;
+    b.dodge = 0;
     for (const k of Object.keys(b.cd) as CmdId[]) if (b.cd[k]) b.cd[k]!--;
   }
   out.push({ t: 'phase', side, turn: b.turn });
@@ -800,8 +816,11 @@ export function autoTurn(b: FleetBattle): FEv[] {
   if (b.result) return out;
   const flag = flagOf(b, 'ally');
   if (!b.charging && flag && (b.spec.objective === 'escape' || flag.hull < flag.maxHull * 0.3)) toggleCharge(b);
+  const hurt = activeShips(b).some((s) => s.side === 'ally' && !s.npc && s.hull < s.maxHull * 0.6);
   if (cmdReady(b, 'analysis')) out.push(...useCommand(b, 'analysis'));
-  else if (cmdReady(b, 'repair') && activeShips(b).some((s) => s.side === 'ally' && !s.npc && s.hull < s.maxHull * 0.6)) out.push(...useCommand(b, 'repair'));
+  else if (cmdReady(b, 'repair') && hurt) out.push(...useCommand(b, 'repair'));
+  else if (cmdReady(b, 'evade') && hurt) out.push(...useCommand(b, 'evade'));
+  else if (cmdReady(b, 'volley')) out.push(...useCommand(b, 'volley'));
   else if (cmdReady(b, 'course')) out.push(...useCommand(b, 'course'));
   for (const s of activeShips(b).filter((x) => x.side === 'ally' && !x.npc)) {
     out.push(...aiShip(b, s));

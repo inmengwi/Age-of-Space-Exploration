@@ -56,6 +56,21 @@ export function lookFor(kind: BodyKind, seed: number): Look {
       return { palette: P('#9ab8ff', '#cfe0ff', '#ffffff', '#ffffff'), emissive: true, atmo: hex('#cfe0ff'), atmoA: 0.8, scale: 3 };
     case 'star':
       return { palette: P('#ff8a3a', '#ffc070', '#fff0c0', '#ffffff'), emissive: true, atmo: hex('#ffd38a'), atmoA: 0.8, scale: 3 };
+    case 'giant':
+      return [
+        { palette: P('#5a0a04', '#b0300c', '#ff7a2a', '#ffd08a'), emissive: true, atmo: hex('#ff6a2a'), atmoA: 0.9, scale: 1.6 },
+        { palette: P('#2a3a8a', '#6a8aff', '#c8d8ff', '#ffffff'), emissive: true, atmo: hex('#9ab8ff'), atmoA: 0.9, scale: 2.2 },
+        { palette: P('#7a3a08', '#d0802a', '#ffd08a', '#fff8e0'), emissive: true, atmo: hex('#ffc070'), atmoA: 0.85, scale: 1.8 },
+        { palette: P('#6a1a08', '#c04a1a', '#ff9a4a', '#ffe0b0'), emissive: true, atmo: hex('#ff8a4a'), atmoA: 0.9, scale: 1.4 },
+      ][v];
+    case 'neutron':
+      return { palette: P('#6a8aff', '#b8ccff', '#ffffff', '#ffffff'), emissive: true, atmo: hex('#a8c0ff'), atmoA: 1, scale: 4 };
+    case 'blackhole':
+      return { palette: P('#000000', '#020204', '#050508', '#0a0a10'), atmo: hex('#ffb060'), atmoA: 0.9 };
+    case 'nebula':
+      return { palette: P('#3a1a4a', '#8a3a7a', '#e07aa8', '#ffd0e0'), clouds: 1, atmo: hex('#ff9ac8'), atmoA: 0.6, dim: 0.8 };
+    case 'cluster':
+      return { palette: P('#8aa0ff', '#c8d4ff', '#fff4e0', '#ffffff'), emissive: true, atmo: hex('#e0e8ff'), atmoA: 0.9, scale: 5 };
     case 'candidate':
       return { palette: P('#141820', '#2a3040', '#4a5468', '#7a8498'), clouds: 0.2, atmo: hex('#8a94ad'), atmoA: 0.25, dim: 0.55 };
     default:

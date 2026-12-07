@@ -1,12 +1,14 @@
-import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId, ResourceId, Scene, UpgradeId } from './types';
-import { CREW, CREW_ORDER } from './data/crew';
-import { DISCOVERIES, ECON, FACTIONS, GOODS, RANKS, UPGRADES } from './data/economy';
-import { BODY_BY_ID, STATIONS, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears } from './data/stars';
+import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId, PerkKind, ResourceId, Scene, UnitKey, UpgradeId } from './types';
+import { CREW, CREW_ORDER, FLAG_PERKS, WHOLE_PERKS } from './data/crew';
+import { MATE_SCENES } from './data/mates';
+import { DEEP_STORY } from './data/deepstory';
+import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
+import { BODY_BY_ID, STATIONS, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from './data/stars';
 import { STORY } from './data/story';
 import { EVENTS, TALKS } from './data/talks';
 import { FIGHTS } from './data/fights';
 
-export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS];
+export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
 
 const SAVE_KEY = 'aose-save-v2';
@@ -20,10 +22,10 @@ export function newGame(): GameState {
     lastStation: 'luna',
     res: { credits: 800, fuel: 30, food: 60, hull: 100 },
     cargo: { water: 0, alloy: 0, medicine: 0, electronics: 0, he3: 0, relic: 0 },
-    up: { drive: 0, tank: 0, cargo: 0, sensor: 0, hull: 0, arms: 0, guns: 0 },
+    up: { drive: 0, deep: 0, tank: 0, cargo: 0, sensor: 0, hull: 0, quarters: 0, arms: 0, guns: 0 },
     crew: [],
     affinity: { seoyun: 0, miro: 0, elias: 0, noa: 0 },
-    rep: { earth: 0, mars: 0, jupiter: 0, pirate: 0 },
+    rep: { earth: 0, mars: 0, jupiter: 0, pirate: 0, deep: 0, nomad: 0 },
     fame: 0,
     flags: [],
     visited: ['sol'],
@@ -37,6 +39,8 @@ export function newGame(): GameState {
     chapterEnded: false,
     seq: 1,
     lv: { captain: { lv: 1, xp: 0 }, seoyun: { lv: 1, xp: 0 }, miro: { lv: 1, xp: 0 }, elias: { lv: 1, xp: 0 }, noa: { lv: 1, xp: 0 } },
+    reserve: [],
+    squad: [],
     fleet: [],
   };
 }
@@ -61,6 +65,13 @@ export function load(): GameState | null {
     s.up.guns ??= 0;
     s.fleet ??= [];
     s.lv ??= fresh.lv;
+    // saves from before the galaxy opened
+    s.up.deep ??= 0;
+    s.up.quarters ??= 0;
+    s.rep.deep ??= 0;
+    s.rep.nomad ??= 0;
+    s.reserve ??= [];
+    s.squad ??= [];
     return s;
   } catch {
     return null;
@@ -79,18 +90,63 @@ export function clearSave(): void {
 
 export const has = (s: GameState, flag: string) => s.flags.includes(flag);
 export const aboard = (s: GameState, id: CrewId) => s.crew.includes(id);
+/** Joined the Dawn: aboard or waiting ashore for a free berth. */
+export const hired = (s: GameState, id: CrewId) => s.crew.includes(id) || s.reserve.includes(id);
+export const trust = (s: GameState, id: CrewId) => s.affinity[id] ?? 0;
 export const upValue = (s: GameState, id: UpgradeId) => UPGRADES[id].levels[s.up[id]].value;
-export const caps = (s: GameState) => ({ fuel: upValue(s, 'tank'), food: 120, hull: upValue(s, 'hull'), cargo: upValue(s, 'cargo') });
-export const rank = (s: GameState) => [...RANKS].reverse().find((r) => s.fame >= r.fame)!;
-export const foodPerDay = (s: GameState) => 1 + Math.ceil(s.crew.length / 2) + s.fleet.length; // escort crews eat too
+/** Battle level record of the captain or a crew member (created on first use). */
+export const lvOf = (s: GameState, k: UnitKey) => (s.lv[k] ??= { lv: 1, xp: 0 });
 
-export function check(s: GameState, c?: Cond): boolean {
+/** A shipmate's own story is done: their perk grows by half. The four of chapter 1 bond at trust 6. */
+export const bonded = (s: GameState, id: CrewId) => (CREW[id].core ? trust(s, id) >= 6 : has(s, `bond_${id}`));
+
+const PERK_CAP: Partial<Record<PerkKind, number>> = { fuel: 0.45, food: 0.5, deep: 0.45, repair: 0.6, shipyard: 0.3, flare: 0.9, trade: 0.15, xp: 0.5 };
+/** The best value of a perk among the crew aboard (perks of one kind do not stack). */
+export function perk(s: GameState, kind: PerkKind): number {
+  let best = 0;
+  for (const id of s.crew) {
+    for (const p of CREW[id]?.perks ?? []) {
+      if (p.kind !== kind || (p.minTrust !== undefined && trust(s, id) < p.minTrust)) continue;
+      let v = p.value;
+      if (bonded(s, id) && !FLAG_PERKS.has(kind)) v = WHOLE_PERKS.has(kind) ? v + Math.ceil(v * 0.5) : v * 1.5;
+      best = Math.max(best, v);
+    }
+  }
+  const cap = PERK_CAP[kind];
+  return cap === undefined ? best : Math.min(cap, best);
+}
+/** Who gives a perk its current value (for the UI). */
+export function perkSource(s: GameState, kind: PerkKind): CrewId | undefined {
+  const v = perk(s, kind);
+  if (!v) return undefined;
+  return s.crew.find((id) => CREW[id]?.perks.some((p) => p.kind === kind && (p.minTrust === undefined || trust(s, id) >= p.minTrust)));
+}
+
+export const berths = (s: GameState) => upValue(s, 'quarters');
+export const caps = (s: GameState) => ({
+  fuel: upValue(s, 'tank') + perk(s, 'tank'),
+  food: 120 + 30 * s.up.quarters,
+  hull: upValue(s, 'hull'),
+  cargo: upValue(s, 'cargo') + perk(s, 'cargo'),
+});
+export const rank = (s: GameState) => [...RANKS].reverse().find((r) => s.fame >= r.fame)!;
+/** The captain, one ration per three crew, and escort crews. */
+export const foodPerDay = (s: GameState) => Math.max(1, Math.round((1 + Math.ceil(s.crew.length / 3) + s.fleet.length) * (1 - perk(s, 'food'))));
+
+/** Where a travel event happens: the destination region and whether it is a deep-space jump. */
+export interface TravelCtx { region: string; deep: boolean }
+
+export function check(s: GameState, c?: Cond, ctx?: TravelCtx): boolean {
   if (!c) return true;
+  if (c.hired && !hired(s, c.hired)) return false;
+  if (c.notHired && hired(s, c.notHired)) return false;
+  if (c.region && (ctx?.region ?? regionOf(s.system)) !== c.region) return false;
+  if (c.deep !== undefined && (ctx?.deep ?? false) !== c.deep) return false;
   if (c.flag && !has(s, c.flag)) return false;
   if (c.notFlag && has(s, c.notFlag)) return false;
   if (c.crew && !aboard(s, c.crew)) return false;
   if (c.notCrew && aboard(s, c.notCrew)) return false;
-  if (c.affinity && (!aboard(s, c.affinity.id) || s.affinity[c.affinity.id] < c.affinity.min)) return false;
+  if (c.affinity && (!aboard(s, c.affinity.id) || trust(s, c.affinity.id) < c.affinity.min)) return false;
   if (c.min) for (const [k, v] of Object.entries(c.min) as [ResourceId, number][]) if (s.res[k] < v) return false;
   if (c.system && s.system !== c.system) return false;
   if (c.visited && !s.visited.includes(c.visited)) return false;
@@ -99,7 +155,7 @@ export function check(s: GameState, c?: Cond): boolean {
   if (c.fame !== undefined && s.fame < c.fame) return false;
   if (c.upgrade && s.up[c.upgrade.id] < c.upgrade.min) return false;
   if (c.cargo && s.cargo[c.cargo] < 1) return false;
-  if (c.rep && ((c.rep.min !== undefined && s.rep[c.rep.id] < c.rep.min) || (c.rep.max !== undefined && s.rep[c.rep.id] > c.rep.max))) return false;
+  if (c.rep && ((c.rep.min !== undefined && (s.rep[c.rep.id] ?? 0) < c.rep.min) || (c.rep.max !== undefined && (s.rep[c.rep.id] ?? 0) > c.rep.max))) return false;
   return true;
 }
 
@@ -136,23 +192,31 @@ export function apply(s: GameState, e?: Effect): string[] {
     }
   }
   if (e.recruit && !aboard(s, e.recruit)) {
-    s.crew.push(e.recruit);
-    out.push(`${CREW[e.recruit].name} 합류`);
+    s.reserve = s.reserve.filter((c) => c !== e.recruit);
+    if (s.crew.length < berths(s)) {
+      s.crew.push(e.recruit);
+      out.push(`${CREW[e.recruit].name} 합류`);
+    } else {
+      s.reserve.push(e.recruit);
+      out.push(`${CREW[e.recruit].name} 합류 (선실이 꽉 차 정거장에서 대기)`);
+    }
   }
-  if (e.leave && aboard(s, e.leave)) {
+  if (e.leave && hired(s, e.leave)) {
     s.crew = s.crew.filter((c) => c !== e.leave);
+    s.reserve = s.reserve.filter((c) => c !== e.leave);
+    s.squad = s.squad.filter((c) => c !== e.leave);
     out.push(`${CREW[e.leave].name} 하선`);
   }
   if (e.affinity) {
     for (const [k, v] of Object.entries(e.affinity) as [CrewId, number][]) {
-      if (!aboard(s, k) || !v) continue;
-      s.affinity[k] = Math.max(-5, Math.min(10, s.affinity[k] + v));
+      if (!hired(s, k) || !v) continue;
+      s.affinity[k] = Math.max(-5, Math.min(10, trust(s, k) + v));
       out.push(`${CREW[k].name} 신뢰 ${v > 0 ? '▲' : '▼'}`);
     }
   }
   if (e.rep) {
     for (const [k, v] of Object.entries(e.rep) as [FactionId, number][]) {
-      s.rep[k] += v;
+      s.rep[k] = (s.rep[k] ?? 0) + v;
       out.push(`${FACTIONS[k].name} 평판 ${sign(v)}`);
     }
   }
@@ -179,16 +243,21 @@ export function apply(s: GameState, e?: Effect): string[] {
   return out;
 }
 
-/** Spend days: food is eaten, contracts may expire. */
-function passDays(s: GameState, days: number, out: string[]): void {
+/** Spend days: food is eaten, contracts may expire. `eat` < 1 while the crew hibernate. */
+function passDays(s: GameState, days: number, out: string[], eat = 1): void {
   s.day += days;
-  const need = days * foodPerDay(s);
+  const need = Math.ceil(days * foodPerDay(s) * eat);
   if (s.res.food >= need) s.res.food -= need;
   else {
     s.res.food = 0;
-    for (const id of s.crew) s.affinity[id] = Math.max(-5, s.affinity[id] - 2);
-    addLog(s, '식량이 떨어져 굶주린 채 버텼다. 승무원들의 신뢰가 떨어졌다.');
-    out.push('식량 부족! 모두의 신뢰 ▼');
+    if (perk(s, 'trust')) {
+      addLog(s, '식량이 떨어져 굶주린 채 버텼다. 동료들이 서로를 다독이며 견뎠다.');
+      out.push('식량 부족! (동료들이 서로를 다독였다)');
+    } else {
+      for (const id of s.crew) s.affinity[id] = Math.max(-5, trust(s, id) - 2);
+      addLog(s, '식량이 떨어져 굶주린 채 버텼다. 승무원들의 신뢰가 떨어졌다.');
+      out.push('식량 부족! 모두의 신뢰 ▼');
+    }
   }
   for (const c of [...s.contracts]) {
     if (s.day > c.deadline) {
@@ -202,44 +271,85 @@ function passDays(s: GameState, days: number, out: string[]): void {
 
 // ───────────────────────────── jumping between stars
 
-export const jumpRange = (s: GameState) => upValue(s, 'drive') + (aboard(s, 'seoyun') ? 1 : 0);
+export const jumpRange = (s: GameState) => upValue(s, 'drive') + perk(s, 'range');
+/** How far the deep-space drive reaches in one jump (0 without one). */
+export const deepRange = (s: GameState) => upValue(s, 'deep');
+/** Share of the food eaten while the crew hibernate on a deep-space jump. */
+export const HIBERNATE = 0.25;
 
-export function jumpCost(s: GameState, to: string) {
-  const ly = lightYears(s.system, to);
-  const days = Math.max(1, Math.round(ly * 0.8));
-  const fuel = Math.ceil(ly * 1.2 * (aboard(s, 'miro') ? 0.8 : 1));
-  return { ly, days, fuel, food: days * foodPerDay(s) };
+export interface JumpCost { ly: number; days: number; fuel: number; food: number; deep: boolean }
+
+export function jumpCost(s: GameState, to: string, from = s.system): JumpCost {
+  const ly = lightYears(from, to);
+  // inside the 41 ly zone ships use the ordinary drive; the deep drive is for leaving or crossing the deep sky
+  const inZone = regionOf(from) === 'local' && regionOf(to) === 'local';
+  if (ly <= jumpRange(s) || !deepRange(s) || inZone) {
+    const days = Math.max(1, Math.round(ly * 0.8));
+    const fuel = Math.ceil(ly * 1.2 * (1 - perk(s, 'fuel')));
+    return { ly, days, fuel, food: days * foodPerDay(s), deep: false };
+  }
+  // deep-space jump: fuel grows with the logarithm of the distance, time with its square root
+  const cut = 1 - perk(s, 'deep');
+  const days = Math.max(3, Math.round((4 + Math.sqrt(ly) * 0.45) * cut));
+  const fuel = Math.max(8, Math.round((10 + 9 * Math.log10(ly)) * cut * (1 - perk(s, 'fuel') / 2)));
+  return { ly, days, fuel, food: Math.ceil(days * foodPerDay(s) * HIBERNATE), deep: true };
 }
+
+const lyText = (ly: number) => (ly >= 100 ? Math.round(ly).toLocaleString('ko-KR') : ly.toFixed(1));
 
 export function canJump(s: GameState, to: string): { ok: boolean; reason?: string } {
   if (to === s.system) return { ok: false, reason: '이미 이 항성계에 있다.' };
   const c = jumpCost(s, to);
-  if (c.ly > jumpRange(s)) return { ok: false, reason: `도약 거리 밖이다. (${c.ly.toFixed(1)}광년, 엔진 한계 ${jumpRange(s)}광년)` };
+  if (!c.deep && c.ly > jumpRange(s)) {
+    return {
+      ok: false,
+      reason: deepRange(s)
+        ? `도약 거리 밖이다. (${lyText(c.ly)}광년, 심우주 엔진 한계 ${lyText(deepRange(s))}광년)`
+        : `도약 거리 밖이다. (${lyText(c.ly)}광년, 엔진 한계 ${jumpRange(s)}광년${c.ly > 41 ? ' · 심우주 도약 엔진이 필요하다' : ''})`,
+    };
+  }
+  if (c.deep && to === 'trappist1' && !s.chapterEnded) return { ok: false, reason: '트라피스트-1을 감싼 공명장이 심우주 도약을 튕겨 낸다. 위상 도약 엔진으로 다가가야 한다.' };
+  if (c.deep && c.ly > deepRange(s)) return { ok: false, reason: `심우주 도약 거리 밖이다. (${lyText(c.ly)}광년, 엔진 한계 ${lyText(deepRange(s))}광년)` };
   if (s.res.fuel < c.fuel) return { ok: false, reason: `연료가 부족하다. (필요 ${c.fuel})` };
   return { ok: true };
 }
 
-export const reachable = (s: GameState) =>
-  SYSTEMS.filter((x) => x.id !== s.system && lightYears(s.system, x.id) <= jumpRange(s)).map((x) => x.id);
+/** Within one jump of the drives fitted, fuel aside. */
+export function inRange(s: GameState, to: string, from = s.system): boolean {
+  if (to === from) return false;
+  const c = jumpCost(s, to, from);
+  if (c.deep && to === 'trappist1' && !s.chapterEnded) return false;
+  return c.ly <= (c.deep ? deepRange(s) : jumpRange(s));
+}
+export const reachable = (s: GameState) => SYSTEMS.filter((x) => inRange(s, x.id)).map((x) => x.id);
 
 /** Pays and performs a jump. Returns notices. */
 export function jump(s: GameState, to: string, rnd = Math.random): string[] {
   const c = jumpCost(s, to);
   const out: string[] = [];
   s.res.fuel -= c.fuel;
-  passDays(s, c.days, out);
+  passDays(s, c.days, out, c.deep ? HIBERNATE : 1);
   s.system = to;
   s.body = null;
   if (!s.visited.includes(to)) {
     s.visited.push(to);
-    s.fame += 2;
-    out.push(`첫 방문: ${SYSTEM_BY_ID[to].name} · 명성 +2`);
-    addLog(s, `${SYSTEM_BY_ID[to].name}에 처음 도착했다. (${c.ly.toFixed(1)}광년 도약)`);
+    const fame = c.deep ? 4 : 2;
+    s.fame += fame;
+    out.push(`첫 방문: ${SYSTEM_BY_ID[to].name} · 명성 +${fame}`);
+    addLog(s, `${SYSTEM_BY_ID[to].name}에 처음 도착했다. (${lyText(c.ly)}광년 ${c.deep ? '심우주 ' : ''}도약)`);
+  }
+  const mend = perk(s, 'mend');
+  if (mend && s.res.hull < caps(s).hull) {
+    const before = s.res.hull;
+    s.res.hull = Math.min(caps(s).hull, s.res.hull + mend);
+    out.push(`도약 중 수리: 선체 +${s.res.hull - before}`);
   }
   if (SYSTEM_BY_ID[to].flare && rnd() < 0.45) {
-    const dmg = Math.round((6 + rnd() * 8) * (s.up.hull ? 0.6 : 1));
-    s.res.hull = Math.max(0, s.res.hull - dmg);
-    out.push(`항성 플레어! 선체 -${dmg}`);
+    const dmg = Math.round((6 + rnd() * 8) * (s.up.hull ? 0.6 : 1) * (1 - perk(s, 'flare')));
+    if (dmg > 0) {
+      s.res.hull = Math.max(0, s.res.hull - dmg);
+      out.push(`항성 플레어! 선체 -${dmg}`);
+    } else out.push('항성 플레어를 미리 읽고 피했다.');
   }
   return out;
 }
@@ -258,8 +368,8 @@ export function moveTo(s: GameState, body: string): string[] {
   return out;
 }
 
-export const surveyDays = (s: GameState, b: Body) => Math.max(1, b.surveyDays - (s.up.sensor > 0 ? 1 : 0));
-export const surveyValue = (s: GameState, b: Body) => Math.round(b.value * upValue(s, 'sensor') * (aboard(s, 'elias') ? 1.4 : 1));
+export const surveyDays = (s: GameState, b: Body) => Math.max(1, b.surveyDays - (s.up.sensor > 0 ? 1 : 0) - perk(s, 'surveyDays'));
+export const surveyValue = (s: GameState, b: Body) => Math.round(b.value * upValue(s, 'sensor') * (1 + perk(s, 'survey')));
 
 export function survey(s: GameState, bodyId: string): string[] {
   const body = BODY_BY_ID[bodyId];
@@ -270,7 +380,7 @@ export function survey(s: GameState, bodyId: string): string[] {
   s.surveyed.push(bodyId);
   const v = surveyValue(s, body);
   s.dataUnsold += v;
-  const fame = Math.max(1, Math.round(body.value / 60));
+  const fame = Math.max(1, Math.round(body.value / 60)) + perk(s, 'fame');
   s.fame += fame;
   out.push(`탐사 자료 +${v}`, `명성 +${fame}`);
   addLog(s, `${body.name} 탐사를 마쳤다.`);
@@ -284,7 +394,7 @@ export function survey(s: GameState, bodyId: string): string[] {
 }
 
 export const skimDays = (b: Body) => (b.skim === 'gas' ? 2 : 3);
-export const skimAmount = (s: GameState, b: Body) => Math.round((b.skim === 'gas' ? 16 : 10) * (aboard(s, 'miro') ? 1.5 : 1));
+export const skimAmount = (s: GameState, b: Body) => Math.round((b.skim === 'gas' ? 16 : 10) * (1 + perk(s, 'skim')));
 
 export function skim(s: GameState, bodyId: string, rnd = Math.random): string[] {
   const body = BODY_BY_ID[bodyId];
@@ -317,7 +427,7 @@ export function rescue(s: GameState): void {
   s.res.fuel = Math.max(s.res.fuel, 15);
   s.res.food = Math.max(s.res.food, 20);
   s.day += 8;
-  for (const id of s.crew) s.affinity[id] = Math.max(-5, s.affinity[id] - 1);
+  if (!perk(s, 'trust')) for (const id of s.crew) s.affinity[id] = Math.max(-5, trust(s, id) - 1);
   addLog(s, `조난 끝에 화물선에 예인되어 ${BODY_BY_ID[s.lastStation].station!.name}(으)로 돌아왔다. 예인비로 크레딧 30%를 잃었다.`);
 }
 
@@ -329,18 +439,20 @@ function hash(str: string): number {
   return ((h >>> 0) % 10000) / 10000;
 }
 
-/** Station buy price for a good, or undefined if not traded. Drifts every 12 days. */
-export function price(station: string, good: GoodId, day: number): number | undefined {
+/** Station buy price for a good, or undefined if not traded. Drifts every 12 days. `edge` is a trader's discount. */
+export function price(station: string, good: GoodId, day: number, edge = 0): number | undefined {
   const st = BODY_BY_ID[station].station!;
   const m = ECON[st.economy].mult[good];
   if (m === undefined) return undefined;
   const drift = 0.8 + hash(`${station}:${good}:${Math.floor(day / 12)}`) * 0.4;
-  return Math.max(1, Math.round(GOODS[good].base * m * drift));
+  return Math.max(1, Math.round(GOODS[good].base * m * drift * (1 - edge)));
 }
-export function sellPrice(station: string, good: GoodId, day: number): number | undefined {
+export function sellPrice(station: string, good: GoodId, day: number, edge = 0): number | undefined {
   const p = price(station, good, day);
-  return p === undefined ? undefined : Math.round(p * 0.85);
+  return p === undefined ? undefined : Math.round(p * 0.85 * (1 + edge));
 }
+/** Repair price per hull point. */
+export const repairPrice = (s: GameState) => Math.max(1, Math.round(PRICES.repair * (1 - perk(s, 'repair')) * 10) / 10);
 export const canBuyGood = (good: GoodId) => good !== 'relic';
 
 /** The level the shipyard would install next. The resonance blueprint skips straight to the top drive. */
@@ -352,19 +464,28 @@ export function nextLevel(s: GameState, id: UpgradeId): number {
 export function upgradePrice(s: GameState, id: UpgradeId): number | undefined {
   const next = UPGRADES[id].levels[nextLevel(s, id)];
   if (!next) return undefined;
-  return Math.round(next.price * (aboard(s, 'miro') && s.affinity.miro >= 4 ? 0.8 : 1));
+  return Math.round(next.price * (1 - perk(s, 'shipyard')));
 }
 
 export function upgradeBlock(s: GameState, station: string, id: UpgradeId): string | undefined {
   const st = BODY_BY_ID[station].station!;
   const lvl = nextLevel(s, id);
   if (!UPGRADES[id].levels[lvl]) return '최고 단계';
+  const tier = st.shipyardTier ?? 0;
   if (id === 'drive' && lvl === 4) {
     if (!has(s, 'resonance_blueprint')) return '설계도가 필요하다';
-    if ((st.shipyardTier ?? 0) < 3) return '이 조선소로는 설치할 수 없다';
+    if (tier < 3) return '이 조선소로는 설치할 수 없다';
     return undefined;
   }
-  if (lvl > (st.shipyardTier ?? 0)) return '이 조선소에선 팔지 않는다';
+  if (id === 'deep') {
+    const far = regionOf(SYSTEM_OF[station]) !== 'local';
+    if (lvl === 1) return tier >= 3 || (far && tier >= 2) ? undefined : 'Mk3 이상을 다루는 고급 조선소에서만 판다';
+    if (!far) return '41광년 바깥 개척 조선소에서만 판다';
+    if (lvl === 2) return tier >= 2 ? undefined : '이 조선소에선 팔지 않는다';
+    if (!has(s, 'galactic_chart')) return '은하 성도가 필요하다';
+    return tier >= 3 ? undefined : '대형 조선소(등급 3)에서만 설치할 수 있다';
+  }
+  if (lvl > tier) return '이 조선소에선 팔지 않는다';
   return undefined;
 }
 
@@ -393,17 +514,26 @@ export function contractBoard(s: GameState, station: string): Contract[] {
   const st = BODY_BY_ID[station].station!;
   const here = SYSTEM_OF[station];
   const list: Contract[] = [];
-  const others = STATIONS.filter((x) => x !== station && lightYears(here, SYSTEM_OF[x]) <= 13);
+  // the 41 ly zone trades within 13 ly; deep-space stations within a deep jump (up to 2,500 ly) outside the zone
+  const far = regionOf(here) !== 'local';
+  const near = (sys: string, max = 13) =>
+    far ? regionOf(sys) !== 'local' && lightYears(here, sys) <= Math.min(deepRange(s) || 1500, 2500) : regionOf(sys) === 'local' && lightYears(here, sys) <= max;
+  /** Distance as contracts pay for it: deep-space distances count by their square root. */
+  const pay = (sys: string) => {
+    const ly = lightYears(here, sys);
+    return far ? 6 + Math.sqrt(ly) * 0.35 : ly;
+  };
+  const others = STATIONS.filter((x) => x !== station && near(SYSTEM_OF[x]));
   const targets = Object.values(BODY_BY_ID).filter(
-    (x) => !x.station && !s.surveyed.includes(x.id) && SYSTEM_OF[x.id] !== 'trappist1' && lightYears(here, SYSTEM_OF[x.id]) <= 13,
+    (x) => !x.station && !s.surveyed.includes(x.id) && SYSTEM_OF[x.id] !== 'trappist1' && SYSTEM_OF[x.id] !== 'sgra' && near(SYSTEM_OF[x.id]),
   );
-  const hideouts = SYSTEMS.filter((x) => x.id !== here && x.id !== 'trappist1' && x.id !== 'sol' && !x.bodies.some((b) => b.station) && lightYears(here, x.id) <= 12).map((x) => x.id);
+  const hideouts = SYSTEMS.filter((x) => x.id !== here && x.id !== 'trappist1' && x.id !== 'sol' && x.id !== 'sgra' && !x.bodies.some((b) => b.station) && near(x.id, 12)).map((x) => x.id);
   for (let i = 0; i < 3; i++) {
     const roll = r();
     const id = `c${s.seq++}`;
     if (roll < 0.4 && others.length) {
       const to = others[Math.floor(r() * others.length)];
-      const ly = lightYears(here, SYSTEM_OF[to]);
+      const ly = pay(SYSTEM_OF[to]);
       const units = 3 + Math.floor(r() * 6);
       list.push({
         id, kind: 'cargo', from: station, to, units, faction: st.faction,
@@ -412,7 +542,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       });
     } else if (roll < 0.6 && others.length) {
       const to = others[Math.floor(r() * others.length)];
-      const ly = lightYears(here, SYSTEM_OF[to]);
+      const ly = pay(SYSTEM_OF[to]);
       list.push({
         id, kind: 'passenger', from: station, to, faction: st.faction,
         title: `승객 수송 → ${BODY_BY_ID[to].station!.name}`,
@@ -420,7 +550,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       });
     } else if (roll < 0.7 && others.length) {
       const to = others[Math.floor(r() * others.length)];
-      const ly = lightYears(here, SYSTEM_OF[to]);
+      const ly = pay(SYSTEM_OF[to]);
       list.push({
         id, kind: 'escort', from: station, to, faction: st.faction,
         title: `호송: 화물선 → ${BODY_BY_ID[to].station!.name}`,
@@ -428,7 +558,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       });
     } else if (roll > 0.86 && hideouts.length) {
       const sys = hideouts[Math.floor(r() * hideouts.length)];
-      const ly = lightYears(here, sys);
+      const ly = pay(sys);
       const name = BOUNTY_NAMES[Math.floor(r() * BOUNTY_NAMES.length)];
       list.push({
         id, kind: 'bounty', from: station, system: sys, faction: st.faction,
@@ -437,7 +567,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       });
     } else if (targets.length) {
       const t = targets[Math.floor(r() * targets.length)];
-      const ly = lightYears(here, SYSTEM_OF[t.id]);
+      const ly = pay(SYSTEM_OF[t.id]);
       list.push({
         id, kind: 'survey', from: station, body: t.id, faction: st.faction,
         title: `탐사 의뢰: ${t.name} (${SYSTEM_BY_ID[SYSTEM_OF[t.id]].name})`,
@@ -486,7 +616,7 @@ export function acceptContract(s: GameState, station: string, id: string): strin
 }
 
 function payContract(s: GameState, c: Contract): string[] {
-  const reward = Math.round(c.reward * (1 + Math.max(0, s.rep[c.faction]) * 0.03));
+  const reward = Math.round(c.reward * (1 + Math.max(0, s.rep[c.faction] ?? 0) * 0.03 + perk(s, 'contract')));
   s.res.credits += reward;
   s.rep[c.faction] += 1;
   s.fame += 1;
@@ -507,8 +637,9 @@ function completeDeliveries(s: GameState, station: string): string[] {
 
 /** Academies pay full value; a data broker at any other station pays 60%. */
 export const BROKER_RATE = 0.6;
+export const brokerRate = (s: GameState) => Math.min(0.95, BROKER_RATE + perk(s, 'broker'));
 export function sellData(s: GameState, broker = false): number {
-  const v = Math.round(s.dataUnsold * (broker ? BROKER_RATE : 1));
+  const v = Math.round(s.dataUnsold * (broker ? brokerRate(s) : 1));
   if (!v) return 0;
   s.res.credits += v;
   if (!broker) s.rep.mars += Math.max(1, Math.floor(v / 300));
@@ -530,7 +661,7 @@ export function oddJob(s: GameState): string[] {
 // ───────────────────────────── scene selection
 
 const isOnce = (sc: Scene) => sc.once ?? sc.trigger !== 'travel';
-export const sceneAvailable = (s: GameState, sc: Scene) => !(isOnce(sc) && s.scenesDone.includes(sc.id)) && check(s, sc.cond);
+export const sceneAvailable = (s: GameState, sc: Scene, ctx?: TravelCtx) => !(isOnce(sc) && s.scenesDone.includes(sc.id)) && check(s, sc.cond, ctx);
 const byPriority = (a: Scene, b: Scene) => (b.priority ?? 0) - (a.priority ?? 0);
 
 export const arrivalScenes = (s: GameState) =>
@@ -540,7 +671,11 @@ export const dockAutoScenes = (s: GameState) =>
   ALL_SCENES.filter((sc) => sc.trigger === 'dock' && sc.at === s.body && (sc.priority ?? 0) >= 50 && sceneAvailable(s, sc)).sort(byPriority);
 
 export const dockNews = (s: GameState) =>
-  ALL_SCENES.filter((sc) => sc.trigger === 'dock' && sc.at === s.body && (sc.priority ?? 0) < 50 && sceneAvailable(s, sc)).sort(byPriority);
+  ALL_SCENES.filter((sc) => sc.trigger === 'dock' && !sc.recruit && sc.at === s.body && (sc.priority ?? 0) < 50 && sceneAvailable(s, sc)).sort(byPriority);
+
+/** Shipmates who can be met at this station's tavern (joined ones excluded). */
+export const tavernScenes = (s: GameState) =>
+  ALL_SCENES.filter((sc) => sc.trigger === 'dock' && sc.recruit && sc.at === s.body && sceneAvailable(s, sc));
 
 export const surveyScenes = (s: GameState, body: string) =>
   ALL_SCENES.filter((sc) => sc.trigger === 'survey' && sc.at === body && sceneAvailable(s, sc)).sort(byPriority);
@@ -554,8 +689,16 @@ export function crewTalk(s: GameState, id: CrewId): Scene | undefined {
   return ALL_SCENES.find((sc) => sc.trigger === 'crew' && sc.crew === id && sceneAvailable(s, sc));
 }
 
-export function pickTravelEvent(s: GameState, rnd = Math.random): Scene | undefined {
-  const pool = ALL_SCENES.filter((sc) => sc.trigger === 'travel' && sceneAvailable(s, sc));
+/**
+ * A random event for the jump to `to`. Deep-space jumps draw from deep events only; the events of the
+ * 41 ly zone (pirates, the Union…) happen on ordinary jumps there, and region events where they belong.
+ */
+export function pickTravelEvent(s: GameState, rnd = Math.random, to?: string): Scene | undefined {
+  const deep = to ? jumpCost(s, to).deep : false;
+  const ctx: TravelCtx = { region: to ? regionOf(to) : regionOf(s.system), deep };
+  const pool = ALL_SCENES.filter(
+    (sc) => sc.trigger === 'travel' && (deep ? sc.cond?.deep === true : sc.cond?.region !== undefined || ctx.region === 'local') && sceneAvailable(s, sc, ctx),
+  );
   const forced = pool.filter((sc) => (sc.priority ?? 0) > 0).sort(byPriority)[0];
   if (forced) return forced;
   if (rnd() > 0.45) return undefined;
@@ -592,8 +735,51 @@ export function leads(s: GameState): Lead[] {
   }
   if (has(s, 'resonance_blueprint') && s.up.drive < 4) out.push({ text: '공명 드라이브 설계도: 고급 조선소(Mk3 이상 취급)에서 설치할 수 있다.' });
   if (s.up.drive >= 4 && !s.chapterEnded) out.push({ text: '물병자리 방향 40.7광년, 트라피스트-1. 포말하우트에서라면 닿는다.' });
+  // the galaxy
+  if (!s.up.deep && (s.chapterEnded || s.fame >= 25)) out.push({ text: '41광년 바깥: 심우주 도약 엔진은 Mk3 이상을 다루는 고급 조선소(루나·프록시마·고래자리 타우)에서 판다.' });
+  if (s.up.deep && !has(s, 'galactic_chart')) out.push({ text: '백조자리 방향 1,470광년, 태비의 별. 별빛을 가리는 먼지 구름을 탐사해 보자.' });
+  if (s.up.deep === 1) out.push({ text: '나선팔 Mk2 엔진은 41광년 바깥 개척 조선소(알데바란 관문항 등)에서 판다.' });
+  if (has(s, 'galactic_chart') && s.up.deep < 3) out.push({ text: '은하 성도가 있으니 은하 횡단 Mk3 엔진을 맞출 수 있다. (용골·이중성단 등 대형 개척 조선소)' });
+  if (has(s, 'galactic_chart') && !has(s, 'galaxy_heart')) {
+    out.push({ text: '게 성운의 필라멘트 속 고리 (페르세우스 팔, 약 6,500광년)', done: has(s, 'key_pulsar') });
+    out.push({ text: '오메가 센타우리 중심의 은둔자 (헤일로, 약 17,700광년)', done: has(s, 'key_hermit') });
+    out.push({ text: '모든 선이 모이는 곳, 은하 중심 궁수자리 A* (약 27,000광년)' });
+  }
+  if (has(s, 'galaxy_heart')) out.push({ text: '은하의 심장에 대답했다. 이제 은하 전체가 여명호의 바다다.' });
+  // shipmates' own stories
+  // at most three, nearest first, so the panel stays short with a big crew
+  const waiting = s.crew
+    .map((id) => CREW[id])
+    .filter((c) => c.quest && !has(s, `bond_${c.id}`) && !s.scenesDone.includes(`story_${c.id}`))
+    .sort((a, b) => lightYears(s.system, a.quest!) - lightYears(s.system, b.quest!));
+  for (const c of waiting.slice(0, 3)) out.push({ text: `${c.name}의 이야기가 ${SYSTEM_BY_ID[c.quest!].name}에서 기다린다.` });
+  if (waiting.length > 3) out.push({ text: `그 밖에도 동료 ${waiting.length - 3}명의 이야기가 남아 있다. (동료 명부)` });
   if (!out.length) out.push({ text: '의뢰를 맡거나, 아직 아무도 가 보지 않은 천체를 탐사해 보자.' });
   return out;
 }
 
 export const crewSorted = (s: GameState) => CREW_ORDER.filter((id) => aboard(s, id));
+
+/** Who fights beside the captain in boarding battles: the picked squad, or the first four aboard. */
+export const squadOf = (s: GameState): CrewId[] => {
+  const picked = s.squad.filter((id) => aboard(s, id));
+  return (picked.length ? picked : crewSorted(s)).slice(0, 4);
+};
+
+/** Swap a crew member aboard with one waiting ashore (or send one ashore / bring one aboard). Docked only. */
+export function swapCrew(s: GameState, ashore?: CrewId, aboardId?: CrewId): string | undefined {
+  if (!s.body || !BODY_BY_ID[s.body].station) return '정거장에 정박해 있어야 한다';
+  if (aboardId && !aboard(s, aboardId)) return '배에 없는 동료다';
+  if (ashore && !s.reserve.includes(ashore)) return '대기 중인 동료가 아니다';
+  if (ashore && !aboardId && s.crew.length >= berths(s)) return '선실이 꽉 찼다';
+  if (aboardId) {
+    s.crew = s.crew.filter((c) => c !== aboardId);
+    s.squad = s.squad.filter((c) => c !== aboardId);
+    s.reserve.push(aboardId);
+  }
+  if (ashore) {
+    s.reserve = s.reserve.filter((c) => c !== ashore);
+    s.crew.push(ashore);
+  }
+  return undefined;
+}

@@ -1,13 +1,18 @@
 // Content checks + a bot that plays the open world many times.
 // Run: npm run check
-import { CREW } from '../src/data/crew';
+import { CREW, CREW_ORDER } from '../src/data/crew';
 import { DISCOVERIES, UPGRADES } from '../src/data/economy';
-import { BODY_BY_ID, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears } from '../src/data/stars';
+import { BODY_BY_ID, LOCAL_IDS, STATIONS, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from '../src/data/stars';
+import { REGIONS } from '../src/data/galaxy';
+import { MATES } from '../src/data/mates';
 import {
-  ALL_SCENES, acceptContract, apply, arrivalScenes, buyUpgrade, caps, check, contractBoard, crewTalk, dockAutoScenes, dockNews,
-  isStranded, oddJob, jump, jumpCost, jumpRange, markDone, moveTo, newGame, pickTravelEvent, rescue, sellData, sellPrice, skim, survey, surveyScenes, upgradeBlock, upgradePrice,
+  ALL_SCENES, acceptContract, apply, arrivalScenes, berths, buyUpgrade, caps, check, contractBoard, crewTalk, dockAutoScenes, dockNews,
+  inRange, isStranded, oddJob, jump, jumpCost, jumpRange, markDone, moveTo, newGame, perk, pickTravelEvent, rescue, sellData, sellPrice,
+  skim, survey, surveyScenes, swapCrew, tavernScenes, upgradeBlock, upgradePrice,
 } from '../src/state';
-import type { Effect, GameState, Scene, UpgradeId } from '../src/types';
+import type { Cond, Effect, GameState, Scene, UpgradeId } from '../src/types';
+import { CLASSES } from '../src/battle/units';
+import { portrait } from '../src/art/portraits';
 import { PRICES } from '../src/data/economy';
 import { BATTLES } from '../src/data/battles';
 import { MAPS } from '../src/battle/maps';
@@ -34,14 +39,25 @@ for (const sc of ALL_SCENES) {
   const ce = (where: string, e?: Effect) => {
     if (e?.discover && !DISCOVERIES[e.discover]) err(`${where}: unknown discovery ${e.discover}`);
     for (const c of Object.keys(e?.affinity ?? {})) if (!(c in CREW)) err(`${where}: unknown crew ${c}`);
+    if (e?.recruit && !(e.recruit in CREW)) err(`${where}: unknown recruit ${e.recruit}`);
   };
+  const cc = (where: string, c?: Cond) => {
+    for (const id of [c?.crew, c?.notCrew, c?.hired, c?.notHired, c?.affinity?.id]) if (id && !(id in CREW)) err(`${where}: unknown crew in cond ${id}`);
+    if (c?.system && !SYSTEM_BY_ID[c.system]) err(`${where}: unknown system ${c.system}`);
+    if (c?.region && !(c.region in REGIONS)) err(`${where}: unknown region ${c.region}`);
+  };
+  cc(sc.id, sc.cond);
+  if (sc.recruit && !(sc.recruit in CREW)) err(`${sc.id}: unknown recruit ${sc.recruit}`);
+  if (sc.trigger === 'crew' && !(sc.crew! in CREW)) err(`${sc.id}: unknown crew ${sc.crew}`);
   for (const [nid, n] of Object.entries(sc.nodes)) {
     const where = `${sc.id}.${nid}`;
     if (n.next && !sc.nodes[n.next]) err(`${where}: next ${n.next} missing`);
     if (n.elseNext && !sc.nodes[n.elseNext]) err(`${where}: elseNext ${n.elseNext} missing`);
     if (n.speaker && /^[a-z]+$/.test(n.speaker) && !(n.speaker in CREW)) err(`${where}: unknown speaker ${n.speaker}`);
     ce(where, n.effect);
+    cc(where, n.cond);
     for (const ch of n.choices ?? []) {
+      cc(where, ch.cond);
       if (ch.next && !sc.nodes[ch.next]) err(`${where}: choice next ${ch.next} missing`);
       if (ch.battle && !BATTLES[ch.battle]) err(`${where}: unknown battle ${ch.battle}`);
       if (ch.fleet && !FLEETS[ch.fleet]) err(`${where}: unknown fleet battle ${ch.fleet}`);
@@ -51,6 +67,37 @@ for (const sc of ALL_SCENES) {
   }
 }
 for (const s of SYSTEMS) if (!s.bodies.length) err(`${s.id}: no bodies`);
+for (const s of SYSTEMS) if (s.region && !(s.region in REGIONS)) err(`${s.id}: unknown region ${s.region}`);
+// the crew: 4 + 36, each with a battle class, a face, a meeting place and a story
+if (CREW_ORDER.length !== 40) err(`expected 40 companions, found ${CREW_ORDER.length}`);
+if (new Set(CREW_ORDER).size !== CREW_ORDER.length) err('duplicate crew ids');
+for (const id of CREW_ORDER) {
+  if (!CLASSES[id]) err(`${id}: no battle class`);
+  if (!portrait(id)) err(`${id}: no portrait`);
+  if (!CREW[id].perks.length) err(`${id}: no perk`);
+}
+for (const m of MATES) {
+  if (!BODY_BY_ID[m.home]?.station) err(`${m.id}: home ${m.home} is not a station`);
+  if (!SYSTEM_BY_ID[m.quest]) err(`${m.id}: unknown quest system ${m.quest}`);
+  if (!ALL_SCENES.some((sc) => sc.recruit === m.id)) err(`${m.id}: no join scene`);
+}
+// every star can be reached from the Sun with the best drives (top tank), and the deep-drive ladder works
+{
+  const s = newGame();
+  s.up.drive = 4; s.up.deep = 3; s.up.tank = 3; s.chapterEnded = true;
+  const tank = caps(s).fuel;
+  const seen = new Set(['sol']);
+  const q = ['sol'];
+  while (q.length) {
+    const cur = q.shift()!;
+    for (const n of SYSTEMS) if (!seen.has(n.id) && inRange(s, n.id, cur) && jumpCost(s, n.id, cur).fuel <= tank) { seen.add(n.id); q.push(n.id); }
+  }
+  for (const n of SYSTEMS) if (!seen.has(n.id)) err(`${n.id}: unreachable even with the best drives`);
+  const sellers = (lvl: number) => STATIONS.filter((st) => { const t2 = newGame(); t2.up.deep = lvl - 1; t2.flags.push('galactic_chart'); return !upgradeBlock(t2, st, 'deep'); });
+  if (!sellers(1).some((st) => LOCAL_IDS.has(SYSTEM_OF[st]))) err('no shipyard in the 41 ly zone sells the deep drive Mk1');
+  if (!sellers(2).length) err('nobody sells deep drive Mk2');
+  if (!sellers(3).length) err('nobody sells deep drive Mk3');
+}
 for (const b of Object.values(BATTLES)) {
   const m = MAPS[b.map];
   if (!m) { err(`${b.id}: unknown map ${b.map}`); continue; }
@@ -144,13 +191,17 @@ const STORY_STOPS: [string, string][] = [
   ['sol', 'mars'], ['sol', 'callisto'], ['alphacen', 'proxima_b'], ['ross154', ''], ['ross128', 'ross128_b'],
   ['luyten', 'luyten_b'], ['yzceti', 'yzceti_b'], ['kapteyn', 'kapteyn_b'], ['epsind', 'epsind_ab'], ['trappist1', ''],
 ];
-const UP_ORDER: UpgradeId[] = ['drive', 'tank', 'cargo', 'sensor', 'arms', 'guns', 'drive', 'tank', 'hull', 'arms', 'guns', 'drive'];
+const UP_ORDER: UpgradeId[] = ['drive', 'tank', 'cargo', 'sensor', 'arms', 'guns', 'drive', 'tank', 'hull', 'arms', 'guns', 'drive', 'quarters'];
+let recruits = 0;
 
 function atStation(s: GameState, rnd: () => number) {
   const body = BODY_BY_ID[s.body!];
   const st = body.station!;
   for (const sc of dockAutoScenes(s)) play(s, sc, rnd);
   for (const sc of dockNews(s)) if (rnd() < 0.8) play(s, sc, rnd);
+  for (const sc of tavernScenes(s)) if (rnd() < 0.5) { const before = s.crew.length + s.reserve.length; play(s, sc, rnd); if (s.crew.length + s.reserve.length > before) recruits++; }
+  // bring waiting shipmates aboard when there is room
+  while (s.reserve.length && s.crew.length < berths(s)) swapCrew(s, s.reserve[0]);
   if (st.services.includes('academy')) sellData(s);
   else if (s.res.credits < 300) sellData(s, true);
   const saving = s.flags.includes('resonance_blueprint') && s.up.drive < 4 && (st.shipyardTier ?? 0) >= 3;
@@ -177,6 +228,105 @@ function atStation(s: GameState, rnd: () => number) {
   const f = Math.min(c.fuel - s.res.fuel, Math.floor(s.res.credits / PRICES.fuel)); s.res.fuel += f; s.res.credits -= f * PRICES.fuel;
   const fd = Math.min(c.food - s.res.food, Math.floor(s.res.credits / PRICES.food)); s.res.food += fd; s.res.credits -= fd * PRICES.food;
   const h = Math.min(c.hull - s.res.hull, Math.floor(s.res.credits / PRICES.repair)); s.res.hull += h; s.res.credits -= h * PRICES.repair;
+}
+
+// ───── the galaxy after chapter 1: deep drives, Tabby's Star, the Crab, Omega Centauri, Sagittarius A*
+/** Next hop toward `target` using jumps the ship can make now with a full tank (ordinary and deep). */
+function deepRoute(s: GameState, target: string): string | undefined {
+  if (target === s.system) return undefined;
+  const tank = caps(s).fuel;
+  const prev = new Map<string, string>([[s.system, '']]);
+  const q = [s.system];
+  while (q.length) {
+    const cur = q.shift()!;
+    if (cur === target) {
+      let hop = cur;
+      while (prev.get(hop) !== s.system) hop = prev.get(hop)!;
+      return hop;
+    }
+    for (const n of SYSTEMS) {
+      if (prev.has(n.id) || !inRange(s, n.id, cur) || jumpCost(s, n.id, cur).fuel > tank) continue;
+      prev.set(n.id, cur);
+      q.push(n.id);
+    }
+  }
+  return undefined;
+}
+
+const nearestStation = (s: GameState, ok: (st: string) => boolean) =>
+  STATIONS.filter(ok).filter((st) => SYSTEM_OF[st] === s.system || deepRoute(s, SYSTEM_OF[st])).sort((a, b) => lightYears(s.system, SYSTEM_OF[a]) - lightYears(s.system, SYSTEM_OF[b]))[0];
+
+let galaxyRuns = 0, galaxyHeart = 0, galaxyDays = 0, deepJumps = 0, deepEvents = 0;
+const galaxyStuck: Record<string, number> = {};
+function sailGalaxy(s: GameState, rnd: () => number): void {
+  galaxyRuns++;
+  const start = s.day;
+  for (let step = 0; step < 1500 && !s.flags.includes('galaxy_heart'); step++) {
+    const sys = SYSTEM_BY_ID[s.system];
+    const stationHere = sys.bodies.find((b) => b.station);
+    if (s.res.hull <= 0) { rescue(s); rescues++; atStation(s, rnd); continue; }
+    // the goal: a deep-drive level, or a survey, or Sagittarius A*
+    const wantDeep = !s.flags.includes('galactic_chart') ? (s.up.deep < 1 ? 1 : 0) : s.up.deep < 3 ? s.up.deep + 1 : 0;
+    const wantDeep2 = s.up.deep === 1 && s.flags.includes('galactic_chart') ? 2 : wantDeep;
+    const need = wantDeep2 || (s.up.tank < 2 ? -1 : 0);
+    let goalSys: string | undefined, goalBody: string | undefined;
+    if (need) {
+      const id: UpgradeId = need === -1 ? 'tank' : 'deep';
+      const st = nearestStation(s, (x) => !upgradeBlock(s, x, id));
+      if (st) {
+        if (s.body === st) {
+          while (s.res.credits < (upgradePrice(s, id) ?? 0) + 600 && s.day < 30000) oddJob(s);
+          buyUpgrade(s, st, id);
+          atStation(s, rnd);
+          continue;
+        }
+        goalSys = SYSTEM_OF[st]; goalBody = st;
+      }
+    }
+    if (!goalSys) {
+      const surveys: [string, string][] = [['tabby', 'tabby_dust'], ['crab', 'crab_web'], ['omegacen', 'omegacen_core']];
+      const next = surveys.find(([, b]) => !s.surveyed.includes(b) && (b === 'tabby_dust' || s.flags.includes('galactic_chart')));
+      if (next) [goalSys, goalBody] = next;
+      else goalSys = s.system === 'sgra' ? 'sgrb2' : 'sgra'; // a half answer: step away and come back
+    }
+    if (s.system === goalSys) {
+      if (goalBody && BODY_BY_ID[goalBody].station) { moveTo(s, goalBody); atStation(s, rnd); continue; }
+      if (goalBody) { survey(s, goalBody); for (const sc of surveyScenes(s, goalBody)) play(s, sc, rnd); continue; }
+    }
+    // supplies
+    const hop = goalSys === s.system ? undefined : deepRoute(s, goalSys!);
+    const cost = hop ? jumpCost(s, hop) : undefined;
+    const short = cost && (s.res.fuel < cost.fuel || s.res.food < cost.food + 10);
+    if (stationHere && (short || s.res.hull < caps(s).hull * 0.5)) { moveTo(s, stationHere.id); atStation(s, rnd); if (s.res.fuel >= (cost?.fuel ?? 0)) continue; }
+    if (short) {
+      const skimBody = sys.bodies.find((b) => b.skim);
+      if (skimBody && s.res.fuel < caps(s).fuel) { skim(s, skimBody.id, rnd); continue; }
+      const st = nearestStation(s, () => true);
+      const h2 = st && SYSTEM_OF[st] !== s.system ? deepRoute(s, SYSTEM_OF[st]) : undefined;
+      if (h2 && s.res.fuel >= jumpCost(s, h2).fuel) { travel(s, h2, rnd); continue; }
+      rescue(s); rescues++; atStation(s, rnd); continue;
+    }
+    if (!hop) {
+      const k = `goal ${goalSys} deep${s.up.deep} tank${s.up.tank}`;
+      galaxyStuck[k] = (galaxyStuck[k] ?? 0) + 1;
+      return;
+    }
+    travel(s, hop, rnd);
+  }
+  if (s.flags.includes('galaxy_heart')) { galaxyHeart++; galaxyDays += s.day - start; }
+  else { const k = `deep${s.up.deep} chart=${s.flags.includes('galactic_chart')} at ${s.system}`; galaxyStuck[k] = (galaxyStuck[k] ?? 0) + 1; }
+}
+
+function travel(s: GameState, hop: string, rnd: () => number): void {
+  const deep = jumpCost(s, hop).deep;
+  const ev = pickTravelEvent(s, rnd, hop);
+  if (deep) deepJumps++;
+  if (ev && ev.cond?.deep) deepEvents++;
+  jump(s, hop, rnd);
+  if (ev) play(s, ev, rnd);
+  for (const sc of arrivalScenes(s)) play(s, sc, rnd);
+  const st = SYSTEM_BY_ID[s.system].bodies.find((b) => b.station);
+  if (st && rnd() < 0.5) { moveTo(s, st.id); atStation(s, rnd); }
 }
 
 const RUNS = Number(process.env.RUNS ?? 2000);
@@ -249,7 +399,7 @@ for (let run = 0; run < RUNS; run++) {
       if (stationHere) { moveTo(s, stationHere.id); atStation(s, rnd); continue; }
       rescue(s); rescues++; atStation(s, rnd); continue;
     }
-    const ev = pickTravelEvent(s, rnd);
+    const ev = pickTravelEvent(s, rnd, hop);
     jump(s, hop, rnd);
     if (ev) play(s, ev, rnd);
     for (const sc of arrivalScenes(s)) play(s, sc, rnd);
@@ -262,6 +412,9 @@ for (let run = 0; run < RUNS; run++) {
   if (s.chapterEnded) {
     finished++; totalDays += s.day; maxDays = Math.max(maxDays, s.day);
     if (s.flags.includes('echo_open')) opened++;
+    if (run % 10 === 0) sailGalaxy(s, rnd);
+    if (s.crew.length > berths(s)) err(`run ${run}: ${s.crew.length} aboard but ${berths(s)} berths`);
+    if (perk(s, 'fuel') > 0.45) err(`run ${run}: fuel perk over cap`);
   } else {
     const k = `drive${s.up.drive} bp=${s.flags.includes('resonance_blueprint')} cr=${Math.round(s.res.credits / 500) * 500}`;
     stuckAt[k] = (stuckAt[k] ?? 0) + 1;
@@ -273,6 +426,16 @@ console.log(`battles: ${battles} fought, ${Math.round((battleWins / Math.max(1, 
 console.log(`fleet battles: ${fleetBattles} fought, ${Math.round((fleetWins / Math.max(1, fleetBattles)) * 100)}% won, ${escortsLost} escorts lost · ${Object.entries(perFleet).sort().map(([k, [n, w]]) => `${k} ${Math.round((w / n) * 100)}%/${n}`).join(', ')}`);
 console.log(`bot: ${finished}/${RUNS} runs finished chapter 1 (${opened} best ending), avg ${Math.round(totalDays / Math.max(1, finished))} days (max ${maxDays}), ${rescues} rescues`);
 if (Object.keys(stuckAt).length) console.log('unfinished:', stuckAt);
+console.log(`shipmates: ${recruits} recruited across all runs`);
+console.log(`galaxy: ${galaxyHeart}/${galaxyRuns} runs reached the heart of the galaxy (avg ${Math.round(galaxyDays / Math.max(1, galaxyHeart))} more days), ${deepJumps} deep jumps, ${deepEvents} deep-space events`);
+if (Object.keys(galaxyStuck).length) console.log('galaxy unfinished:', galaxyStuck);
+if (galaxyHeart < galaxyRuns * 0.9) err(`only ${galaxyHeart}/${galaxyRuns} galaxy runs reached Sagittarius A*`);
+// deep-space stations post contracts without errors
+{
+  const s = newGame();
+  s.up.deep = 3;
+  for (const st of STATIONS.filter((x) => regionOf(SYSTEM_OF[x]) !== 'local')) contractBoard(s, st);
+}
 if (finished < RUNS * 0.9) err(`only ${finished}/${RUNS} bot runs finished`);
 if (!opened) err('no bot run reached the best ending');
 

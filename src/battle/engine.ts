@@ -3,7 +3,7 @@
 // Pure logic: no DOM. The UI animates the events these functions return.
 import type { BattleSpec } from '../data/battles';
 import { MAPS, type MapDef } from './maps';
-import { CLASSES, MACHINES, SKILLS, type ClassId, type SkillId, type Stats, type UnitKey, statsAt } from './units';
+import { CLASSES, MACHINES, SKILLS, STRIKE_SKILLS, type ClassId, type SkillId, type Stats, type UnitKey, statsAt } from './units';
 
 export type Side = 'ally' | 'enemy';
 
@@ -23,6 +23,8 @@ export interface Unit {
   cd: number;
   stun: number;
   mark: number;
+  /** Defence bonus from a shield, until the unit's next phase. */
+  guard: number;
   boss?: boolean;
   escaped?: boolean;
   alerted: boolean;
@@ -94,7 +96,7 @@ export function createBattle(spec: BattleSpec, party: PartyMember[], gear: numbe
 
 function makeUnit(b: Battle, cls: ClassId, side: Side, lv: number, x: number, y: number, gear: number, key?: UnitKey): Unit {
   const s = statsAt(cls, lv, side === 'ally' ? gear : 0);
-  return { uid: b.seq++, cls, side, key, name: CLASSES[cls].name, lv, x, y, hp: s.hp, s, moved: false, acted: false, cd: 0, stun: 0, mark: 0, alerted: side === 'ally', kills: 0, hits: 0 };
+  return { uid: b.seq++, cls, side, key, name: CLASSES[cls].name, lv, x, y, hp: s.hp, s, moved: false, acted: false, cd: 0, stun: 0, mark: 0, guard: 0, alerted: side === 'ally', kills: 0, hits: 0 };
 }
 
 export function objectiveText(b: Battle): string {
@@ -159,7 +161,7 @@ export interface Forecast { atk: Strike; counter?: Strike }
 
 function strike(b: Battle, a: Unit, d: Unit, bonusAtk = 0, bonusAcc = 0): Strike {
   const cover = isCover(b, d.x, d.y);
-  const def = d.s.def + (cover ? 1 : 0);
+  const def = d.s.def + (cover ? 1 : 0) + d.guard;
   let dmg = Math.max(1, a.s.atk + bonusAtk - def);
   if (d.mark) dmg = Math.ceil(dmg * 1.5);
   const hit = Math.max(5, Math.min(99, a.s.acc + bonusAcc - d.s.eva - (cover ? 20 : 0) + (d.mark ? 15 : 0)));
@@ -172,11 +174,11 @@ export function forecast(b: Battle, a: Unit, d: Unit, x = a.x, y = a.y, skill?: 
   const ox = a.x, oy = a.y;
   a.x = x;
   a.y = y;
-  const snipe = skill === 'snipe';
-  const atk = strike(b, a, d, snipe ? 6 : 0, snipe ? 10 : 0);
+  const bonus = skill ? STRIKE_SKILLS[skill] : undefined;
+  const atk = strike(b, a, d, bonus?.atk ?? 0, bonus?.acc ?? 0);
   let counter: Strike | undefined;
   const dd = dist(a, d);
-  if (!snipe && d.stun === 0 && d.s.rmax > 0 && dd >= d.s.rmin && dd <= d.s.rmax) counter = strike(b, d, a);
+  if (!bonus && d.stun === 0 && d.s.rmax > 0 && dd >= d.s.rmin && dd <= d.s.rmax) counter = strike(b, d, a);
   a.x = ox;
   a.y = oy;
   return { atk, counter };
@@ -247,6 +249,7 @@ export function skillTargets(b: Battle, u: Unit): { x: number; y: number; unit?:
       if (def.target === 'ally' && t && t.side === u.side && t !== u && CLASSES[t.cls].mov > 0) {
         if (sk === 'aid' && t.hp >= t.s.hp) continue;
         if (sk === 'rally' && !t.acted) continue;
+        if (sk === 'shield' && t.guard) continue;
         out.push({ x, y, unit: t });
       }
       if (def.target === 'empty' && !t && passable(b, u, x, y) && tile(b, x, y) !== 'v') out.push({ x, y });
@@ -259,7 +262,7 @@ export function useSkill(b: Battle, u: Unit, x: number, y: number): Ev[] {
   const sk = CLASSES[u.cls].skill!;
   const target = unitAt(b, x, y);
   if (!skillTargets(b, u).some((t) => t.x === x && t.y === y)) return [];
-  if (sk === 'snipe' && target) return attack(b, u, target, 'snipe');
+  if (STRIKE_SKILLS[sk] && target) return attack(b, u, target, sk);
   const out: Ev[] = [];
   if (sk === 'rally' && target) {
     target.moved = false;
@@ -274,6 +277,9 @@ export function useSkill(b: Battle, u: Unit, x: number, y: number): Ev[] {
     target.stun = MACHINES.includes(target.cls) ? 2 : 1;
     target.alerted = true;
     out.push({ t: 'skill', uid: u.uid, skill: sk, target: target.uid, text: '감전!' });
+  } else if (sk === 'shield' && target) {
+    target.guard = 4;
+    out.push({ t: 'skill', uid: u.uid, skill: sk, target: target.uid, text: '방어 +4' });
   } else if (sk === 'turret') {
     const t = makeUnit(b, 'turret', u.side, u.lv, x, y, 0);
     t.moved = true;
@@ -330,6 +336,7 @@ function beginPhase(b: Battle, side: Side, out: Ev[]): void {
     u.moved = false;
     u.acted = false;
     u.from = undefined;
+    u.guard = 0;
     if (u.cd > 0) u.cd--;
     if (tile(b, u.x, u.y) === 'h' && !flying(u)) {
       u.hp = Math.max(0, u.hp - 4);
@@ -423,11 +430,23 @@ export function aiAct(b: Battle, u: Unit): Ev[] {
       }
     }
   }
+  // allies: shield a friend in trouble
+  if (u.side === 'ally' && sk === 'shield' && u.cd === 0) {
+    for (const opt of moveRange(b, u).values()) {
+      const hurt = alive(b).find((t) => t.side === 'ally' && t !== u && t.cls !== 'turret' && !t.guard && dist(opt, t) <= 2 && t.hp < t.s.hp * 0.6);
+      if (hurt) {
+        if (opt.x !== u.x || opt.y !== u.y) out.push(moveUnit(b, u, opt.x, opt.y)!);
+        out.push(...useSkill(b, u, hurt.x, hurt.y));
+        return out;
+      }
+    }
+  }
   let best: { x: number; y: number; t: Unit; score: number; skill?: SkillId } | null = null;
   const range = moveRange(b, u);
   for (const opt of range.values()) {
     const tries: { rmin: number; rmax: number; skill?: SkillId }[] = [{ rmin: u.s.rmin, rmax: u.s.rmax }];
     if (sk === 'snipe' && u.cd === 0) tries.push({ rmin: 2, rmax: 6, skill: 'snipe' });
+    if (sk === 'charge' && u.cd === 0) tries.push({ rmin: 1, rmax: 1, skill: 'charge' });
     for (const tr of tries) {
       for (const t of foesInRange(b, u, opt.x, opt.y, tr.rmin, tr.rmax)) {
         const f = forecast(b, u, t, opt.x, opt.y, tr.skill);

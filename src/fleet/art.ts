@@ -52,7 +52,7 @@ export function paintField(b: FleetBattle, T: number): HTMLCanvasElement {
         if (d <= o.r) continue;
         const gx = o.x + dx, gy = o.y + dy;
         if (gx < 0 || gy < 0 || gx >= b.w || gy >= b.h) continue;
-        const strong = (o.kind === 'gas' || o.kind === 'browndwarf') && d === o.r + 1;
+        const strong = (o.kind === 'gas' || o.kind === 'browndwarf' || o.kind === 'blackhole') && d <= o.r + (o.kind === 'blackhole' ? 2 : 1);
         chevron(x, ox + (gx + 0.5) * T, oy + (gy + 0.5) * T, Math.atan2(-dy, -dx), T * 0.16, strong);
       }
     }

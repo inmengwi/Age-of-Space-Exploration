@@ -535,7 +535,7 @@ export const STORY: Scene[] = [
       partial: { text: '문장만 실린 신호가 고리로 날아간다. 고리는 잠시 깜빡이더니 짧게 대답한다. 아직 완전히 이해되지 않은 대답이다.', effect: { set: ['echo_partial'] }, next: 'partial_end' },
       open: {
         text: '고리 안쪽의 물결이 잔잔해지고, 함교의 모든 화면에 별지도가 펼쳐진다. 수백 개의 고리, 수천 개의 별. 대부분 아직 아무도 가 보지 못한 곳이다.\n별지도의 빈칸이 한순간에 은하 전체로 넓어진다.',
-        effect: { set: ['echo_open'], fame: 15 },
+        effect: { set: ['echo_open', 'galactic_chart'], fame: 15 },
         next: 'epilogue',
       },
       partial_end: { text: '고리는 열리지 않았다. 하지만 대답은 있었다. 누군가 저 너머에서 듣고 있다.\n노래와 문법, 모든 열쇠를 모은 다음 다시 오기로 한다.', next: 'epilogue' },

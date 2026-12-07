@@ -1,9 +1,10 @@
 // Connects fleet battles to the voyage: the Dawn's stats come from its upgrades, escorts are
 // bought at shipyards and keep their damage, and battles end with rewards, losses or a retreat.
 import { FLEETS } from '../data/fleets';
-import { FACTIONS, GOODS, PRICES } from '../data/economy';
+import { FACTIONS, GOODS } from '../data/economy';
 import { BODY_BY_ID } from '../data/stars';
-import { addLog, aboard, apply, caps } from '../state';
+import { CREW } from '../data/crew';
+import { addLog, apply, caps, crewSorted, lvOf, perk, repairPrice } from '../state';
 import type { GameState, GoodId } from '../types';
 import { type FleetBattle, type ShipInit, createFleetBattle } from './engine';
 import { type CmdId, ESCORT_NAMES, type EscortId, HULLS, type Weapon } from './ships';
@@ -33,15 +34,15 @@ export function buyEscort(s: GameState, station: string, cls: EscortId): string 
 
 export const escortRepairCost = (s: GameState, id: string) => {
   const e = s.fleet.find((x) => x.id === id);
-  return e ? (HULLS[e.cls].hull - e.hull) * PRICES.repair : 0;
+  return e ? Math.ceil((HULLS[e.cls].hull - e.hull) * repairPrice(s)) : 0;
 };
 
 export function repairEscort(s: GameState, id: string): string | undefined {
   const e = s.fleet.find((x) => x.id === id);
   if (!e) return '없는 함선이다';
-  const pts = Math.min(HULLS[e.cls].hull - e.hull, Math.floor(s.res.credits / PRICES.repair));
+  const pts = Math.min(HULLS[e.cls].hull - e.hull, Math.floor(s.res.credits / repairPrice(s)));
   if (pts < 1) return '크레딧이 부족하다';
-  s.res.credits -= pts * PRICES.repair;
+  s.res.credits -= Math.ceil(pts * repairPrice(s));
   e.hull += pts;
   return undefined;
 }
@@ -59,20 +60,22 @@ export function sellEscort(s: GameState, id: string): number {
 /** The Dawn as a warship: hull from its armour, thrust from its drive, guns from the gun deck. */
 export function dawnInit(s: GameState): ShipInit {
   const g = s.up.guns ?? 0;
-  const weapons: Weapon[] = [{ kind: 'beam', name: '함포', range: 5, dmg: [10, 13, 17][g], acc: 80 + Math.min(10, (s.lv.captain.lv - 1) * 2) }];
-  if (g >= 1) weapons.push({ kind: 'torpedo', name: '어뢰', range: 5, dmg: 24, acc: 72, ammo: g + 1 });
+  const aim = Math.min(10, (lvOf(s, 'captain').lv - 1) * 2) + perk(s, 'gunnery');
+  const weapons: Weapon[] = [{ kind: 'beam', name: '함포', range: 5, dmg: [10, 13, 17][g], acc: 80 + aim }];
+  if (g >= 1) weapons.push({ kind: 'torpedo', name: '어뢰', range: 5, dmg: 24, acc: 72 + Math.floor(aim / 2), ammo: g + 1 });
   return {
     cls: 'dawn', flag: true, name: '여명호', hull: s.res.hull,
-    mods: { hull: caps(s).hull, shield: 15 + 8 * s.up.hull, regen: 3 + s.up.hull, thrust: 1 + (s.up.drive >= 2 ? 1 : 0), speed: 4 + Math.floor(s.up.drive / 2), weapons },
+    mods: { hull: caps(s).hull, shield: 15 + 8 * s.up.hull, regen: 3 + s.up.hull, thrust: 1 + (s.up.drive >= 2 ? 1 : 0), speed: 4 + Math.floor(s.up.drive / 2), evade: HULLS.dawn.evade + perk(s, 'evasion'), weapons },
   };
 }
 
-export function crewCommands(s: GameState): CmdId[] {
-  const out: CmdId[] = [];
-  if (aboard(s, 'seoyun')) out.push('course');
-  if (aboard(s, 'miro')) out.push('repair');
-  if (aboard(s, 'elias')) out.push('analysis');
-  if (aboard(s, 'noa')) out.push('jam');
+/** Crew commands available, and who gives each (the first aboard in roster order). */
+export function crewCommands(s: GameState): Partial<Record<CmdId, string>> {
+  const out: Partial<Record<CmdId, string>> = {};
+  for (const id of crewSorted(s)) {
+    const c = CREW[id].cmd as CmdId | undefined;
+    if (c && !out[c]) out[c] = CREW[id].name;
+  }
   return out;
 }
 
@@ -82,7 +85,10 @@ export function startFleet(s: GameState, id: string, rnd: () => number = Math.ra
   const ships: ShipInit[] = [dawnInit(s), ...s.fleet.filter((e) => e.hull > 0).map((e) => ({ cls: e.cls as EscortId, name: e.name, hull: e.hull, escort: e.id }))];
   // a bigger fleet draws a bigger enemy; convoy raiders stay a little fewer so the freighter has a chance
   const cap = Math.max(2, ships.length + (FLEETS[id].objective === 'convoy' ? 0 : 1));
-  return createFleetBattle(FLEETS[id], s.system, ships, crewCommands(s), fleetEnemyLevel(s, id), rnd, cap);
+  const by = crewCommands(s);
+  const b = createFleetBattle(FLEETS[id], s.system, ships, Object.keys(by) as CmdId[], fleetEnemyLevel(s, id), rnd, cap);
+  b.crewBy = by;
+  return b;
 }
 
 export interface FleetOutcome {
@@ -112,7 +118,7 @@ export function settleFleet(s: GameState, b: FleetBattle): FleetOutcome {
       }
     }
     for (const [f, v] of Object.entries(p.rep ?? {}) as [keyof typeof FACTIONS, number][]) {
-      s.rep[f] += v;
+      s.rep[f] = (s.rep[f] ?? 0) + v;
       notes.push(`${FACTIONS[f].name} 평판 ${v > 0 ? '+' : ''}${v}`);
     }
     addLog(s, result === 'retreat' ? `${b.spec.title}에서 물러났다.` : `${b.spec.title}에서 패했다.`);

@@ -74,12 +74,17 @@ export const FORMATIONS: Record<FormationId, { name: string; short: string; desc
   wedge: { name: '쐐기', short: '피해 +25%', desc: '기함을 앞세워 돌격한다. 기함 2칸 안의 함선은 주는 피해 +25%, 대신 회피 -10.', dots: [[0, 0], [-1, -1], [-1, 1], [-2, 0]] },
 };
 
-export type CmdId = 'formation' | 'course' | 'repair' | 'analysis' | 'jam';
+export type CmdId = 'formation' | 'course' | 'repair' | 'analysis' | 'jam' | 'volley' | 'evade';
+/** Crew commands in the order the command panel shows them. */
+export const CREW_CMDS: CmdId[] = ['course', 'repair', 'analysis', 'jam', 'volley', 'evade'];
 
-export const COMMANDS: Record<CmdId, { name: string; who?: 'seoyun' | 'miro' | 'elias' | 'noa'; cd: number; desc: string }> = {
+/** Fleet commands. Crew commands need someone aboard who gives them (CrewDef.cmd). */
+export const COMMANDS: Record<CmdId, { name: string; cd: number; desc: string }> = {
   formation: { name: '대형 변경', cd: 0, desc: '함대의 대형을 바꾼다.' },
-  course: { name: '항로 계산', who: 'seoyun', cd: 3, desc: '서윤이 궤도를 계산한다. 이번 턴 모든 아군 추력 +1.' },
-  repair: { name: '긴급 수리', who: 'miro', cd: 4, desc: '미로가 가장 많이 다친 아군을 고친다. 선체 +15, 보호막 가득.' },
-  analysis: { name: '궤적 분석', who: 'elias', cd: 3, desc: '엘리아스가 적의 기동 패턴을 읽는다. 이번 턴 모든 아군 명중 +15.' },
-  jam: { name: '전자 교란', who: 'noa', cd: 3, desc: '노아가 적 한 척의 사격 관제를 교란한다. 다음 차례에 명중 -30, 어뢰 발사 불가.' },
+  course: { name: '항로 계산', cd: 3, desc: '항해 담당이 궤도를 계산한다. 이번 턴 모든 아군 추력 +1.' },
+  repair: { name: '긴급 수리', cd: 4, desc: '정비 담당이 가장 많이 다친 아군을 고친다. 선체 +15, 보호막 가득.' },
+  analysis: { name: '궤적 분석', cd: 3, desc: '분석 담당이 적의 기동 패턴을 읽는다. 이번 턴 모든 아군 명중 +15.' },
+  jam: { name: '전자 교란', cd: 3, desc: '교란 담당이 적 한 척의 사격 관제를 교란한다. 다음 차례에 명중 -30, 어뢰 발사 불가.' },
+  volley: { name: '일제 사격', cd: 3, desc: '포술 담당이 사격 박자를 맞춘다. 이번 턴 모든 아군이 주는 피해 +20%.' },
+  evade: { name: '회피 기동', cd: 4, desc: '조타 담당이 회피 패턴을 짠다. 다음 아군 차례까지 모든 아군 회피 +15.' },
 };

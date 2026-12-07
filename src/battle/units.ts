@@ -2,10 +2,11 @@
 // enemies come from the battle spec. Stats grow with level.
 
 import type { UnitKey } from '../types';
+import { type Arch, MATES } from '../data/mates';
 export type { UnitKey };
 export type EnemyType = 'thug' | 'gunner' | 'boss' | 'drone' | 'mech' | 'soldier' | 'sentinel' | 'scav' | 'brawler';
 export type ClassId = UnitKey | EnemyType | 'turret';
-export type SkillId = 'rally' | 'snipe' | 'turret' | 'aid' | 'jam';
+export type SkillId = 'rally' | 'snipe' | 'turret' | 'aid' | 'jam' | 'charge' | 'shield';
 
 export interface Stats {
   hp: number;
@@ -47,6 +48,21 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   scav: { name: '도굴꾼', role: '기습 · 절단기', face: 'scav', hp: 15, atk: 6, def: 2, mov: 5, rmin: 1, rmax: 2, acc: 80, eva: 15, growth: { hp: 2, atk: 0.8, def: 0.4 }, ai: 'hunt' },
 };
 
+/** Battle archetypes of the shipmates (data/mates). */
+export const ARCHETYPES: Record<Arch, Stats & { label: string; growth: ClassDef['growth'] }> = {
+  rifle: { label: '사수', hp: 19, atk: 8, def: 2, mov: 4, rmin: 2, rmax: 4, acc: 90, eva: 12, growth: { hp: 2, atk: 1.1, def: 0.4 } },
+  heavy: { label: '중화기', hp: 26, atk: 9, def: 3, mov: 3, rmin: 1, rmax: 3, acc: 80, eva: 5, growth: { hp: 3, atk: 1, def: 0.6 } },
+  blade: { label: '돌격', hp: 22, atk: 9, def: 2, mov: 5, rmin: 1, rmax: 1, acc: 88, eva: 18, growth: { hp: 2.5, atk: 1.1, def: 0.4 } },
+  scout: { label: '척후', hp: 16, atk: 6, def: 1, mov: 6, rmin: 1, rmax: 2, acc: 88, eva: 28, growth: { hp: 2, atk: 0.8, def: 0.3 } },
+  tech: { label: '기술', hp: 22, atk: 6, def: 3, mov: 4, rmin: 1, rmax: 2, acc: 85, eva: 8, growth: { hp: 2.5, atk: 0.9, def: 0.6 } },
+  medic: { label: '의무', hp: 18, atk: 5, def: 2, mov: 4, rmin: 1, rmax: 3, acc: 86, eva: 12, growth: { hp: 2, atk: 0.8, def: 0.4 } },
+  guard: { label: '방어', hp: 30, atk: 6, def: 5, mov: 3, rmin: 1, rmax: 1, acc: 82, eva: 0, growth: { hp: 3.5, atk: 0.8, def: 0.8 } },
+};
+for (const m of MATES) {
+  const { label: _label, ...a } = ARCHETYPES[m.arch];
+  CLASSES[m.id] = { ...a, name: m.name, role: `${m.role} · ${m.weapon}`, face: m.id, skill: m.skill };
+}
+
 export interface SkillDef {
   name: string;
   desc: string;
@@ -61,7 +77,11 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   turret: { name: '포탑 설치', desc: '바로 옆 빈칸에 자동 포탑을 세운다. 포탑은 움직이지 못하지만 1~3칸을 쏜다.', cd: 4, range: [1, 1], target: 'empty' },
   aid: { name: '응급 처치', desc: '바로 옆 동료의 체력을 10 + 레벨×2 회복한다.', cd: 2, range: [1, 1], target: 'ally' },
   jam: { name: '교란', desc: '3칸 안의 적 하나를 감전시켜 다음 차례를 쉬게 한다. 기계에게는 두 차례.', cd: 3, range: [1, 3], target: 'enemy' },
+  charge: { name: '돌격', desc: '바로 옆의 적을 공격력 +5, 명중 +5로 벤다. 반격을 받지 않는다.', cd: 3, range: [1, 1], target: 'enemy' },
+  shield: { name: '방벽', desc: '2칸 안의 동료 하나에게 다음 차례까지 방어 +4를 준다.', cd: 3, range: [1, 2], target: 'ally' },
 };
+/** Skills that are attacks: no counter, with a bonus. */
+export const STRIKE_SKILLS: Partial<Record<SkillId, { atk: number; acc: number }>> = { snipe: { atk: 6, acc: 10 }, charge: { atk: 5, acc: 5 } };
 
 export const MACHINES: ClassId[] = ['drone', 'mech', 'sentinel', 'turret'];
 

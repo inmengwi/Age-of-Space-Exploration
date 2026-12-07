@@ -378,7 +378,7 @@ class BattleScreen {
       for (const k of this.range.keys()) add(k, 'move');
     }
     if (this.mode === 'target') {
-      const c = this.tkind === 'attack' || this.tkind === 'snipe' || this.tkind === 'jam' ? 'tgt-foe' : this.tkind === 'turret' ? 'tgt-tile' : 'tgt-ally';
+      const c = this.tkind === 'attack' || this.tkind === 'snipe' || this.tkind === 'charge' || this.tkind === 'jam' ? 'tgt-foe' : this.tkind === 'turret' ? 'tgt-tile' : 'tgt-ally';
       for (const t of this.targets) add(key(t.x, t.y), c);
       if (this.focus) add(key(this.focus.x, this.focus.y), 'focus');
     }
@@ -399,6 +399,7 @@ class BattleScreen {
     if (cover) status.push('<span class="tag ok">엄폐 중</span>');
     if (u.stun) status.push(`<span class="tag warn">감전 ${u.stun}차례</span>`);
     if (u.mark) status.push('<span class="tag story">약점 노출 · 받는 피해 1.5배</span>');
+    if (u.guard) status.push(`<span class="tag ok">방벽 · 방어 +${u.guard}</span>`);
     if (tile(this.b, u.x, u.y) === 'h' && !c.flying) status.push('<span class="tag warn">위험 지대</span>');
     if (c.flying) status.push('<span class="tag">비행</span>');
     if (u.side === 'enemy' && c.ai === 'guard' && !u.alerted) status.push('<span class="tag">경계 중 · 가까이 가면 움직인다</span>');
@@ -408,7 +409,7 @@ class BattleScreen {
       </div>
       <div class="bt-hpline"><span>체력 ${hp}/${u.s.hp}</span><span class="bar hull${hp / u.s.hp <= 0.34 ? ' low' : ''}"><i style="width:${(hp / u.s.hp) * 100}%"></i></span></div>
       <div class="bt-stats">
-        <span>공격 <b>${u.s.atk}</b></span><span>방어 <b>${u.s.def}${cover ? '+1' : ''}</b></span><span>이동 <b>${u.s.mov}</b></span>
+        <span>공격 <b>${u.s.atk}</b></span><span>방어 <b>${u.s.def}${cover ? '+1' : ''}${u.guard ? `+${u.guard}` : ''}</b></span><span>이동 <b>${u.s.mov}</b></span>
         <span>사거리 <b>${u.s.rmax ? (u.s.rmin === u.s.rmax ? u.s.rmax : `${u.s.rmin}~${u.s.rmax}`) : '-'}</b></span><span>명중 <b>${u.s.acc}</b></span><span>회피 <b>${u.s.eva}${cover ? '+20' : ''}</b></span>
       </div>
       ${sk ? `<p class="bt-skill"><b>${sk.name}</b>${u.cd ? ` <small>(${u.cd}턴 뒤 사용 가능)</small>` : u.side === 'ally' ? ' <small>(사용 가능)</small>' : ''}<br><small>${esc(sk.desc)}</small></p>` : ''}
@@ -447,8 +448,8 @@ class BattleScreen {
     }
     const d = t.unit;
     let body = '';
-    if ((this.tkind === 'attack' || this.tkind === 'snipe') && d) {
-      const f = forecast(this.b, a, d, a.x, a.y, this.tkind === 'snipe' ? 'snipe' : undefined);
+    if ((this.tkind === 'attack' || this.tkind === 'snipe' || this.tkind === 'charge') && d) {
+      const f = forecast(this.b, a, d, a.x, a.y, this.tkind === 'attack' ? undefined : this.tkind);
       const after = Math.max(0, d.hp - f.atk.dmg);
       const back = f.counter && after > 0 ? f.counter : undefined;
       body = `<div class="bt-vs">
@@ -456,7 +457,7 @@ class BattleScreen {
           <p>피해 <b>${f.atk.dmg}</b></p><p>명중 <b>${f.atk.hit}%</b></p><p>치명 <b>${f.atk.crit}%</b></p>
           <p class="hpc">체력 ${a.hp}${back ? ` → ${Math.max(0, a.hp - back.dmg)}` : ''}</p></div>
         <div class="enemy"><span class="bt-mini">${tokenFace(CLASSES[d.cls].face)}</span><b>${esc(d.name)}</b>
-          ${back ? `<p>반격 <b>${back.dmg}</b></p><p>명중 <b>${back.hit}%</b></p><p>치명 <b>${back.crit}%</b></p>` : `<p class="none">${after <= 0 ? '쓰러뜨릴 수 있다' : this.tkind === 'snipe' ? '저격엔 반격 못 함' : '반격할 수 없는 거리'}</p>`}
+          ${back ? `<p>반격 <b>${back.dmg}</b></p><p>명중 <b>${back.hit}%</b></p><p>치명 <b>${back.crit}%</b></p>` : `<p class="none">${after <= 0 ? '쓰러뜨릴 수 있다' : this.tkind === 'snipe' ? '저격엔 반격 못 함' : this.tkind === 'charge' ? '돌격엔 반격 못 함' : '반격할 수 없는 거리'}</p>`}
           <p class="hpc">체력 ${d.hp} → ${after}</p></div>
       </div>`;
     } else if (this.tkind === 'aid' && d) {
@@ -464,6 +465,8 @@ class BattleScreen {
       body = `<p>${esc(d.name)}의 체력을 <b>${heal}</b> 회복한다. (${d.hp} → ${d.hp + heal})</p>`;
     } else if (this.tkind === 'jam' && d) {
       body = `<p>${esc(d.name)}을(를) 감전시킨다. ${MACHINES.includes(d.cls) ? '기계라서 <b>두 차례</b>' : '<b>한 차례</b>'} 동안 움직이지도, 반격하지도 못한다.</p>`;
+    } else if (this.tkind === 'shield' && d) {
+      body = `<p>${esc(d.name)}의 방어가 다음 차례까지 <b>+4</b> 오른다. (${d.s.def} → ${d.s.def + 4})</p>`;
     } else if (this.tkind === 'rally' && d) {
       body = `<p>${esc(d.name)}이(가) 이번 턴에 <b>한 번 더</b> 움직이고 행동한다.</p>`;
     } else if (this.tkind === 'turret') {
@@ -798,7 +801,7 @@ class BattleScreen {
         if (far) this.tracer(a, d, ev.skill === 'snipe' ? 'snipe' : a.side);
         await this.ms(160);
         ae?.classList.remove('lunge');
-        const what = ev.skill === 'snipe' ? '저격' : ev.counter ? '반격' : '공격';
+        const what = ev.skill === 'snipe' ? '저격' : ev.skill === 'charge' ? '돌격' : ev.counter ? '반격' : '공격';
         if (ev.hit) {
           const hp = Math.max(0, (this.shownHp.get(d.uid) ?? d.hp) - ev.dmg);
           this.setHp(d, hp);

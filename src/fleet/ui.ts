@@ -7,7 +7,7 @@ import {
   toggleCharge, undoMove, useCommand, wellAt, aiShip,
 } from './engine';
 import { type FleetOutcome, settleFleet, startFleet } from './outcome';
-import { COMMANDS, type CmdId, FORMATIONS, type FormationId, HULLS } from './ships';
+import { COMMANDS, CREW_CMDS, type CmdId, FORMATIONS, type FormationId, HULLS } from './ships';
 import { drawShip, paintField } from './art';
 
 export function runFleet(S: GameState, id: string): Promise<FleetOutcome> {
@@ -294,7 +294,7 @@ class FleetScreen {
     const b = this.b;
     const busy = this.mode === 'busy' || this.mode === 'over' || this.shownSide !== 'ally';
     const solo = b.ships.filter((s) => s.side === 'ally' && !s.npc).length === 1;
-    const crew = (['course', 'repair', 'analysis', 'jam'] as CmdId[]).filter((c) => b.crew.includes(c));
+    const crew = CREW_CMDS.filter((c) => b.crew.includes(c));
     const pips = Array.from({ length: b.chargeNeed }, (_, i) => `<i class="${i < b.charge ? 'on' : ''}"></i>`).join('');
     const flag = flagOf(b, 'ally');
     const stalled = b.charging && flag && wellAt(b, flag.x, flag.y);
@@ -334,7 +334,7 @@ class FleetScreen {
   }
 
   private crewName(c: CmdId) {
-    return { seoyun: '한서윤', miro: '미로', elias: '엘리아스', noa: '노아' }[COMMANDS[c].who!] ?? '';
+    return this.b.crewBy[c] ?? '';
   }
 
   /** The firing bar that appears once a ship has moved. */

@@ -66,6 +66,15 @@ export function exterior(bodyId: string, kind: BodyKind, economy: Economy, accen
   // host world or field
   if (kind === 'belt') {
     asteroidField(x, W, H, seed + 5, 260, economy === 'research' ? '#8a8aa8' : '#9a8a78');
+  } else if (DEEP_KINDS.includes(kind)) {
+    // deep-sky stations hang in front of nebulae, clusters, pulsars and giant stars
+    x.save();
+    x.translate(-120, -45);
+    x.scale(1.1, 1);
+    deepScene(x, 1200, 450, kind, seed);
+    x.restore();
+  } else if (kind === 'gas' || kind === 'superearth') {
+    drawPlanet(x, renderPlanet(620, lookFor(kind, seed), seed, light), 380, 900, 1500);
   } else {
     let look: Look;
     if (kind === 'moon') look = lookFor('moon', seed);
@@ -168,11 +177,107 @@ export function exterior(bodyId: string, kind: BodyKind, economy: Economy, accen
   return c;
 }
 
+/** Deep-sky portraits: nebulae, clusters, black holes, pulsars and giant stars. */
+function deepScene(x: Ctx, W: number, H: number, kind: BodyKind, seed: number): void {
+  const r = rng(seed * 13 + 5);
+  const px = 760, py = 225;
+  if (kind === 'nebula') {
+    const sets = [['#ff6a8a', '#ffb060'], ['#4ad0c0', '#3a6aff'], ['#ff7ad0', '#7a5aff'], ['#ff9a4a', '#ff4a6a']];
+    for (let i = 0; i < 5; i++) nebula(x, 0, 0, W, H, sets[(seed + i) % sets.length], seed + i * 7, 0.16);
+    // dark dust pillars rising into the glow
+    for (let i = 0; i < 3; i++) {
+      const bx = 420 + i * 180 + r() * 60, top = 90 + r() * 120, w = 40 + r() * 50;
+      x.fillStyle = lin(x, 0, top, 0, H, [[0, 'rgba(10,6,14,0.55)'], [0.25, 'rgba(14,8,18,0.9)'], [1, 'rgba(8,4,10,0.95)']]);
+      x.beginPath();
+      x.moveTo(bx - w, H);
+      x.quadraticCurveTo(bx - w * 0.7, top + 60, bx - w * 0.2, top);
+      x.quadraticCurveTo(bx + w * 0.3, top - 12, bx + w * 0.5, top + 40);
+      x.quadraticCurveTo(bx + w * 0.8, top + 140, bx + w, H);
+      x.fill();
+      glow(x, bx, top + 4, 26, '#ffe0c0', 0.5);
+    }
+    for (let i = 0; i < 7; i++) glow(x, 300 + r() * 800, 60 + r() * 330, 6 + r() * 14, '#e8f0ff', 0.9);
+  } else if (kind === 'cluster') {
+    glow(x, px, py, 320, '#fff0d0', 0.25);
+    for (let i = 0; i < 420; i++) {
+      const a = r() * Math.PI * 2, d = Math.pow(r(), 1.8) * 300;
+      const sx = px + Math.cos(a) * d * 1.2, sy = py + Math.sin(a) * d * 0.8;
+      const s = 1 + r() * (d < 80 ? 3 : 2);
+      glow(x, sx, sy, s * 3, r() < 0.3 ? '#ffd0a0' : r() < 0.6 ? '#c8d8ff' : '#ffffff', 0.85);
+    }
+  } else if (kind === 'blackhole') {
+    // accretion disk behind, the shadow, the disk in front, and the lensed far side above
+    const disk = (from: number, to: number, a: number) => {
+      for (let i = 0; i < 9; i++) {
+        x.save();
+        x.globalCompositeOperation = 'lighter';
+        x.strokeStyle = `rgba(255,${150 + i * 10},${60 + i * 15},${a * (1 - i / 10)})`;
+        x.lineWidth = 10 - i * 0.6;
+        x.beginPath();
+        x.ellipse(px, py, 150 + i * 14, 34 + i * 3.4, -0.12, from, to);
+        x.stroke();
+        x.restore();
+      }
+    };
+    glow(x, px, py, 330, '#ff9a4a', 0.25);
+    disk(Math.PI, Math.PI * 2, 0.55);
+    x.save();
+    x.globalCompositeOperation = 'lighter';
+    x.strokeStyle = 'rgba(255,200,140,0.5)';
+    x.lineWidth = 16;
+    x.beginPath();
+    x.ellipse(px, py - 8, 112, 100, -0.12, Math.PI * 1.05, Math.PI * 1.95);
+    x.stroke();
+    x.restore();
+    x.fillStyle = '#000';
+    x.beginPath();
+    x.arc(px, py, 92, 0, Math.PI * 2);
+    x.fill();
+    x.strokeStyle = 'rgba(255,230,200,0.85)';
+    x.lineWidth = 2.5;
+    x.beginPath();
+    x.arc(px, py, 95, 0, Math.PI * 2);
+    x.stroke();
+    disk(0, Math.PI, 0.85);
+  } else if (kind === 'neutron') {
+    nebula(x, 0, 0, W, H, ['#4a8aff', '#ff8a4a'], seed, 0.16);
+    nebula(x, 0, 0, W, H, ['#8a4aff', '#4affd0'], seed + 3, 0.1);
+    x.save();
+    x.translate(px, py);
+    x.rotate(-0.5 + r() * 0.3);
+    for (const dir of [1, -1]) {
+      x.fillStyle = lin(x, 0, 0, 0, dir * 260, [[0, 'rgba(200,220,255,0.75)'], [1, 'rgba(160,190,255,0)']]);
+      x.beginPath();
+      x.moveTo(0, 0);
+      x.lineTo(-38, dir * 260);
+      x.lineTo(38, dir * 260);
+      x.closePath();
+      x.fill();
+    }
+    x.restore();
+    glow(x, px, py, 90, '#c8d8ff', 0.9);
+    glow(x, px, py, 18, '#ffffff', 1);
+  } else {
+    // giant star filling the sky
+    const look = lookFor('giant', seed);
+    glow(x, px, py, 420, seed % 2 ? '#ff7a3a' : '#9ab8ff', 0.5);
+    drawPlanet(x, renderPlanet(520, look, seed), px + 60, py + 40, 400);
+  }
+}
+
+const DEEP_KINDS: BodyKind[] = ['nebula', 'cluster', 'blackhole', 'neutron', 'giant'];
+
 export function planetScene(kind: BodyKind, seed: number, id = ''): HTMLCanvasElement {
   const W = 1200, H = 450;
   const [c, x] = makeCanvas(W, H);
   rect(x, 0, 0, W, H, '#03050b');
   const r = rng(seed);
+  if (DEEP_KINDS.includes(kind)) {
+    stars(x, 0, 0, W, H, 520, seed + 3);
+    deepScene(x, W, H, kind, seed);
+    post(c, { bloom: 0.6, vignette: 0.5, tint: hex('#08122a') });
+    return c;
+  }
   nebula(x, 0, 0, W, H, [['#2a4aa8', '#7a3a8a'], ['#a83a5a', '#3a5ad8'], ['#2a8a8a', '#3a3aa8']][seed % 3], seed, 0.1);
   stars(x, 0, 0, W, H, 420, seed + 3);
   // the host star off to the left

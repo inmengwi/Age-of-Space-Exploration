@@ -1,4 +1,5 @@
 import type { Body, StarSystem } from '../types';
+import { DEEP_SYSTEMS } from './galaxy';
 
 // Real stars within ~41 light years of the Sun. Positions are J2000 right ascension /
 // declination and distance; jump distances are computed in 3D from these.
@@ -9,7 +10,7 @@ const b = (id: string, name: string, kind: Body['kind'], facts: string, note: st
   id, name, kind, facts, note, value, surveyDays, ...extra,
 });
 
-export const SYSTEMS: StarSystem[] = [
+const LOCAL_SYSTEMS: StarSystem[] = [
   {
     id: 'sol', name: '태양계', nameEn: 'Sol', ra: 0, dec: 0, dist: 0, spectral: 'G2V', constellation: '-',
     facts: '인류의 고향. 태양은 약 46억 년 된 평범한 주계열성이다. 태양풍이 성간 물질과 만나는 헬리오포즈는 약 120 AU 바깥에 있다.',
@@ -241,6 +242,12 @@ export const SYSTEMS: StarSystem[] = [
   },
 ];
 
+/** The 41 light-year sailing zone, then the deep sky out to the far side of the galaxy (data/galaxy). */
+export const SYSTEMS: StarSystem[] = [...LOCAL_SYSTEMS, ...DEEP_SYSTEMS];
+export const LOCAL_IDS = new Set(LOCAL_SYSTEMS.map((s) => s.id));
+/** Region of a star system: 'local' inside the 41 ly zone. */
+export const regionOf = (id: string) => SYSTEM_BY_ID[id].region ?? 'local';
+
 export const SYSTEM_BY_ID: Record<string, StarSystem> = Object.fromEntries(SYSTEMS.map((s) => [s.id, s]));
 export const BODY_BY_ID: Record<string, Body> = {};
 export const SYSTEM_OF: Record<string, string> = {};
@@ -267,4 +274,5 @@ export function lightYears(a: string, b2: string): number {
 export const KIND_NAME: Record<Body['kind'], string> = {
   star: '항성', rocky: '암석 행성', superearth: '슈퍼지구', gas: '가스 행성', ice: '얼음 거인', dwarf: '왜소행성', moon: '위성',
   belt: '소행성대·원반', whitedwarf: '백색왜성', browndwarf: '갈색왜성', candidate: '미확인 후보',
+  giant: '거성·초거성', nebula: '성운', cluster: '성단', neutron: '중성자별·펄서', blackhole: '블랙홀',
 };

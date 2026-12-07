@@ -1,18 +1,23 @@
 import './style.css';
 import type { Body, Contract, CrewId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
-import { CREW, CREW_ORDER, CAPTAIN_NAME } from './data/crew';
+import { CREW, CREW_ORDER, CAPTAIN_NAME, FLAG_PERKS, PERK_TEXT, WHOLE_PERKS } from './data/crew';
 import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
-import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears } from './data/stars';
+import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from './data/stars';
+import { REGIONS, type RegionId } from './data/galaxy';
+import { MATES } from './data/mates';
 import {
   aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canBuyGood, canJump, caps, cargoFree, cargoUsed, check, clearSave,
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
-  survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, BROKER_RATE, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
-  convoyAmbush, convoyLost, SCENE_BY_ID,
+  survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
+  convoyAmbush, convoyLost, SCENE_BY_ID, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
+  swapCrew, tavernScenes, trust, HIBERNATE,
 } from './state';
+import { gearOf } from './battle/outcome';
 import { runFleet } from './fleet/ui';
 import { buyEscort, escortBlock, escortRepairCost, maxEscorts, nextEscortFame, repairEscort, sellEscort } from './fleet/outcome';
-import { ESCORTS, HULLS } from './fleet/ships';
+import { COMMANDS, ESCORTS, HULLS } from './fleet/ships';
+const COMMAND_NAME: Record<string, string> = Object.fromEntries(Object.entries(COMMANDS).map(([k, v]) => [k, v.name]));
 import { type BattleOpts, runBattle } from './battle/ui';
 import { CLASSES, MAX_LEVEL, SKILLS, XP_PER_LEVEL, statsAt } from './battle/units';
 import { StarMap } from './map';
@@ -26,7 +31,13 @@ let busy = false;
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const paras = (t: string) => t.split('\n').map((l) => `<p>${esc(l) || '&nbsp;'}</p>`).join('');
-const ly1 = (n: number) => n.toFixed(1);
+const ly1 = (n: number) => (n >= 100 ? Math.round(n).toLocaleString('ko-KR') : n.toFixed(1));
+const regionName = (sys: string) => REGIONS[regionOf(sys) as RegionId]?.name ?? '';
+/** Subject particle 이/가 chosen by whether the last Hangul syllable has a final consonant. */
+const iga = (w: string) => {
+  const c = w.charCodeAt(w.length - 1);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? '이' : '가';
+};
 const hash = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
 /** Face image for a crew id or speaker name; falls back to an initial. */
 const face = (who: string, fallback: string, cls = '') => {
@@ -48,7 +59,7 @@ $('#app').innerHTML = `
   <main class="main">
     <section class="view">
       <div class="map-wrap"><canvas id="map"></canvas></div>
-      <div class="map-legend">별의 위치: 실제 적경(방향)과 태양으로부터의 거리 · 점선: 지금 도약할 수 있는 별 · 네모: 정거장</div>
+      <div class="map-legend">별의 위치: 실제 방향과 거리 · 점선: 지금 도약할 수 있는 별 · 네모: 정거장 · 멀리 보면 은하 전체, 끌어서 둘러보기</div>
       <div class="port" id="station" hidden></div>
     </section>
     <aside class="side">
@@ -86,7 +97,8 @@ function renderStats() {
     <div class="stat"><label>식량</label><b>${r.food}<small>/${c.food}</small></b>${bar(r.food, c.food, 'food')}</div>
     <div class="stat"><label>선체</label><b>${r.hull}<small>/${c.hull}</small></b>${bar(r.hull, c.hull, 'hull')}</div>
     <div class="stat"><label>화물</label><b>${cargoUsed(S)}<small>/${c.cargo}</small></b></div>
-    <div class="stat"><label>도약</label><b>${jumpRange(S)}<small>광년</small></b></div>
+    <div class="stat"><label>도약</label><b>${jumpRange(S)}<small>광년</small></b>${deepRange(S) ? `<small class="sub">심우주 ${ly1(deepRange(S))}</small>` : ''}</div>
+    <div class="stat"><label>승무원</label><b>${S.crew.length}<small>/${berths(S)}</small></b>${S.reserve.length ? `<small class="sub">대기 ${S.reserve.length}</small>` : ''}</div>
     <div class="stat"><label>${esc(rank(S).name)}</label><b>명성 ${S.fame}</b></div>`;
 }
 
@@ -99,7 +111,7 @@ function bodyBadges(b: Body) {
   if (b.station) out.push(`<span class="tag" style="--c:${FACTIONS[b.station.faction].color}">${esc(b.station.name)}</span>`);
   if (S.surveyed.includes(b.id)) out.push('<span class="tag ok">탐사 완료</span>');
   if (b.skim) out.push(`<span class="tag fuel">${b.skim === 'gas' ? '수소 채집' : '얼음 채집'}</span>`);
-  if (aboard(S, 'noa') && storyBodies(S).has(b.id)) out.push('<span class="tag story">✦ 노래가 들려</span>');
+  if (perk(S, 'story') && storyBodies(S).has(b.id)) out.push('<span class="tag story">✦ 노래가 들려</span>');
   return out.join(' ');
 }
 
@@ -121,6 +133,7 @@ function renderSystem() {
   }).join('');
   $('#system').innerHTML = `<h3>현재 항성계</h3>
     <p class="loc">${esc(sys.name)} <small>${esc(sys.nameEn)} · ${esc(sys.spectral)}</small></p>
+    <p class="meta"><span class="tag" style="--c:${REGIONS[regionOf(sys.id) as RegionId].color}">${esc(regionName(sys.id))}</span> 태양에서 ${ly1(sys.dist)}광년</p>
     <p class="desc">${esc(sys.facts)}</p>
     <ul class="bodies">${rows}</ul>
     ${isStranded(S) && !busy ? '<p class="warn">연료가 바닥났고 이곳엔 채집할 곳도 없다.</p><button class="danger block" id="btn-rescue">구조 요청</button>' : ''}`;
@@ -136,7 +149,7 @@ function renderSystem() {
 function renderTarget() {
   const id = map.selected;
   if (!id || id === S.system) {
-    $('#target').innerHTML = `<h3>항성도</h3><p class="hint">별을 누르면 정보와 도약 비용이 보입니다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있습니다.</p>
+    $('#target').innerHTML = `<h3>항성도</h3><p class="hint">별을 누르면 정보와 도약 비용이 보입니다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있습니다.${deepRange(S) ? ` 심우주 도약 엔진으로는 41광년 바깥으로 ${ly1(deepRange(S))}광년까지 뛸 수 있습니다.` : ''}</p>
       <p class="hint">마우스 휠이나 오른쪽 위 단추로 은하 전체까지 멀리 보거나, 별 하나의 항성계까지 가까이 볼 수 있습니다.</p>
       <button class="ghost block" id="btn-peek">지금 있는 항성계 들여다보기</button>`;
     $('#btn-peek').onclick = () => map.focusSystem(S.system);
@@ -149,10 +162,10 @@ function renderTarget() {
   const surveyedN = sys.bodies.filter((b) => S.surveyed.includes(b.id)).length;
   $('#target').innerHTML = `<h3>선택한 별</h3>
     <p class="loc">${esc(sys.name)} <small>${esc(sys.nameEn)}</small>${S.visited.includes(id) ? '' : ' <span class="tag unknown">미방문</span>'}</p>
-    <p class="meta">${esc(sys.spectral)} · ${esc(sys.constellation)} · 태양에서 ${sys.dist}광년 · 적위 ${sys.dec > 0 ? '+' : ''}${sys.dec}°</p>
+    <p class="meta"><span class="tag" style="--c:${REGIONS[regionOf(id) as RegionId].color}">${esc(regionName(id))}</span> ${esc(sys.spectral)} · ${esc(sys.constellation)} · 태양에서 ${ly1(sys.dist)}광년</p>
     <p class="desc">${esc(sys.facts)}</p>
     <p class="meta">천체 ${sys.bodies.length}곳 (탐사 ${surveyedN})${stations.length ? ` · 정거장: ${stations.map(esc).join(', ')}` : ' · 정거장 없음'}${sys.flare ? ' · <span class="warn-inline">플레어 별</span>' : ''}</p>
-    <p class="cost">여기서 ${ly1(c.ly)}광년 · ${c.days}일 · 연료 ${c.fuel} · 식량 ${c.food}</p>
+    <p class="cost">여기서 ${ly1(c.ly)}광년 · ${c.deep ? '<b>심우주 도약</b> · ' : ''}${c.days}일 · 연료 ${c.fuel} · 식량 ${c.food}${c.deep ? ` <small>(동면 항해: 식량 ${Math.round(HIBERNATE * 100)}%만 소비)</small>` : ''}</p>
     ${can.ok ? '<button class="primary block" id="btn-jump">도약</button>' : `<p class="warn">${esc(can.reason ?? '')}</p>`}
     <button class="ghost block" id="btn-peek">항성계 들여다보기</button>`;
   $('#btn-jump')?.addEventListener('click', () => doJump(id));
@@ -184,31 +197,37 @@ function trustPips(v: number) {
   return `<span class="pips">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(5 - n)}</span>`;
 }
 
-const lvBadge = (k: UnitKey) => `<span class="lv-badge" title="전투 레벨">Lv ${S.lv[k].lv}</span>`;
+const lvBadge = (k: UnitKey) => `<span class="lv-badge" title="전투 레벨">Lv ${lvOf(S, k).lv}</span>`;
 
 function renderCrew() {
-  const order = [...CREW_ORDER.filter((id) => aboard(S, id)), ...CREW_ORDER.filter((id) => !aboard(S, id))];
+  const aboardIds = CREW_ORDER.filter((id) => aboard(S, id));
+  const squad = new Set(squadOf(S));
+  const compact = aboardIds.length > 6;
   const captain = `<button class="crew-card" data-captain="1" style="--c:#ffd38a">${face('hero', '함')}
     <div><b>${CAPTAIN_NAME} <small class="inline">(당신)</small></b><small>${esc(CLASSES.captain.role)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
-  $('#crew').innerHTML = `<h3>여명호 승무원</h3>${captain}${order.map((id) => {
-    if (!aboard(S, id)) return '<div class="crew-card empty"><span class="portrait">?</span><div><b>빈 자리</b><small>아직 만나지 못한 동료</small></div></div>';
-    const c = CREW[id];
-    return `<button class="crew-card" data-crew="${id}" style="--c:${c.color}">
-      ${face(id, c.portrait)}
-      <div><b>${c.name}</b><small>${c.role} · ${esc(c.perk)}</small>${trustPips(S.affinity[id])}</div>
-      ${crewTalk(S, id) ? '<span class="talk-dot">대화</span>' : ''}${lvBadge(id)}
-    </button>`;
-  }).join('')}`;
+  const free = berths(S) - S.crew.length;
+  $('#crew').innerHTML = `<h3>여명호 승무원 <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
+    <div class="${compact ? 'crew-grid' : ''}">${aboardIds.map((id) => {
+      const c = CREW[id];
+      return `<button class="crew-card${compact ? ' compact' : ''}" data-crew="${id}" style="--c:${c.color}" title="${esc(`${c.name} · ${c.role} · ${c.perk}`)}">
+        ${face(id, c.portrait)}
+        <div><b>${c.name}${squad.has(id) ? ' <small class="inline squad-mark">⚔</small>' : ''}</b><small>${c.role}${compact ? '' : ` · ${esc(c.perk)}`}</small>${trustPips(trust(S, id))}</div>
+        ${crewTalk(S, id) ? '<span class="talk-dot">대화</span>' : ''}${compact ? '' : lvBadge(id)}
+      </button>`;
+    }).join('')}</div>
+    ${free > 0 ? `<p class="hint">빈 선실 ${free}칸. 정거장 주점에서 동료를 만날 수 있다.</p>` : '<p class="hint">선실이 꽉 찼다. 새 동료는 정거장에서 대기한다. 조선소에서 선실을 넓힐 수 있다.</p>'}
+    <button class="ghost block" id="btn-roster">동료 명부 (${CREW_ORDER.filter((id) => hired(S, id)).length}/${CREW_ORDER.length})</button>`;
   $('#crew').querySelectorAll<HTMLButtonElement>('[data-crew]').forEach((b) => (b.onclick = () => openCrew(b.dataset.crew as CrewId)));
   $('#crew').querySelector<HTMLButtonElement>('[data-captain]')!.onclick = openCaptain;
+  $('#btn-roster').onclick = () => openJournal('mates');
   if (S.fleet.length || maxEscorts(S)) {
     $('#crew').insertAdjacentHTML('beforeend', `<h3 class="sub">호위 함대 <small>${S.fleet.length}/${maxEscorts(S)}척</small></h3>${S.fleet.map((e) => `<div class="escort-row"><b>${esc(e.name)}</b><small>${HULLS[e.cls].name}</small>${bar(e.hull, HULLS[e.cls].hull, 'hull')}</div>`).join('') || '<p class="hint">조선소에서 호위함을 들일 수 있다.</p>'}`);
   }
 }
 
 function refresh() {
-  map.hint = new Set(aboard(S, 'noa') ? [...storyBodies(S)].map((b) => SYSTEM_OF[b]) : []);
-  map.hintBodies = new Set(aboard(S, 'noa') ? [...storyBodies(S)] : []);
+  map.hint = new Set(perk(S, 'story') ? [...storyBodies(S)].map((b) => SYSTEM_OF[b]) : []);
+  map.hintBodies = new Set(perk(S, 'story') ? [...storyBodies(S)] : []);
   renderStats();
   renderLeads();
   renderSystem();
@@ -339,8 +358,10 @@ async function doJump(id: string) {
   view = 'map';
   $('#station').hidden = true;
   const from = S.system;
-  const event = pickTravelEvent(S);
+  const deep = jumpCost(S, id).deep;
+  const event = pickTravelEvent(S, Math.random, id);
   map.selected = null;
+  if (deep) toast(['심우주 도약 · 승무원들이 동면 캡슐에 들어간다']);
   await new Promise<void>((r) => map.animateJump(from, id, r));
   const notes = jump(S, id);
   busy = false;
@@ -463,10 +484,18 @@ function renderStation() {
   const foodNeed = c.food - S.res.food;
   const repairNeed = c.hull - S.res.hull;
   const news = dockNews(S);
+  const tavern = tavernScenes(S);
+  const edge = perk(S, 'trade');
+  const rp = repairPrice(S);
+  // rumours of shipmates not yet met, nearest first
+  const here = SYSTEM_OF[body.id];
+  const rumours = MATES.filter((m) => !hired(S, m.id) && m.home !== body.id)
+    .sort((a, b) => lightYears(here, SYSTEM_OF[a.home]) - lightYears(here, SYSTEM_OF[b.home]))
+    .slice(0, 2);
   const goods = (Object.keys(GOODS) as GoodId[]).filter((g) => price(body.id, g, S.day) !== undefined || S.cargo[g] > 0);
   const rows = goods.map((g) => {
-    const p = price(body.id, g, S.day);
-    const sp = sellPrice(body.id, g, S.day);
+    const p = price(body.id, g, S.day, edge);
+    const sp = sellPrice(body.id, g, S.day, edge);
     const buyable = p !== undefined && canBuyGood(g);
     const rel = p !== undefined ? p / GOODS[g].base : 1;
     return `<tr><td>${GOODS[g].name}</td><td class="num ${rel < 0.85 ? 'cheap' : rel > 1.25 ? 'dear' : ''}">${buyable ? p : '-'}</td><td class="num">${sp ?? '-'}</td><td class="num">${S.cargo[g]}</td>
@@ -479,7 +508,7 @@ function renderStation() {
     const next = UPGRADES[u].levels[nextLevel(S, u)];
     const block = upgradeBlock(S, body.id, u);
     const p = upgradePrice(S, u);
-    return `<div class="row"><span>${UPGRADES[u].name} <small>${cur.label}${next ? ` → ${next.label} (${next.value}${UPGRADES[u].unit})` : ''}</small></span>
+    return `<div class="row"><span>${UPGRADES[u].name} <small>${cur.label}${next ? ` → ${next.label} (${next.value.toLocaleString('ko-KR')}${UPGRADES[u].unit})` : ''}</small></span>
       <span class="btns">${block ? `<small>${block}</small>` : `<button data-up="${u}" ${S.res.credits < p! ? 'disabled' : ''}>${p}</button>`}</span></div>`;
   }).join('') : '';
 
@@ -490,14 +519,22 @@ function renderStation() {
       <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p></div>
       <button class="primary" id="btn-undock">항성도로 ▸</button>
     </div>
-    ${news.length ? `<div class="port-news card">${art(tavernScene(), 'side')}<div><h3>정거장 소식 · 주점</h3>${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)}</button>`).join('')}</div></div>` : ''}
+    <div class="port-news card">${art(tavernScene(), 'side')}<div><h3>정거장 소식 · 주점</h3>
+      ${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)}</button>`).join('')}
+      ${tavern.map((sc) => {
+        const c = CREW[sc.recruit!];
+        return `<button class="mate-meet" data-meet="${sc.id}" style="--c:${c.color}">${face(c.id, c.portrait)}<span><b>${esc(sc.title)}</b><small>${esc(c.role)} ${esc(c.name)} · ${esc(c.perk)}</small></span></button>`;
+      }).join('')}
+      ${rumours.length ? `<p class="hint rumour">${rumours.map((m) => `소문: ${esc(BODY_BY_ID[m.home].station!.name)}(${esc(SYSTEM_BY_ID[SYSTEM_OF[m.home]].name)})에 ${esc(m.role)}${iga(m.role)} 있다던데…`).join('<br>')}</p>` : ''}
+      ${!news.length && !tavern.length && !rumours.length ? '<p class="hint">주점이 조용하다.</p>' : ''}
+    </div></div>
     <div class="port-grid">
       <div class="card">
         ${art(supplyScene())}<h3>보급소</h3>
         <div class="row"><span>연료 <small>${PRICES.fuel}/단위</small></span><span class="btns"><button data-fuel="10" ${fuelNeed < 1 ? 'disabled' : ''}>+10</button><button data-fuel="${fuelNeed}" ${fuelNeed < 1 ? 'disabled' : ''}>가득 (${fuelNeed * PRICES.fuel})</button></span></div>
         <div class="row"><span>식량 <small>${PRICES.food}/단위</small></span><span class="btns"><button data-food="20" ${foodNeed < 1 ? 'disabled' : ''}>+20</button><button data-food="${foodNeed}" ${foodNeed < 1 ? 'disabled' : ''}>가득 (${foodNeed * PRICES.food})</button></span></div>
-        <div class="row"><span>선체 수리 <small>${PRICES.repair}/포인트</small></span><span class="btns"><button data-repair="1" ${repairNeed < 1 ? 'disabled' : ''}>전부 (${repairNeed * PRICES.repair})</button></span></div>
-        <p class="hint">하루에 식량 ${foodPerDay(S)}. 도약 연료는 거리 1광년마다 약 1.2${aboard(S, 'miro') ? ' (미로 덕분에 20% 절약)' : ''}.</p>
+        <div class="row"><span>선체 수리 <small>${rp}/포인트</small></span><span class="btns"><button data-repair="1" ${repairNeed < 1 ? 'disabled' : ''}>전부 (${Math.ceil(repairNeed * rp)})</button></span></div>
+        <p class="hint">하루에 식량 ${foodPerDay(S)}. 도약 연료는 거리 1광년마다 약 1.2${perk(S, 'fuel') ? ` (${esc(CREW[perkSource(S, 'fuel')!].name)} 덕분에 ${Math.round(perk(S, 'fuel') * 100)}% 절약)` : ''}. 심우주 도약은 거리가 열 배로 늘 때 연료가 9쯤 더 든다.</p>
       </div>
       <div class="card">
         ${art(dockScene())}<h3>부두 일거리</h3>
@@ -513,7 +550,12 @@ function renderStation() {
         ${rows ? `<table class="market"><thead><tr><th>품목</th><th class="num">살 때</th><th class="num">팔 때</th><th class="num">보유</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="hint">거래할 물건이 없다.</p>'}
         <p class="hint">시세는 정거장 경제와 날짜에 따라 변한다. 초록은 싸고 빨강은 비싸다.</p>
       </div>
-      ${st.services.includes('shipyard') ? `<div class="card">${art(shipyardScene())}<h3>조선소</h3>${ups}${aboard(S, 'miro') && S.affinity.miro >= 4 ? '<p class="hint">미로가 흥정해서 20% 할인 중.</p>' : ''}</div>` : ''}
+      ${st.services.includes('shipyard') ? `<div class="card">${art(shipyardScene())}<h3>조선소</h3>${ups}${perk(S, 'shipyard') ? `<p class="hint">${esc(CREW[perkSource(S, 'shipyard')!].name)}이(가) 흥정해서 ${Math.round(perk(S, 'shipyard') * 100)}% 할인 중.</p>` : ''}</div>` : ''}
+      ${S.reserve.length || S.crew.length > 4 ? `<div class="card"><h3>선실 배정 <small>${S.crew.length}/${berths(S)}명</small></h3>
+        <p class="hint">정박 중에는 배에 탈 동료와 정거장에서 기다릴 동료를 바꿀 수 있다. 기다리는 동료는 어느 정거장에서든 다시 태울 수 있다.</p>
+        ${S.reserve.length ? `<h4>정거장에서 대기 중</h4>${S.reserve.map((id) => `<div class="row"><span>${face(id, CREW[id].portrait, 'mini')} ${esc(CREW[id].name)} <small>${esc(CREW[id].role)} · ${esc(CREW[id].perk)}</small></span><span class="btns"><button data-board="${id}" ${S.crew.length >= berths(S) ? 'disabled' : ''}>태우기</button></span></div>`).join('')}` : ''}
+        <h4>배에 탄 동료</h4>${CREW_ORDER.filter((id) => aboard(S, id)).map((id) => `<div class="row"><span>${face(id, CREW[id].portrait, 'mini')} ${esc(CREW[id].name)} <small>${esc(CREW[id].role)}</small></span><span class="btns">${S.reserve.length && S.crew.length >= berths(S) ? `<select data-swap="${id}"><option value="">맞바꾸기…</option>${S.reserve.map((r) => `<option value="${r}">${esc(CREW[r].name)}</option>`).join('')}</select>` : ''}<button data-ashore="${id}">내리기</button></span></div>`).join('')}
+      </div>` : ''}
       ${st.services.includes('shipyard') ? `<div class="card"><h3>호위 함대 <small>${S.fleet.length}/${maxEscorts(S)}척${nextEscortFame(S) ? ` · 명성 ${nextEscortFame(S)}에 한 척 더` : ''}</small></h3>
         ${S.fleet.map((e) => {
           const cost = escortRepairCost(S, e.id);
@@ -527,7 +569,7 @@ function renderStation() {
         <p class="hint">호위함은 함대전에서 함께 싸운다. 승무원이 늘어 하루 식량이 한 척당 1씩 더 든다. 격침되면 잃는다(이긴 전투라면 예인해 온다).</p></div>` : ''}
       ${st.services.includes('academy') ? `<div class="card">${art(academyScene())}<h3>학회 창구</h3>
         ${S.dataUnsold ? `<p>팔지 않은 탐사 자료: <b>${S.dataUnsold}</b> 크레딧어치</p><button class="primary" id="btn-sell-data">자료 넘기기</button>` : '<p class="hint">넘길 탐사 자료가 없다. 아직 아무도 탐사하지 않은 천체를 찾아가 보자.</p>'}
-      </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(BROKER_RATE * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * BROKER_RATE)})</button><p class="hint">학회가 있는 곳: 화성, 에리다니 연구소, 끝등불.</p></div>` : ''}
+      </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(brokerRate(S) * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * brokerRate(S))})</button><p class="hint">학회가 있는 정거장(화성, 에리다니 연구소, 끝등불, 그리고 41광년 바깥의 관측소들)에서는 제값을 받는다.</p></div>` : ''}
     </div>`;
 
   const P = $('#station');
@@ -539,6 +581,21 @@ function renderStation() {
       await afterScenes();
     }
   }));
+  P.querySelectorAll<HTMLButtonElement>('[data-meet]').forEach((b) => (b.onclick = async () => {
+    const sc = tavernScenes(S).find((x) => x.id === b.dataset.meet);
+    if (sc) {
+      await playScene(sc);
+      await afterScenes();
+    }
+  }));
+  const swapped = (err?: string) => {
+    if (err) toast([err]);
+    save(S);
+    refresh();
+  };
+  P.querySelectorAll<HTMLButtonElement>('[data-board]').forEach((b) => (b.onclick = () => swapped(swapCrew(S, b.dataset.board))));
+  P.querySelectorAll<HTMLButtonElement>('[data-ashore]').forEach((b) => (b.onclick = () => swapped(swapCrew(S, undefined, b.dataset.ashore))));
+  P.querySelectorAll<HTMLSelectElement>('[data-swap]').forEach((sel) => (sel.onchange = () => sel.value && swapped(swapCrew(S, sel.value, sel.dataset.swap))));
   const buy = (kind: 'fuel' | 'food', n: number) => {
     const p = kind === 'fuel' ? PRICES.fuel : PRICES.food;
     const amount = Math.min(n, Math.floor(S.res.credits / p), caps(S)[kind] - S.res[kind]);
@@ -551,23 +608,23 @@ function renderStation() {
   P.querySelectorAll<HTMLButtonElement>('[data-fuel]').forEach((b) => (b.onclick = () => buy('fuel', Number(b.dataset.fuel))));
   P.querySelectorAll<HTMLButtonElement>('[data-food]').forEach((b) => (b.onclick = () => buy('food', Number(b.dataset.food))));
   P.querySelector<HTMLButtonElement>('[data-repair]')?.addEventListener('click', () => {
-    const pts = Math.min(repairNeed, Math.floor(S.res.credits / PRICES.repair));
+    const pts = Math.min(repairNeed, Math.floor(S.res.credits / rp));
     if (pts < 1) return toast(['크레딧이 부족하다']);
-    S.res.credits -= pts * PRICES.repair;
+    S.res.credits -= Math.ceil(pts * rp);
     S.res.hull += pts;
     save(S);
     refresh();
   });
   P.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => (b.onclick = () => {
     const g = b.dataset.buy as GoodId;
-    S.res.credits -= price(body.id, g, S.day)!;
+    S.res.credits -= price(body.id, g, S.day, edge)!;
     S.cargo[g] += 1;
     save(S);
     refresh();
   }));
   P.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((b) => (b.onclick = () => {
     const g = b.dataset.sell as GoodId;
-    S.res.credits += sellPrice(body.id, g, S.day)!;
+    S.res.credits += sellPrice(body.id, g, S.day, edge)!;
     S.cargo[g] -= 1;
     save(S);
     refresh();
@@ -647,25 +704,50 @@ function openBody(id: string) {
 function openCrew(id: CrewId) {
   const c = CREW[id];
   const talk = crewTalk(S, id);
+  const bond = bonded(S, id);
+  const inSquad = S.squad.includes(id);
+  const perks = c.perks.map((p) => {
+    const v = bond && !FLAG_PERKS.has(p.kind) ? (WHOLE_PERKS.has(p.kind) ? p.value + Math.ceil(p.value * 0.5) : p.value * 1.5) : p.value;
+    const off = p.minTrust !== undefined && trust(S, id) < p.minTrust;
+    return `<li class="${off ? 'off' : ''}">${esc(PERK_TEXT[p.kind](Math.round(v * 100) / 100))}${p.minTrust ? ` <small>(신뢰 ${p.minTrust} 이상${off ? ', 아직' : ''})</small>` : ''}${bond && v !== p.value ? ' <small class="ok">유대 강화</small>' : ''}</li>`;
+  }).join('');
+  const story = c.quest
+    ? bond
+      ? `<p class="hint ok">${esc(SYSTEM_BY_ID[c.quest].name)}에서 함께한 이야기로 유대가 깊어졌다. 능력이 1.5배가 되었다.</p>`
+      : `<p class="hint">${esc(c.name)}의 이야기가 <b>${esc(SYSTEM_BY_ID[c.quest].name)}</b>(${esc(regionName(c.quest))})에서 기다린다. 함께 가서 대화하면 유대가 깊어져 능력이 1.5배가 된다.</p>`
+    : `<p class="hint">${bond ? '신뢰가 깊어져 능력이 1.5배가 되었다.' : '신뢰가 6 이상으로 깊어지면 능력이 1.5배가 된다.'}</p>`;
   openModal(`<div class="crew-detail" style="--c:${c.color}">
     ${face(id, c.portrait, 'big')}
-    <div><h2>${c.name}</h2><p class="role">${c.role} · ${esc(c.perk)}</p><p>신뢰 ${trustPips(S.affinity[id])}</p></div>
+    <div><h2>${c.name}</h2><p class="role">${c.role}${c.cmd ? ` · 함대 지휘 「${esc(COMMAND_NAME[c.cmd] ?? c.cmd)}」` : ''}</p><p>신뢰 ${trustPips(trust(S, id))}</p></div>
   </div>
   <p class="bio">${esc(c.bio)}</p>
+  <h3>능력</h3><ul class="perks">${perks}</ul>
+  ${story}
   ${battleSheet(id)}
-  ${talk ? `<button class="primary" id="btn-talk">이야기 나누기: ${esc(talk.title)}</button>` : '<p class="hint">지금은 특별히 나눌 이야기가 없다. 함께 항해하다 보면 마음을 열지도 모른다.</p>'}`);
+  ${aboard(S, id) ? `<button class="ghost" id="btn-squad">${inSquad ? '백병전 출격조에서 빼기' : S.squad.length >= 4 ? '출격조가 가득 찼다 (4명)' : '백병전 출격조에 넣기'}</button>
+    <p class="hint">백병전에는 함장과 동료 4명까지 나선다. 출격조를 비워 두면 승무원 명단의 앞쪽 4명이 나선다.</p>` : '<p class="hint">지금은 정거장에서 기다리고 있다. 정박 중에 선실 배정에서 다시 태울 수 있다.</p>'}
+  ${talk ? `<button class="primary" id="btn-talk">이야기 나누기: ${esc(talk.title)}</button>` : aboard(S, id) ? '<p class="hint">지금은 특별히 나눌 이야기가 없다. 함께 항해하다 보면 마음을 열지도 모른다.</p>' : ''}`);
   $('#btn-talk')?.addEventListener('click', async () => {
     $('#modal').hidden = true;
     if (busy || !talk) return;
     await playScene(talk);
     await afterScenes();
   });
+  $('#btn-squad')?.addEventListener('click', () => {
+    if (inSquad) S.squad = S.squad.filter((x) => x !== id);
+    else if (S.squad.length < 4) S.squad.push(id);
+    else return;
+    save(S);
+    refresh();
+    openCrew(id);
+  });
 }
 
 /** Battle level, stats and skill for the crew and captain modals. */
 function battleSheet(k: UnitKey) {
-  const rec = S.lv[k];
-  const st = statsAt(k, rec.lv, S.up.arms);
+  const rec = lvOf(S, k);
+  const gear = gearOf(S);
+  const st = statsAt(k, rec.lv, gear);
   const cls = CLASSES[k];
   const sk = cls.skill ? SKILLS[cls.skill] : undefined;
   const pct = rec.lv >= MAX_LEVEL ? 100 : Math.round((rec.xp / XP_PER_LEVEL) * 100);
@@ -673,7 +755,7 @@ function battleSheet(k: UnitKey) {
     <span class="bar xp"><i style="width:${pct}%"></i></span>
     <div class="sheet-stats"><span>체력 <b>${st.hp}</b></span><span>공격 <b>${st.atk}</b></span><span>방어 <b>${st.def}</b></span><span>이동 <b>${st.mov}</b></span>
       <span>사거리 <b>${st.rmin === st.rmax ? st.rmax : `${st.rmin}~${st.rmax}`}</b></span><span>명중 <b>${st.acc}</b></span><span>회피 <b>${st.eva}</b></span></div>
-    <p class="hint">${esc(cls.role)}${sk ? ` · 기술 <b>${sk.name}</b>: ${esc(sk.desc)}` : ''}${S.up.arms ? ` · 장비 「${UPGRADES.arms.levels[S.up.arms].label}」 적용 중` : ''}</p></div>`;
+    <p class="hint">${esc(cls.role)}${sk ? ` · 기술 <b>${sk.name}</b>: ${esc(sk.desc)}` : ''}${gear ? ` · 장비 ${gear}단계 적용 중` : ''}</p></div>`;
 }
 
 function openCaptain() {
@@ -686,10 +768,11 @@ function openCaptain() {
   <p class="hint">전투에서 싸우면 경험치가 쌓여 레벨이 오른다. 조선소의 「승무원 장비」 개조는 모두의 체력, 공격, 방어를 올려 준다.</p>`);
 }
 
-type JTab = 'log' | 'codex' | 'stars' | 'rep';
+type JTab = 'log' | 'codex' | 'stars' | 'mates' | 'rep';
 function openJournal(tab: JTab = 'log') {
   const total = Object.keys(BODY_BY_ID).length;
-  const tabs: [JTab, string][] = [['log', '항해일지'], ['codex', `천체 도감 (${S.surveyed.length}/${total})`], ['stars', `항성 (${S.visited.length}/${SYSTEMS.length})`], ['rep', '기록과 평판']];
+  const nHired = CREW_ORDER.filter((id) => hired(S, id)).length;
+  const tabs: [JTab, string][] = [['log', '항해일지'], ['codex', `천체 도감 (${S.surveyed.length}/${total})`], ['stars', `항성 (${S.visited.length}/${SYSTEMS.length})`], ['mates', `동료 명부 (${nHired}/${CREW_ORDER.length})`], ['rep', '기록과 평판']];
   let body = '';
   if (tab === 'log') {
     body = S.journal.length ? `<ol class="journal">${[...S.journal].reverse().map((j) => `<li><b>${j.day}일째</b> ${esc(j.text)}</li>`).join('')}</ol>` : '<p class="hint">아직 기록이 없다.</p>';
@@ -698,7 +781,21 @@ function openJournal(tab: JTab = 'log') {
       ? `<li><b>${esc(b.name)}</b> <small>${esc(s.name)} · ${KIND_NAME[b.kind]}</small><p>${esc(b.facts)}</p><p class="note">${esc(b.note)}</p></li>`
       : `<li class="unknown"><b>${S.visited.includes(s.id) ? esc(b.name) : '???'}</b> <small>${esc(s.name)}</small><p>아직 탐사하지 않았다.</p></li>`)).join('')}</ul>`;
   } else if (tab === 'stars') {
-    body = `<ul class="codex">${[...SYSTEMS].sort((a, b) => a.dist - b.dist).map((s) => `<li class="${S.visited.includes(s.id) ? '' : 'dim'}"><b>${esc(s.name)}</b> <small>${esc(s.nameEn)} · ${s.dist}광년 · ${esc(s.spectral)}</small><p>${esc(s.facts)}</p></li>`).join('')}</ul>`;
+    body = (Object.keys(REGIONS) as RegionId[]).map((r) => {
+      const list = SYSTEMS.filter((s) => regionOf(s.id) === r).sort((a, b) => a.dist - b.dist);
+      const seen = list.filter((s) => S.visited.includes(s.id)).length;
+      return `<h3 style="color:${REGIONS[r].color}">${esc(REGIONS[r].name)} <small>${seen}/${list.length}</small></h3><p class="hint">${esc(REGIONS[r].desc)}</p><ul class="codex">${list.map((s) => `<li class="${S.visited.includes(s.id) ? '' : 'dim'}"><b>${esc(s.name)}</b> <small>${esc(s.nameEn)} · ${ly1(s.dist)}광년 · ${esc(s.spectral)}</small><p>${esc(s.facts)}</p></li>`).join('')}</ul>`;
+    }).join('');
+  } else if (tab === 'mates') {
+    body = `<p class="hint">함께하는 동료 ${nHired}명. 정거장 주점에서 새 동료를 만나고, 각자의 이야기가 기다리는 별에 함께 가면 유대가 깊어져 능력이 1.5배가 된다.</p><ul class="roster">${CREW_ORDER.map((id) => {
+      const c = CREW[id];
+      if (!hired(S, id)) {
+        const where = c.home ? `${BODY_BY_ID[c.home].station?.name ?? BODY_BY_ID[c.home].name} · ${regionName(SYSTEM_OF[c.home])}` : '이야기 속에서';
+        return `<li class="unknown">${face('', '?')}<div><b>???</b><small>${esc(c.role)} · 만날 수 있는 곳: ${esc(where)}</small></div></li>`;
+      }
+      const state = aboard(S, id) ? '승선' : '정거장 대기';
+      return `<li style="--c:${c.color}"><button class="link roster-btn" data-mate="${id}">${face(id, c.portrait)}<div><b>${esc(c.name)}</b> <small class="inline">${esc(c.role)} · ${state}${bonded(S, id) ? ' · <span class="ok">유대</span>' : ''}</small><small>${esc(c.perk)}</small></div></button></li>`;
+    }).join('')}</ul>`;
   } else {
     body = `<h3>특별한 기록</h3><ul class="codex">${Object.values(DISCOVERIES).map((d) => S.discoveries.includes(d.id) ? `<li><b>${esc(d.name)}</b><p>${esc(d.desc)}</p></li>` : '<li class="unknown"><b>???</b></li>').join('')}</ul>
       <h3>세력 평판</h3><ul class="codex">${(Object.keys(FACTIONS) as (keyof typeof FACTIONS)[]).map((f) => `<li><b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b> ${S.rep[f] > 0 ? '+' : ''}${S.rep[f]}</li>`).join('')}</ul>
@@ -706,6 +803,7 @@ function openJournal(tab: JTab = 'log') {
   }
   openModal(`<h2>${CAPTAIN_NAME}의 기록</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}`);
   $('#modal').querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => (b.onclick = () => openJournal(b.dataset.tab as JTab)));
+  $('#modal').querySelectorAll<HTMLButtonElement>('[data-mate]').forEach((b) => (b.onclick = () => openCrew(b.dataset.mate!)));
 }
 
 function openMenu() {
@@ -734,7 +832,9 @@ function openHowTo() {
       <li>연료는 정거장에서 사거나 가스 행성·얼음 원반에서 <b>채집</b>한다. 식량은 정거장에서만 살 수 있다.</li>
       <li>정거장의 <b>의뢰 게시판</b>, <b>교역소</b> 시세 차익, 탐사 자료로 돈을 벌어 <b>조선소</b>에서 엔진과 탱크를 개조하면 더 먼 별에 닿는다.</li>
       <li>이야기는 별과 행성 곳곳에 숨어 있다. "이야기 실마리"에 들은 소문이 쌓이고, 어떤 순서로 찾아도 된다.</li>
-      <li>동료마다 능력이 있다. 승무원 카드에 <b>대화</b>가 뜨면 이야기를 나눠 보자.</li>
+      <li>동료마다 능력이 있다. 승무원 카드에 <b>대화</b>가 뜨면 이야기를 나눠 보자. 처음 넷 말고도 은하 곳곳의 정거장 <b>주점</b>에서 동료 36명을 더 만날 수 있다. 각자의 이야기가 기다리는 별에 함께 가면 유대가 깊어져 능력이 1.5배가 된다.</li>
+      <li>배의 <b>선실</b>은 처음엔 6명까지다. 조선소에서 넓힐 수 있고(최대 24명), 자리가 없으면 새 동료는 정거장에서 기다린다. 정박 중에는 누가 배에 탈지 바꿀 수 있다. 같은 종류의 능력은 겹치지 않고 가장 좋은 것 하나만 쓰인다.</li>
+      <li><b>심우주 도약 엔진</b>을 달면 41광년 바깥으로 나간다. 수백~수만 광년을 한 번에 건너고, 그동안 승무원은 동면해서 식량을 4분의 1만 먹는다. Mk1은 고급 조선소(루나·프록시마·고래자리 타우)에서, Mk2와 Mk3는 바깥의 개척 조선소에서 판다. 은하 중심과 반대편까지 가려면 태비의 별에서 「은하 성도」를 찾아야 한다.</li>
       <li>항로에는 위험이 있다. 해적의 습격, 연합 검문, 난파선의 경비 드론, 유적의 파수꾼, 주점의 시비… 몇몇 선택은 <b>전투</b>로 이어진다. 격자 위에서 동료를 한 명씩 움직이는 턴제 전투이며, 엄폐물 뒤에 서면 덜 맞고 동료마다 고유 기술이 있다. 이기면 동료들의 레벨이 오른다.</li>
       <li><b>함대전</b>: 함선끼리의 전투는 관성으로 움직인다. 지난 턴의 속도대로 나아가고 추력만큼만 방향을 튼다. 행성 근처를 지나면 중력이 항로를 끌어당기니 스윙바이로 방향을 틀거나 속도를 얻을 수 있다. 행성 뒤에 숨으면 사격을 피하고, 소행성 사이에선 잘 맞지 않는다. 조선소에서 호위함을 들이면 대형(종대·횡대·방진·쐐기)을 짜서 싸울 수 있다.</li>
       <li>의뢰 게시판의 <b>현상금</b> 의뢰는 해적 두목이 숨은 항성계로 가서 은신처를 습격하면 끝난다.</li>
@@ -743,10 +843,11 @@ function openHowTo() {
 
 function openScience() {
   openModal(`<h2>지도와 과학에 대해</h2>
-    <p>항성도의 별 30곳은 모두 실제 별이다. 위치는 실제 적경(하늘에서의 방향)과 태양으로부터의 거리로 찍었다. 도약 거리는 적위까지 넣은 3차원 실제 거리로 계산하기 때문에, 지도에서 가까워 보여도 실제로는 멀 수 있다.</p>
-    <p>13광년까지는 실제 비율대로 그렸고, 그 바깥(알타이르, 베가, 포말하우트, 트라피스트-1 등)은 화면에 들어오도록 압축했다.</p>
+    <p>항해 구역(태양에서 41광년)의 별 30곳은 모두 실제 별이다. 위치는 실제 적경(하늘에서의 방향)과 태양으로부터의 거리로 찍었다. 도약 거리는 적위까지 넣은 3차원 실제 거리로 계산하기 때문에, 지도에서 가까워 보여도 실제로는 멀 수 있다. 13광년까지는 실제 비율대로 그렸고, 그 바깥은 화면에 들어오도록 압축했다.</p>
+    <p>그 바깥의 45곳도 실제 천체다. 케플러 망원경의 행성들, 플레이아데스, 베텔게우스, 오리온 대성운, 게 성운, 백조자리 X-1 블랙홀, 오메가 센타우리, 은하 중심의 궁수자리 A*, 은하 반대편의 W49A까지. 적경·적위와 발표된 거리를 은하 좌표로 바꿔 은하 원반 위에서 내려다본 지도에 찍었고, 도약 거리도 이 실제 3차원 거리로 계산한다.</p>
+    <p>베텔게우스의 동반성 시와르하(2025), 오메가 센타우리의 중간질량 블랙홀(2024), K2-18 b의 대기 논쟁(2023~2025), 게자리 55 e의 대기(2024), HR 8799 행성들의 이산화탄소(2025) 같은 최근 관측도 반영했다.</p>
     <p>행성과 천체의 "알려진 사실"은 2025년까지 발표된 관측 결과를 따른다. 바너드 별의 네 행성(2025년 확인), 인디언자리 엡실론 A b의 JWST 직접 촬영(2024), YZ 고래 b의 반복 전파 신호(2023), 루이텐 별로 보낸 2017년 음악 메시지 같은 것들이다. "미확인 후보"로 표시된 행성은 실제로 존재가 확정되지 않았다.</p>
-    <p>위상 도약 엔진, 정거장과 개척지, 고대 유적, 그리고 "현장 기록"은 2341년을 무대로 한 허구다.</p>`);
+    <p>위상 도약 엔진과 심우주 도약 엔진, 정거장과 개척지, 고대 유적과 고리, 동료들, 그리고 "현장 기록"은 2341년을 무대로 한 허구다.</p>`);
 }
 
 function openEnding() {
@@ -756,8 +857,8 @@ function openEnding() {
     <h2>${opened ? '문이 열렸다' : '대답은 아직'}</h2>
     <p>${opened ? '당신의 대답에 고리가 응답했고, 은하의 항로도가 열렸다. 대우주항해시대의 첫 페이지에 여명호의 이름이 적혔다.' : '고리는 열리지 않았지만, 저 너머에서 누군가 듣고 있다는 것을 알았다. 노래와 문법을 모두 갖춘다면 다른 결말을 볼 수 있을지도 모른다.'}</p>
     <div class="ending-stats"><div><b>${S.day}</b><small>항해 일수</small></div><div><b>${S.visited.length}</b><small>방문한 별</small></div><div><b>${S.surveyed.length}</b><small>탐사한 천체</small></div><div><b>${S.fame}</b><small>명성</small></div></div>
-    <ul class="ending-crew">${CREW_ORDER.filter((id) => aboard(S, id)).map((id) => `<li style="--c:${CREW[id].color}">${face(id, CREW[id].portrait)}${CREW[id].name} ${trustPips(S.affinity[id])}</li>`).join('')}</ul>
-    <p class="hint">계속 항해하며 남은 별과 천체를 채워 볼 수 있습니다. 2장은 준비 중입니다.</p>
+    <ul class="ending-crew">${CREW_ORDER.filter((id) => aboard(S, id)).map((id) => `<li style="--c:${CREW[id].color}">${face(id, CREW[id].portrait)}${CREW[id].name} ${trustPips(trust(S, id))}</li>`).join('')}</ul>
+    <p class="hint">항해는 계속된다. 고급 조선소에서 심우주 도약 엔진을 달면 41광년 바깥, 은하 전체로 나갈 수 있다. 은하 곳곳에서 새 동료들이 기다린다.</p>
   </div>`);
 }
 
@@ -793,7 +894,7 @@ function showTitle() {
       <button class="${saved ? 'ghost' : 'primary'}" id="btn-start">새 항해 시작</button>
       <button class="ghost" id="btn-how">플레이 방법</button>
     </div>
-    <p class="fine">태양에서 41광년 안의 실제 별 30곳 · 오리지널 프로토타입 · 진행 상황은 브라우저에 자동 저장</p>
+    <p class="fine">태양 근방부터 은하 중심과 반대편까지 실제 천체 75곳 · 동료 40명 · 오리지널 프로토타입 · 진행 상황은 브라우저에 자동 저장</p>
   </div>`;
   $('#btn-start').onclick = () => {
     if (saved && !$('#btn-start').dataset.confirm) {
