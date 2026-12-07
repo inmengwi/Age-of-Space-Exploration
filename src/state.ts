@@ -20,7 +20,7 @@ export function newGame(): GameState {
     lastStation: 'luna',
     res: { credits: 800, fuel: 30, food: 60, hull: 100 },
     cargo: { water: 0, alloy: 0, medicine: 0, electronics: 0, he3: 0, relic: 0 },
-    up: { drive: 0, tank: 0, cargo: 0, sensor: 0, hull: 0, arms: 0 },
+    up: { drive: 0, tank: 0, cargo: 0, sensor: 0, hull: 0, arms: 0, guns: 0 },
     crew: [],
     affinity: { seoyun: 0, miro: 0, elias: 0, noa: 0 },
     rep: { earth: 0, mars: 0, jupiter: 0, pirate: 0 },
@@ -37,6 +37,7 @@ export function newGame(): GameState {
     chapterEnded: false,
     seq: 1,
     lv: { captain: { lv: 1, xp: 0 }, seoyun: { lv: 1, xp: 0 }, miro: { lv: 1, xp: 0 }, elias: { lv: 1, xp: 0 }, noa: { lv: 1, xp: 0 } },
+    fleet: [],
   };
 }
 
@@ -57,6 +58,8 @@ export function load(): GameState | null {
     // saves from before battles existed
     const fresh = newGame();
     s.up.arms ??= 0;
+    s.up.guns ??= 0;
+    s.fleet ??= [];
     s.lv ??= fresh.lv;
     return s;
   } catch {
@@ -79,7 +82,7 @@ export const aboard = (s: GameState, id: CrewId) => s.crew.includes(id);
 export const upValue = (s: GameState, id: UpgradeId) => UPGRADES[id].levels[s.up[id]].value;
 export const caps = (s: GameState) => ({ fuel: upValue(s, 'tank'), food: 120, hull: upValue(s, 'hull'), cargo: upValue(s, 'cargo') });
 export const rank = (s: GameState) => [...RANKS].reverse().find((r) => s.fame >= r.fame)!;
-export const foodPerDay = (s: GameState) => 1 + Math.ceil(s.crew.length / 2);
+export const foodPerDay = (s: GameState) => 1 + Math.ceil(s.crew.length / 2) + s.fleet.length; // escort crews eat too
 
 export function check(s: GameState, c?: Cond): boolean {
   if (!c) return true;
@@ -398,7 +401,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
   for (let i = 0; i < 3; i++) {
     const roll = r();
     const id = `c${s.seq++}`;
-    if (roll < 0.45 && others.length) {
+    if (roll < 0.4 && others.length) {
       const to = others[Math.floor(r() * others.length)];
       const ly = lightYears(here, SYSTEM_OF[to]);
       const units = 3 + Math.floor(r() * 6);
@@ -407,13 +410,21 @@ export function contractBoard(s: GameState, station: string): Contract[] {
         title: `화물 ${units}칸 → ${BODY_BY_ID[to].station!.name}`,
         reward: Math.round(90 + ly * 55 + units * 25), deadline: s.day + Math.round(14 + ly * 3),
       });
-    } else if (roll < 0.7 && others.length) {
+    } else if (roll < 0.6 && others.length) {
       const to = others[Math.floor(r() * others.length)];
       const ly = lightYears(here, SYSTEM_OF[to]);
       list.push({
         id, kind: 'passenger', from: station, to, faction: st.faction,
         title: `승객 수송 → ${BODY_BY_ID[to].station!.name}`,
         reward: Math.round(110 + ly * 65), deadline: s.day + Math.round(12 + ly * 2.5),
+      });
+    } else if (roll < 0.7 && others.length) {
+      const to = others[Math.floor(r() * others.length)];
+      const ly = lightYears(here, SYSTEM_OF[to]);
+      list.push({
+        id, kind: 'escort', from: station, to, faction: st.faction,
+        title: `호송: 화물선 → ${BODY_BY_ID[to].station!.name}`,
+        reward: Math.round(220 + ly * 75 + s.fame * 3), deadline: s.day + Math.round(12 + ly * 2.5),
       });
     } else if (roll > 0.86 && hideouts.length) {
       const sys = hideouts[Math.floor(r() * hideouts.length)];
@@ -439,6 +450,20 @@ export function contractBoard(s: GameState, station: string): Contract[] {
 }
 
 const BOUNTY_NAMES = ['붉은 송곳니', '검은 갈매기', '외눈 하탄', '녹슨 닻', '유령 바란', '쇳소리 무겸', '늪의 오르카'];
+
+/** An escort contract whose convoy gets ambushed on this jump (once per contract; surely by the destination). */
+export function convoyAmbush(s: GameState, rnd = Math.random): Contract | undefined {
+  const c = s.contracts.find((x) => x.kind === 'escort' && !x.ambushed);
+  if (!c) return undefined;
+  return SYSTEM_OF[c.to!] === s.system || rnd() < 0.45 ? c : undefined;
+}
+
+export function convoyLost(s: GameState, c: Contract): string[] {
+  s.contracts = s.contracts.filter((x) => x !== c);
+  s.rep[c.faction] -= 1;
+  addLog(s, `호송 실패: ${c.title}`);
+  return [`의뢰 실패: ${c.title}`, `${FACTIONS[c.faction].name} 평판 -1`];
+}
 
 /** A bounty contract whose hideout is in the current system. */
 export const bountyHere = (s: GameState) => s.contracts.find((c) => c.kind === 'bounty' && c.system === s.system);
@@ -472,7 +497,7 @@ function payContract(s: GameState, c: Contract): string[] {
 function completeDeliveries(s: GameState, station: string): string[] {
   const out: string[] = [];
   for (const c of [...s.contracts]) {
-    if ((c.kind === 'cargo' || c.kind === 'passenger') && c.to === station) {
+    if ((c.kind === 'cargo' || c.kind === 'passenger' || c.kind === 'escort') && c.to === station) {
       s.contracts = s.contracts.filter((x) => x !== c);
       out.push(...payContract(s, c));
     }

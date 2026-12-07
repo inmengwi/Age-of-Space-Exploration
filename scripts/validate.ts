@@ -13,7 +13,11 @@ import { BATTLES } from '../src/data/battles';
 import { MAPS } from '../src/battle/maps';
 import { autoBattle } from '../src/battle/engine';
 import { settleBattle, startBattle } from '../src/battle/outcome';
-import { bountyHere, completeBounty } from '../src/state';
+import { bountyHere, completeBounty, convoyAmbush, convoyLost } from '../src/state';
+import { FLEETS } from '../src/data/fleets';
+import { autoFleet } from '../src/fleet/engine';
+import { buyEscort, escortBlock, maxEscorts, repairEscort, settleFleet, startFleet } from '../src/fleet/outcome';
+import { ESCORTS, HULLS } from '../src/fleet/ships';
 
 const errors: string[] = [];
 const err = (m: string) => errors.push(m);
@@ -40,6 +44,7 @@ for (const sc of ALL_SCENES) {
     for (const ch of n.choices ?? []) {
       if (ch.next && !sc.nodes[ch.next]) err(`${where}: choice next ${ch.next} missing`);
       if (ch.battle && !BATTLES[ch.battle]) err(`${where}: unknown battle ${ch.battle}`);
+      if (ch.fleet && !FLEETS[ch.fleet]) err(`${where}: unknown fleet battle ${ch.fleet}`);
       if (ch.lose && !sc.nodes[ch.lose]) err(`${where}: lose ${ch.lose} missing`);
       ce(where, ch.effect);
     }
@@ -69,6 +74,21 @@ function fight(s: GameState, id: string, rnd: () => number): boolean {
   if (o.win) pb[1]++;
   return o.win;
 }
+let fleetBattles = 0, fleetWins = 0, escortsLost = 0;
+const perFleet: Record<string, [number, number]> = {};
+function fleetFight(s: GameState, id: string, rnd: () => number): boolean {
+  const b = startFleet(s, id, rnd);
+  autoFleet(b);
+  const before = s.fleet.length;
+  const o = settleFleet(s, b);
+  escortsLost += before - s.fleet.length;
+  fleetBattles++;
+  if (o.win) fleetWins++;
+  const pf = (perFleet[`${id}/${b.ships.filter((x) => x.side === 'ally' && !x.npc).length}`] ??= [0, 0]);
+  pf[0]++;
+  if (o.win) pf[1]++;
+  return o.win;
+}
 // TRAPPIST-1 must be reachable with the top drive from somewhere
 const top = UPGRADES.drive.levels[UPGRADES.drive.levels.length - 1].value;
 if (!SYSTEMS.some((s) => s.id !== 'trappist1' && lightYears(s.id, 'trappist1') <= top)) err('TRAPPIST-1 unreachable with top drive');
@@ -91,7 +111,7 @@ function play(s: GameState, sc: Scene, rnd: () => number) {
     // mostly take the first open choice (usually the generous one), sometimes random
     const ch = rnd() < 0.6 ? open[0] : open[Math.floor(rnd() * open.length)];
     apply(s, ch.effect);
-    id = ch.battle && !fight(s, ch.battle, rnd) ? ch.lose : ch.next;
+    id = ch.battle && !fight(s, ch.battle, rnd) ? ch.lose : ch.fleet && !fleetFight(s, ch.fleet, rnd) ? ch.lose ?? ch.next : ch.next;
   }
 }
 
@@ -124,7 +144,7 @@ const STORY_STOPS: [string, string][] = [
   ['sol', 'mars'], ['sol', 'callisto'], ['alphacen', 'proxima_b'], ['ross154', ''], ['ross128', 'ross128_b'],
   ['luyten', 'luyten_b'], ['yzceti', 'yzceti_b'], ['kapteyn', 'kapteyn_b'], ['epsind', 'epsind_ab'], ['trappist1', ''],
 ];
-const UP_ORDER: UpgradeId[] = ['drive', 'tank', 'cargo', 'sensor', 'arms', 'drive', 'tank', 'hull', 'arms', 'drive'];
+const UP_ORDER: UpgradeId[] = ['drive', 'tank', 'cargo', 'sensor', 'arms', 'guns', 'drive', 'tank', 'hull', 'arms', 'guns', 'drive'];
 
 function atStation(s: GameState, rnd: () => number) {
   const body = BODY_BY_ID[s.body!];
@@ -146,6 +166,11 @@ function atStation(s: GameState, rnd: () => number) {
     for (const u of UP_ORDER) {
       const p = upgradePrice(s, u);
       if (p !== undefined && !upgradeBlock(s, body.id, u) && s.res.credits - p > 350) buyUpgrade(s, body.id, u);
+    }
+    for (const e of s.fleet) if (s.res.credits > 600) repairEscort(s, e.id);
+    if (s.fleet.length < maxEscorts(s)) {
+      const cls = [...ESCORTS].reverse().find((c) => !escortBlock(s, body.id, c) && s.res.credits > HULLS[c].price! + 500);
+      if (cls) buyEscort(s, body.id, cls);
     }
   }
   const c = caps(s);
@@ -230,6 +255,8 @@ for (let run = 0; run < RUNS; run++) {
     for (const sc of arrivalScenes(s)) play(s, sc, rnd);
     const bounty = bountyHere(s);
     if (bounty && fight(s, 'bounty', rnd)) completeBounty(s, bounty);
+    const convoy = convoyAmbush(s, rnd);
+    if (convoy) { if (fleetFight(s, 'convoy_ambush', rnd)) convoy.ambushed = true; else convoyLost(s, convoy); }
     if (s.res.hull <= 0) { rescue(s); rescues++; atStation(s, rnd); }
   }
   if (s.chapterEnded) {
@@ -243,6 +270,7 @@ for (let run = 0; run < RUNS; run++) {
 
 console.log(`content: ${ALL_SCENES.length} scenes, ${SYSTEMS.length} stars, ${Object.keys(BODY_BY_ID).length} bodies`);
 console.log(`battles: ${battles} fought, ${Math.round((battleWins / Math.max(1, battles)) * 100)}% won by the bot's AI · ${Object.entries(perBattle).map(([k, [n, w]]) => `${k} ${Math.round((w / n) * 100)}%/${n}`).join(', ')}`);
+console.log(`fleet battles: ${fleetBattles} fought, ${Math.round((fleetWins / Math.max(1, fleetBattles)) * 100)}% won, ${escortsLost} escorts lost · ${Object.entries(perFleet).sort().map(([k, [n, w]]) => `${k} ${Math.round((w / n) * 100)}%/${n}`).join(', ')}`);
 console.log(`bot: ${finished}/${RUNS} runs finished chapter 1 (${opened} best ending), avg ${Math.round(totalDays / Math.max(1, finished))} days (max ${maxDays}), ${rescues} rescues`);
 if (Object.keys(stuckAt).length) console.log('unfinished:', stuckAt);
 if (finished < RUNS * 0.9) err(`only ${finished}/${RUNS} bot runs finished`);

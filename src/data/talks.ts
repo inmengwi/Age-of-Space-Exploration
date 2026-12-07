@@ -328,11 +328,20 @@ export const EVENTS: Scene[] = [
     nodes: {
       a: {
         speaker: '해적',
-        text: '"거기 탐사선! 화물 좀 나눠 쓰자고!" 작은 무장선 한 척이 따라붙는다.',
+        text: '"거기 탐사선! 화물 좀 나눠 쓰자고!" 해적 쾌속선들이 도약 항적을 따라붙는다.',
         choices: [
           { text: '크레딧을 던져 준다. (100)', cond: { min: { credits: 100 } }, lockedHint: '크레딧이 부족하다', effect: { res: { credits: -100 } } },
           { text: '서윤에게 회피 기동을 맡긴다.', cond: { crew: 'seoyun' }, effect: { res: { fuel: -3 }, affinity: { seoyun: 1 } }, next: 'evade' },
-          { text: '승선해 오는 해적들과 맞선다.', battle: 'pirate_boarding', next: 'fight', lose: 'robbed' },
+          { text: '포문을 연다. (함대전)', fleet: 'pirate_raid', next: 'won_space', lose: 'boarded' },
+          { text: '승선해 오는 해적들과 맞선다. (백병전)', battle: 'pirate_boarding', next: 'fight', lose: 'robbed' },
+        ],
+      },
+      won_space: { text: '마지막 쾌속선이 불꽃을 튀기며 물러난다. 해적들의 무전이 욕설과 함께 끊겼다.' },
+      boarded: {
+        text: '포격전에서 밀렸다. 해적선 한 척이 도킹 튜브를 여명호 옆구리에 들이박는다.',
+        choices: [
+          { text: '승무원들과 맞선다. (백병전)', battle: 'pirate_boarding', next: 'fight', lose: 'robbed' },
+          { text: '화물칸을 열어 준다. (크레딧 120)', effect: { res: { credits: -120 } }, next: 'robbed' },
         ],
       },
       evade: { speaker: 'seoyun', text: '여명호가 소행성 그림자 사이로 미끄러져 사라진다. "따라올 테면 와 보라지."' },

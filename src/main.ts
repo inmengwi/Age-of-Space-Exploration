@@ -8,7 +8,11 @@ import {
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, BROKER_RATE, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
+  convoyAmbush, convoyLost, SCENE_BY_ID,
 } from './state';
+import { runFleet } from './fleet/ui';
+import { buyEscort, escortBlock, escortRepairCost, maxEscorts, nextEscortFame, repairEscort, sellEscort } from './fleet/outcome';
+import { ESCORTS, HULLS } from './fleet/ships';
 import { type BattleOpts, runBattle } from './battle/ui';
 import { CLASSES, MAX_LEVEL, SKILLS, XP_PER_LEVEL, statsAt } from './battle/units';
 import { StarMap } from './map';
@@ -163,8 +167,9 @@ function renderContracts() {
   $('#contracts').innerHTML = `<h3>맡은 의뢰</h3><ul class="contracts">${S.contracts.map((c) => {
     const left = c.deadline - S.day;
     const where = c.kind === 'survey' ? SYSTEM_BY_ID[SYSTEM_OF[c.body!]].name : c.kind === 'bounty' ? SYSTEM_BY_ID[c.system!].name : SYSTEM_BY_ID[SYSTEM_OF[c.to!]].name;
+    const warn = c.kind === 'escort' ? (c.ambushed ? ' · 매복 격퇴함' : ' · 도중에 매복 위험') : '';
     const raid = c.kind === 'bounty' && c.system === S.system ? `<button class="danger block" data-raid="${c.id}">은신처 습격</button>` : '';
-    return `<li><b>${esc(c.title)}</b><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span></small>${raid}</li>`;
+    return `<li><b>${esc(c.title)}</b><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span>${warn}</small>${raid}</li>`;
   }).join('')}</ul>`;
   $('#contracts').querySelectorAll<HTMLButtonElement>('[data-raid]').forEach((b) => (b.onclick = async () => {
     const c = S.contracts.find((x) => x.id === b.dataset.raid);
@@ -196,6 +201,9 @@ function renderCrew() {
   }).join('')}`;
   $('#crew').querySelectorAll<HTMLButtonElement>('[data-crew]').forEach((b) => (b.onclick = () => openCrew(b.dataset.crew as CrewId)));
   $('#crew').querySelector<HTMLButtonElement>('[data-captain]')!.onclick = openCaptain;
+  if (S.fleet.length || maxEscorts(S)) {
+    $('#crew').insertAdjacentHTML('beforeend', `<h3 class="sub">호위 함대 <small>${S.fleet.length}/${maxEscorts(S)}척</small></h3>${S.fleet.map((e) => `<div class="escort-row"><b>${esc(e.name)}</b><small>${HULLS[e.cls].name}</small>${bar(e.hull, HULLS[e.cls].hull, 'hull')}</div>`).join('') || '<p class="hint">조선소에서 호위함을 들일 수 있다.</p>'}`);
+  }
 }
 
 function refresh() {
@@ -284,6 +292,15 @@ function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts 
             refresh();
             return show(o.win ? ch.next : (ch.lose ?? ch.next));
           }
+          if (ch.fleet) {
+            box.hidden = true;
+            const o = await runFleet(S, ch.fleet);
+            lastBattle = { id: ch.fleet, win: o.win };
+            box.hidden = false;
+            save(S);
+            refresh();
+            return show(o.win ? ch.next : (ch.lose ?? ch.next));
+          }
           show(ch.next);
         };
       });
@@ -335,6 +352,16 @@ async function doJump(id: string) {
   await playAll(arrivalScenes(S));
   const bounty = bountyHere(S);
   if (bounty && S.res.hull > 0) await bountyRaid(bounty);
+  const convoy = convoyAmbush(S);
+  if (convoy && S.res.hull > 0) {
+    lastBattle = null;
+    await playScene(SCENE_BY_ID.convoy_ambush, `${convoy.title} · `);
+    const fought = lastBattle as BattleResult | null;
+    if (fought?.win) convoy.ambushed = true;
+    else toast(convoyLost(S, convoy));
+    save(S);
+    refresh();
+  }
   await afterScenes();
 }
 
@@ -487,6 +514,17 @@ function renderStation() {
         <p class="hint">시세는 정거장 경제와 날짜에 따라 변한다. 초록은 싸고 빨강은 비싸다.</p>
       </div>
       ${st.services.includes('shipyard') ? `<div class="card">${art(shipyardScene())}<h3>조선소</h3>${ups}${aboard(S, 'miro') && S.affinity.miro >= 4 ? '<p class="hint">미로가 흥정해서 20% 할인 중.</p>' : ''}</div>` : ''}
+      ${st.services.includes('shipyard') ? `<div class="card"><h3>호위 함대 <small>${S.fleet.length}/${maxEscorts(S)}척${nextEscortFame(S) ? ` · 명성 ${nextEscortFame(S)}에 한 척 더` : ''}</small></h3>
+        ${S.fleet.map((e) => {
+          const cost = escortRepairCost(S, e.id);
+          return `<div class="row"><span>「${esc(e.name)}」 <small>${HULLS[e.cls].name} · 선체 ${e.hull}/${HULLS[e.cls].hull}</small></span><span class="btns">${cost ? `<button data-erepair="${e.id}" ${S.res.credits < 1 ? 'disabled' : ''}>수리 (${cost})</button>` : ''}<button data-esell="${e.id}">매각</button></span></div>`;
+        }).join('')}
+        ${ESCORTS.map((cls) => {
+          const block = escortBlock(S, body.id, cls);
+          const h = HULLS[cls];
+          return `<div class="row"><span>${h.name} <small>선체 ${h.hull} · 추력 ${h.thrust} · 속도 ${h.speed} · ${h.weapons.map((w) => w.name).join('·')}<br>${esc(h.desc ?? '')}</small></span><span class="btns">${block && block !== '크레딧이 부족하다' ? `<small>${block}</small>` : `<button data-ebuy="${cls}" ${block ? 'disabled' : ''}>${h.price}</button>`}</span></div>`;
+        }).join('')}
+        <p class="hint">호위함은 함대전에서 함께 싸운다. 승무원이 늘어 하루 식량이 한 척당 1씩 더 든다. 격침되면 잃는다(이긴 전투라면 예인해 온다).</p></div>` : ''}
       ${st.services.includes('academy') ? `<div class="card">${art(academyScene())}<h3>학회 창구</h3>
         ${S.dataUnsold ? `<p>팔지 않은 탐사 자료: <b>${S.dataUnsold}</b> 크레딧어치</p><button class="primary" id="btn-sell-data">자료 넘기기</button>` : '<p class="hint">넘길 탐사 자료가 없다. 아직 아무도 탐사하지 않은 천체를 찾아가 보자.</p>'}
       </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(BROKER_RATE * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * BROKER_RATE)})</button><p class="hint">학회가 있는 곳: 화성, 에리다니 연구소, 끝등불.</p></div>` : ''}
@@ -544,6 +582,27 @@ function renderStation() {
     const u = b.dataset.up as UpgradeId;
     const err = buyUpgrade(S, body.id, u);
     toast([err ?? `${UPGRADES[u].name} 개조 완료 → ${UPGRADES[u].levels[S.up[u]].label}`]);
+    save(S);
+    refresh();
+  }));
+  P.querySelectorAll<HTMLButtonElement>('[data-ebuy]').forEach((b) => (b.onclick = () => {
+    const err = buyEscort(S, body.id, b.dataset.ebuy as (typeof ESCORTS)[number]);
+    toast([err ?? `${HULLS[b.dataset.ebuy as (typeof ESCORTS)[number]].name}이(가) 함대에 합류했다`]);
+    save(S);
+    refresh();
+  }));
+  P.querySelectorAll<HTMLButtonElement>('[data-erepair]').forEach((b) => (b.onclick = () => {
+    toast([repairEscort(S, b.dataset.erepair!) ?? '수리 완료']);
+    save(S);
+    refresh();
+  }));
+  P.querySelectorAll<HTMLButtonElement>('[data-esell]').forEach((b) => (b.onclick = () => {
+    if (!b.dataset.confirm) {
+      b.dataset.confirm = '1';
+      b.textContent = '정말 팔까요?';
+      return;
+    }
+    toast([`크레딧 +${sellEscort(S, b.dataset.esell!)}`]);
     save(S);
     refresh();
   }));
@@ -677,6 +736,7 @@ function openHowTo() {
       <li>이야기는 별과 행성 곳곳에 숨어 있다. "이야기 실마리"에 들은 소문이 쌓이고, 어떤 순서로 찾아도 된다.</li>
       <li>동료마다 능력이 있다. 승무원 카드에 <b>대화</b>가 뜨면 이야기를 나눠 보자.</li>
       <li>항로에는 위험이 있다. 해적의 습격, 연합 검문, 난파선의 경비 드론, 유적의 파수꾼, 주점의 시비… 몇몇 선택은 <b>전투</b>로 이어진다. 격자 위에서 동료를 한 명씩 움직이는 턴제 전투이며, 엄폐물 뒤에 서면 덜 맞고 동료마다 고유 기술이 있다. 이기면 동료들의 레벨이 오른다.</li>
+      <li><b>함대전</b>: 함선끼리의 전투는 관성으로 움직인다. 지난 턴의 속도대로 나아가고 추력만큼만 방향을 튼다. 행성 근처를 지나면 중력이 항로를 끌어당기니 스윙바이로 방향을 틀거나 속도를 얻을 수 있다. 행성 뒤에 숨으면 사격을 피하고, 소행성 사이에선 잘 맞지 않는다. 조선소에서 호위함을 들이면 대형(종대·횡대·방진·쐐기)을 짜서 싸울 수 있다.</li>
       <li>의뢰 게시판의 <b>현상금</b> 의뢰는 해적 두목이 숨은 항성계로 가서 은신처를 습격하면 끝난다.</li>
     </ul>`);
 }
@@ -754,7 +814,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // exposed for automated play-testing
-(window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, map, lightYears, refresh, runBattle: (id: string) => runBattle(S, id), art: { supplyScene, dockScene, contractsScene, marketScene, shipyardScene, academyScene, brokerScene, tavernScene, stationExterior, planetArt } };
+(window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, map, lightYears, refresh, runBattle: (id: string) => runBattle(S, id), runFleet: (id: string) => runFleet(S, id), art: { supplyScene, dockScene, contractsScene, marketScene, shipyardScene, academyScene, brokerScene, tavernScene, stationExterior, planetArt } };
 
 refresh();
 showTitle();

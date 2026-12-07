@@ -48,9 +48,18 @@ export const FIGHTS: Scene[] = [
     nodes: {
       a: {
         speaker: '연합 보안대원',
-        text: '"여명호, 정선하라. 연합 수배 목록에 올라 있다." 고속정이 도킹 해치에 들러붙는다.',
+        text: '"여명호, 정선하라. 연합 수배 목록에 올라 있다." 연합 경비정들이 사방에서 다가온다.',
         choices: [
-          { text: '보안대를 막아낸다.', battle: 'union_pursuit', next: 'won', lose: 'lost' },
+          { text: '추격을 따돌린다. (함대전)', fleet: 'union_chase', next: 'escaped', lose: 'caught' },
+          { text: '올라탄 보안대를 막아낸다. (백병전)', battle: 'union_pursuit', next: 'won', lose: 'lost' },
+          { text: '항복하고 벌금을 낸다. (250)', cond: { min: { credits: 250 } }, lockedHint: '크레딧이 부족하다', effect: { res: { credits: -250 }, rep: { earth: 3 } }, next: 'paid' },
+        ],
+      },
+      escaped: { text: '경비정들의 탐조등이 별빛 사이로 멀어진다. 연합은 또 여명호를 놓쳤다.' },
+      caught: {
+        text: '경비정들이 여명호를 에워쌌다. 보안대원들이 도킹 해치를 연다.',
+        choices: [
+          { text: '보안대를 막아낸다. (백병전)', battle: 'union_pursuit', next: 'won', lose: 'lost' },
           { text: '항복하고 벌금을 낸다. (250)', cond: { min: { credits: 250 } }, lockedHint: '크레딧이 부족하다', effect: { res: { credits: -250 }, rep: { earth: 3 } }, next: 'paid' },
         ],
       },
@@ -186,6 +195,73 @@ export const FIGHTS: Scene[] = [
       },
       won: { text: '그림자들이 흩어진다. 누가 값을 붙였는지는 알 수 없었다.' },
       lost: { text: '주머니를 털린 채 정거장 바닥에서 눈을 떴다.' },
+    },
+  },
+  {
+    id: 'ev_mars_distress', title: '포위된 순찰함', trigger: 'travel', weight: 2,
+    cond: { fame: 10 },
+    start: 'a',
+    nodes: {
+      a: {
+        text: '도약을 마치자마자 구조 신호가 쏟아진다. "여기는 화성 순찰함 붉은 모래 3호! 해적에게 포위됐다, 누구든 들리면…" 가까운 행성 그늘에서 포화가 번쩍인다.',
+        choices: [
+          { text: '순찰함을 돕는다. (함대전)', fleet: 'distress', next: 'saved', lose: 'failed' },
+          { text: '못 들은 척 지나간다.', effect: { rep: { mars: -1 } }, next: 'pass' },
+        ],
+      },
+      saved: { speaker: '화성 순찰함장', text: '"여명호라고 했지? 화성은 빚을 잊지 않는다." 순찰함이 경례하듯 항해등을 세 번 깜빡인다.' },
+      failed: { text: '순찰함은 간신히 빠져나갔지만, 여명호가 먼저 물러난 것을 똑똑히 보았다.' },
+      pass: { text: '신호는 몇 분 뒤 끊겼다. 함교에 아무도 말이 없다.' },
+    },
+  },
+  {
+    id: 'ev_drones', title: '깨어난 요격기', trigger: 'travel', weight: 1,
+    cond: { fame: 14 },
+    start: 'a',
+    nodes: {
+      a: {
+        text: '센서에 점 여섯 개가 깜빡인다. 오래전 전쟁 때 뿌려진 무인 요격기 편대가 여명호를 적으로 인식했다. 작고 빠르지만, 맞으면 쉽게 부서진다.',
+        choices: [
+          { text: '모두 떨어뜨린다. (함대전)', fleet: 'drone_picket', next: 'won', lose: 'lost' },
+          { text: '엔진을 과부하시켜 달아난다. (연료 6)', cond: { min: { fuel: 6 } }, lockedHint: '연료가 부족하다', effect: { res: { fuel: -6 } }, next: 'ran' },
+        ],
+      },
+      won: { text: '마지막 요격기가 불꽃이 되어 흩어졌다. 잔해에서 쓸 만한 부품을 건졌다.' },
+      lost: { text: '요격기들을 뿌리치고 간신히 빠져나왔다.' },
+      ran: { text: '과열 경보 속에서 요격기들이 뒤로 처진다.' },
+    },
+  },
+  {
+    id: 'crow_blockade', title: '까마귀단 봉쇄선', trigger: 'arrive', at: 'uvceti', once: false,
+    cond: { rep: { id: 'pirate', max: -2 }, notFlag: 'crow_broken' },
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: '해적',
+        text: '"여긴 까마귀단 바다다. 우리 형제들을 건드린 배가 그냥 지나갈 줄 알았나?" 소행성 사이에서 까마귀단 기함 「검은 날개」와 호위선들이 방진을 짠다.',
+        choices: [
+          { text: '봉쇄선을 뚫는다. (함대전 · 강적, 호위함이 있으면 좋다)', fleet: 'crow_blockade', next: 'broken', lose: 'repelled' },
+          { text: '통행료를 낸다. (200)', cond: { min: { credits: 200 } }, lockedHint: '크레딧이 부족하다', effect: { res: { credits: -200 } }, next: 'paid' },
+          { text: '못 본 척 다른 궤도로 돌아간다. (연료 4)', cond: { min: { fuel: 4 } }, lockedHint: '연료가 부족하다', effect: { res: { fuel: -4 } }, next: 'around' },
+        ],
+      },
+      broken: { text: '「검은 날개」가 불길에 휩싸여 소행성대 속으로 사라진다. 까마귀단의 봉쇄는 이제 없다.', effect: { set: ['crow_broken'] } },
+      repelled: { text: '방진은 단단했다. 여명호는 상처투성이로 물러났다.' },
+      paid: { text: '크레딧이 오가자 호위선 하나가 비켜선다. 다음에도 그럴 거라는 보장은 없다.' },
+      around: { text: '먼 궤도로 돌아 봉쇄선을 피했다.' },
+    },
+  },
+  {
+    id: 'convoy_ambush', title: '호송선 매복', trigger: 'travel', once: false,
+    cond: { flag: '_played_by_escort_contracts' }, // never random: escort contracts start it
+    start: 'a',
+    nodes: {
+      a: {
+        text: '호송하던 화물선의 경보가 울린다. 행성 그늘에 숨어 있던 해적들이 화물선을 노리고 튀어나온다.',
+        choices: [{ text: '화물선을 지킨다. (함대전)', fleet: 'convoy_ambush', next: 'won', lose: 'lost' }],
+      },
+      won: { text: '해적들이 물러났다. 화물선 선장이 무전으로 고맙다는 말을 몇 번이고 반복한다.' },
+      lost: { text: '화물선이 불길에 휩싸였다. 호송 의뢰는 실패다.' },
     },
   },
 ];

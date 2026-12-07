@@ -5,7 +5,7 @@ export type CrewId = 'seoyun' | 'miro' | 'elias' | 'noa';
 export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate';
 export type ResourceId = 'credits' | 'fuel' | 'food' | 'hull';
 export type GoodId = 'water' | 'alloy' | 'medicine' | 'electronics' | 'he3' | 'relic';
-export type UpgradeId = 'drive' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'arms';
+export type UpgradeId = 'drive' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'arms' | 'guns';
 /** A unit in tactical battles: the captain or a crew member. */
 export type UnitKey = 'captain' | CrewId;
 export type Economy = 'core' | 'mining' | 'agri' | 'research' | 'frontier';
@@ -53,6 +53,8 @@ export interface Choice {
   next?: string;
   /** Starts a tactical battle (id in data/battles). Continues at `next` on victory, `lose` on defeat. */
   battle?: string;
+  /** Starts a fleet battle (id in data/fleets). Continues at `next` on victory, `lose` on defeat or retreat. */
+  fleet?: string;
   lose?: string;
 }
 
@@ -143,12 +145,13 @@ export interface Discovery {
 
 export interface Contract {
   id: string;
-  kind: 'cargo' | 'passenger' | 'survey' | 'bounty';
+  kind: 'cargo' | 'passenger' | 'survey' | 'bounty' | 'escort';
   title: string;
   from: string; // station body id
   to?: string; // destination station body id (cargo/passenger)
   body?: string; // body to survey
   system?: string; // bounty: star system of the hideout
+  ambushed?: boolean; // escort: the convoy has already been attacked once
   units?: number;
   reward: number;
   deadline: number; // day
@@ -181,4 +184,6 @@ export interface GameState {
   seq: number;
   /** Battle levels and experience of the captain and crew. */
   lv: Record<UnitKey, { lv: number; xp: number }>;
+  /** Escort ships that sail with the Dawn. */
+  fleet: { id: string; cls: 'corvette' | 'frigate' | 'gunship'; name: string; hull: number }[];
 }

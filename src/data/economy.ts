@@ -43,6 +43,7 @@ export const UPGRADES: Record<UpgradeId, { name: string; unit: string; levels: U
   cargo: { name: '화물칸', unit: '칸', levels: [{ label: '기본', value: 12, price: 0 }, { label: '확장', value: 24, price: 400 }, { label: '대형', value: 40, price: 1100 }] },
   sensor: { name: '탐사 센서', unit: '', levels: [{ label: '기본', value: 1, price: 0 }, { label: '정밀', value: 1.3, price: 600 }, { label: '심우주', value: 1.7, price: 1500 }] },
   hull: { name: '선체 장갑', unit: '', levels: [{ label: '기본', value: 100, price: 0 }, { label: '강화', value: 140, price: 600 }, { label: '중장갑', value: 180, price: 1400 }] },
+  guns: { name: '함포', unit: '', levels: [{ label: '기본 레이저', value: 10, price: 0 }, { label: '강화 빔포 + 어뢰', value: 13, price: 550 }, { label: '중입자포 + 어뢰', value: 17, price: 1300 }] },
   arms: { name: '승무원 장비', unit: '단계', levels: [{ label: '작업복', value: 0, price: 0 }, { label: '보호복', value: 1, price: 450 }, { label: '전투복', value: 2, price: 1100 }, { label: '특수 장비', value: 3, price: 2000 }] },
 };
 
