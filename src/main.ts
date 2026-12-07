@@ -11,7 +11,7 @@ import {
 } from './state';
 import { StarMap } from './map';
 import { portrait } from './art/portraits';
-import { academyScene, brokerScene, contractsScene, dockScene, marketScene, planetArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
+import { academyScene, brokerScene, contractsScene, dockScene, marketScene, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
 
 let S: GameState = newGame();
 let view: 'map' | 'station' = 'map';
@@ -61,6 +61,7 @@ $('#app').innerHTML = `
 
 const map = new StarMap($<HTMLCanvasElement>('#map'), () => S);
 map.onSelect = () => renderTarget();
+map.onBody = (id) => openBody(id);
 
 // ───────────────────────────── HUD
 
@@ -129,7 +130,10 @@ function renderSystem() {
 function renderTarget() {
   const id = map.selected;
   if (!id || id === S.system) {
-    $('#target').innerHTML = `<h3>항성도</h3><p class="hint">별을 누르면 정보와 도약 비용이 보입니다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있습니다.</p>`;
+    $('#target').innerHTML = `<h3>항성도</h3><p class="hint">별을 누르면 정보와 도약 비용이 보입니다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있습니다.</p>
+      <p class="hint">마우스 휠이나 오른쪽 위 단추로 은하 전체까지 멀리 보거나, 별 하나의 항성계까지 가까이 볼 수 있습니다.</p>
+      <button class="ghost block" id="btn-peek">지금 있는 항성계 들여다보기</button>`;
+    $('#btn-peek').onclick = () => map.focusSystem(S.system);
     return;
   }
   const sys = SYSTEM_BY_ID[id];
@@ -143,8 +147,10 @@ function renderTarget() {
     <p class="desc">${esc(sys.facts)}</p>
     <p class="meta">천체 ${sys.bodies.length}곳 (탐사 ${surveyedN})${stations.length ? ` · 정거장: ${stations.map(esc).join(', ')}` : ' · 정거장 없음'}${sys.flare ? ' · <span class="warn-inline">플레어 별</span>' : ''}</p>
     <p class="cost">여기서 ${ly1(c.ly)}광년 · ${c.days}일 · 연료 ${c.fuel} · 식량 ${c.food}</p>
-    ${can.ok ? '<button class="primary block" id="btn-jump">도약</button>' : `<p class="warn">${esc(can.reason ?? '')}</p>`}`;
+    ${can.ok ? '<button class="primary block" id="btn-jump">도약</button>' : `<p class="warn">${esc(can.reason ?? '')}</p>`}
+    <button class="ghost block" id="btn-peek">항성계 들여다보기</button>`;
   $('#btn-jump')?.addEventListener('click', () => doJump(id));
+  $('#btn-peek').onclick = () => map.focusSystem(id);
 }
 
 function renderContracts() {
@@ -180,6 +186,7 @@ function renderCrew() {
 
 function refresh() {
   map.hint = new Set(aboard(S, 'noa') ? [...storyBodies(S)].map((b) => SYSTEM_OF[b]) : []);
+  map.hintBodies = new Set(aboard(S, 'noa') ? [...storyBodies(S)] : []);
   renderStats();
   renderLeads();
   renderSystem();
@@ -322,7 +329,7 @@ async function doSurvey(body: string) {
   const notes = survey(S, body);
   save(S);
   refresh();
-  await notice(`탐사 보고 · ${b.name}`, `${b.facts}\n\n현장 기록: ${b.note}`, notes, planetArt(b.kind, hash(b.id)));
+  await notice(`탐사 보고 · ${b.name}`, `${b.facts}\n\n현장 기록: ${b.note}`, notes, planetArt(b.kind, hash(b.id), b.id));
   await playAll(surveyScenes(S, body));
   await afterScenes();
 }
@@ -395,7 +402,7 @@ function renderStation() {
   }).join('') : '';
 
   $('#station').innerHTML = `
-    <div class="port-banner">${stationExterior(st.economy, FACTIONS[st.faction].color, hash(body.id))}</div>
+    <div class="port-banner">${stationExterior(body.id, st.economy, FACTIONS[st.faction].color, hash(body.id))}</div>
     <div class="port-head">
       <div><h2>${esc(st.name)}</h2> <span class="tag" style="--c:${FACTIONS[st.faction].color}">${FACTIONS[st.faction].name}</span> <span class="tag">${ECON[st.economy].name}</span>
       <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p></div>
@@ -518,7 +525,7 @@ function openModal(html: string) {
 function openBody(id: string) {
   const b = BODY_BY_ID[id];
   const surveyed = S.surveyed.includes(id);
-  openModal(`${art(planetArt(b.kind, hash(b.id)), 'wide')}<h2>${esc(b.name)}</h2><p class="meta">${KIND_NAME[b.kind]} · ${esc(SYSTEM_BY_ID[SYSTEM_OF[id]].name)}</p>
+  openModal(`${art(planetArt(b.kind, hash(b.id), b.id), 'wide')}<h2>${esc(b.name)}</h2><p class="meta">${KIND_NAME[b.kind]} · ${esc(SYSTEM_BY_ID[SYSTEM_OF[id]].name)}</p>
     ${surveyed ? `<p>${esc(b.facts)}</p><p class="note">현장 기록: ${esc(b.note)}</p>` : `<p class="hint">아직 탐사하지 않았다. 탐사하면 이 천체에 대해 알려진 사실과 현장 기록이 남는다. 예상 자료 가치 ${surveyValue(S, b)} 크레딧.</p>`}
     ${b.station ? `<p class="meta">${esc(b.station.name)}: ${esc(b.station.desc)}</p>` : ''}`);
 }
@@ -665,7 +672,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 // exposed for automated play-testing
-(window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, lightYears, refresh };
+(window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, map, lightYears, refresh, art: { supplyScene, dockScene, contractsScene, marketScene, shipyardScene, academyScene, brokerScene, tavernScene, stationExterior, planetArt } };
 
 refresh();
 showTitle();
+prewarmArt();

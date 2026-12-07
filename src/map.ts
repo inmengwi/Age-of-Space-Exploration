@@ -1,24 +1,36 @@
-import type { GameState, StarSystem } from './types';
+import type { Body, GameState, StarSystem } from './types';
 import { SYSTEMS, SYSTEM_BY_ID, lightYears } from './data/stars';
+import { COMPANIONS, CONTEXT, DISK_RADIUS_LY, LANDMARKS, LOCAL_BUBBLE_LY, ORBITS, RADCLIFFE, SUN_TO_CENTER_LY, toXY, ARMS } from './data/cosmos';
 import { jumpRange } from './state';
+import { GALAXY_HALF_LY, galaxyImage } from './art/paint/galaxy';
+import { lookForBody, renderPlanet } from './art/paint/planet';
 
-// Sun-centred polar star chart: angle = right ascension, radius = true distance.
-// Distances up to 13 ly are drawn to scale over the inner 75% of the chart;
-// farther stars are compressed into the outer ring so TRAPPIST-1 still fits.
+// A zoomable chart across four scales:
+//   은하 (the Milky Way, ~100,000 ly) → 태양 근방 (~2,000 ly) → 항해 구역 (41 ly, where play happens) → 항성계 (AU).
+// The 41 ly chart is Sun-centred and polar: angle = right ascension, radius = true distance.
+// Distances up to 13 ly are to scale over the inner 75%; farther stars are compressed into the outer ring.
+// The wider views are seen from above the galactic plane, galactic centre up.
 
 const INNER = 13;
 const MAX = 42;
 const radial = (d: number) => (d <= INNER ? 0.75 * (d / INNER) : 0.75 + 0.25 * ((d - INNER) / (MAX - INNER)));
 
-/** Hand-placed label offsets where neighbours would collide. */
 const LABEL: Record<string, [number, number]> = {
   luyten: [0, -14], procyon: [0, 18], yzceti: [-34, 4], tauceti: [34, 4], uvceti: [0, 18],
   groombridge34: [0, -14], ross248: [16, -12], lacaille9352: [-18, 18], epsind: [0, -14], gj1061: [30, 4], kapteyn: [0, -14],
   wolf359: [0, -14], ross128: [0, 18], lalande: [0, 18], barnard: [0, -14], ross154: [0, 18],
 };
-/** Shorter names for crowded labels on the chart. */
 const SHORT: Record<string, string> = {
   epseri: '엡실론 에리다니', epsind: '엡실론 인디', tauceti: '타우 세티', uvceti: 'UV 고래', lalande: '랄랑드', alphacen: '알파 센타우리',
+};
+
+/** Approximate luminosity (Sun = 1) of the star the planets circle, for the habitable zone. */
+const LUM: Record<string, number> = {
+  sol: 1, alphacen: 1.52, proxima: 0.0017, barnard: 0.0035, wolf359: 0.0011, lalande: 0.021, sirius: 25.4, uvceti: 0.0006,
+  ross154: 0.0038, ross248: 0.0018, epseri: 0.34, lacaille9352: 0.036, ross128: 0.0036, procyon: 6.9, '61cyg': 0.15,
+  groombridge34: 0.022, epsind: 0.22, tauceti: 0.52, gj1061: 0.0017, yzceti: 0.0022, luyten: 0.0088, teegarden: 0.00073,
+  kapteyn: 0.012, wolf1061: 0.01, gj876: 0.0122, altair: 10.6, gj581: 0.012, gj667: 0.14, gj667_c: 0.0137, vega: 40,
+  fomalhaut: 16.6, trappist1: 0.00055,
 };
 
 function starColor(spectral: string): string {
@@ -27,6 +39,7 @@ function starColor(spectral: string): string {
   if (c === 'F') return '#f4f1ff';
   if (c === 'G') return '#ffe9a8';
   if (c === 'K') return '#ffc477';
+  if (c === 'T') return '#c0503a';
   return '#ff8f6b';
 }
 function starSize(s: StarSystem): number {
@@ -34,51 +47,327 @@ function starSize(s: StarSystem): number {
   return c === 'A' ? 5.5 : c === 'F' ? 5 : c === 'G' ? 4.6 : c === 'K' ? 4 : 3.2;
 }
 
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+/** 0 at e0, 1 at e1 (either order), smooth. */
+const ramp = (v: number, e0: number, e1: number) => {
+  const t = clamp((v - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+};
+const fmtLy = (n: number) => (n >= 10000 ? `${(n / 10000).toLocaleString('ko-KR')}만` : n.toLocaleString('ko-KR'));
+
+export const ZOOM = { galaxy: -3.12, neighborhood: -1.64, local: 0, localMax: 0.5 } as const;
+export type Level = 'galaxy' | 'neighborhood' | 'local' | 'system';
+const LEVEL_NAME: Record<Level, string> = { galaxy: '우리 은하', neighborhood: '태양 근방', local: '항해 구역', system: '항성계' };
+const LEVEL_NOTE: Record<Level, string> = {
+  galaxy: '우리 은하를 위에서 본 도식 · 지름 약 10만 광년 · 태양은 중심에서 약 2만 7천 광년 (GRAVITY 2021)',
+  neighborhood: '은하면 위에서 본 태양 근방 · 실제 은하좌표와 거리 · 인류가 닿은 곳은 가운데 작은 원뿐',
+  local: '별의 위치: 실제 적경(방향)과 태양으로부터의 거리 · 점선: 지금 도약할 수 있는 별 · 네모: 정거장 · 별을 두 번 누르면 항성계로',
+  system: '실제 궤도 반지름(AU)을 로그 축척으로 · 초록 띠: 거주가능영역 추정 · 천체를 누르면 정보',
+};
+
 interface Travel { from: StarSystem; to: StarSystem; start: number; duration: number; done: () => void }
+interface Hit { id: string; x: number; y: number; r: number }
 
 export class StarMap {
   private ctx: CanvasRenderingContext2D;
   private bg: { x: number; y: number; r: number; p: number }[] = [];
+  private field: { x: number; y: number; m: number }[] = [];
   private cx = 0;
   private cy = 0;
   private R = 100;
   private hover: string | null = null;
+  private hoverMark: number | null = null;
   private travel: Travel | null = null;
+  private sprites = new Map<string, HTMLCanvasElement>();
+  private sysHits: Hit[] = [];
+  private markHits: Hit[] = [];
+  // camera
+  private z: number = ZOOM.local;
+  private zt: number = ZOOM.local;
+  private ox = 0; // chart-space point (px at m = 1) shown at the screen centre
+  private oy = 0;
+  private anchor: { qx: number; qy: number; px: number; py: number } | null = null;
+  private sys: string | null = null;
+  private st = 0;
+  private stT = 0;
+  private pushIn = 0; // wheel accumulation past the closest local zoom
+  private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
+  private levelEls: Partial<Record<Level, HTMLButtonElement>> = {};
+  private legend: HTMLElement | null = null;
+  private shownLevel: Level | null = null;
   selected: string | null = null;
   hint: Set<string> = new Set(); // systems marked ✦
+  hintBodies: Set<string> = new Set();
   onSelect: (id: string | null) => void = () => {};
+  onBody: (id: string) => void = () => {};
 
   constructor(private canvas: HTMLCanvasElement, private getState: () => GameState) {
     this.ctx = canvas.getContext('2d')!;
     let seed = 11;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 320; i++) this.bg.push({ x: rnd(), y: rnd(), r: rnd() * 1.1 + 0.2, p: rnd() * 6.28 });
+    // field stars of the solar neighbourhood, thinning with distance, denser towards the galactic plane
+    for (let i = 0; i < 2200; i++) {
+      const d = 45 + Math.pow(rnd(), 0.7) * 3200;
+      const a = rnd() * Math.PI * 2;
+      this.field.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, m: rnd() });
+    }
+    this.buildControls();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
-    canvas.addEventListener('mousemove', (e) => {
-      this.hover = this.hit(e);
-      canvas.style.cursor = this.hover ? 'pointer' : 'default';
+    canvas.addEventListener('pointerdown', (e) => {
+      this.drag = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy, moved: false };
     });
-    canvas.addEventListener('mouseleave', () => (this.hover = null));
+    window.addEventListener('pointerup', () => {
+      setTimeout(() => (this.drag = null), 0);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.drag && e.buttons) {
+        const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
+        if (Math.hypot(dx, dy) > 4) this.drag.moved = true;
+        if (this.drag.moved && this.level() === 'local') {
+          const m = Math.pow(10, this.z);
+          this.anchor = null;
+          this.ox = this.drag.ox - dx / Math.max(1, m);
+          this.oy = this.drag.oy - dy / Math.max(1, m);
+          this.clampPan();
+        }
+      }
+      const [mx, my] = this.mouse(e);
+      this.hover = this.hitStar(mx, my) ?? this.hitList(this.sysHits, mx, my);
+      const mk = this.hitList(this.markHits, mx, my);
+      this.hoverMark = mk === null ? null : Number(mk);
+      canvas.style.cursor = this.drag?.moved && e.buttons ? 'grabbing' : this.hover ? 'pointer' : 'default';
+    });
+    canvas.addEventListener('mouseleave', () => {
+      this.hover = null;
+      this.hoverMark = null;
+    });
     canvas.addEventListener('click', (e) => {
-      if (this.travel) return;
-      this.selected = this.hit(e);
+      if (this.travel || this.drag?.moved) return;
+      const [mx, my] = this.mouse(e);
+      if (this.st > 0.5) {
+        const b = this.hitList(this.sysHits, mx, my);
+        if (b) this.onBody(b);
+        return;
+      }
+      if (this.level() !== 'local') return;
+      this.selected = this.hitStar(mx, my);
       this.onSelect(this.selected);
     });
+    canvas.addEventListener('dblclick', (e) => {
+      if (this.travel || this.st > 0.5) return;
+      const id = this.hitStar(...this.mouse(e));
+      if (id) this.focusSystem(id);
+    });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (this.travel) return;
+      const dz = -e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016);
+      if (this.st > 0.5 || this.stT > 0) {
+        if (dz < 0) this.leaveSystem();
+        return;
+      }
+      if (dz > 0 && this.zt >= ZOOM.localMax - 1e-3) {
+        this.pushIn += dz;
+        if (this.pushIn > 0.35) {
+          const id = this.nearestToCentre();
+          if (id) this.focusSystem(id);
+          this.pushIn = 0;
+        }
+        return;
+      }
+      this.pushIn = 0;
+      this.zt = clamp(this.zt + dz, ZOOM.galaxy, ZOOM.localMax);
+      const [qx, qy] = this.mouse(e);
+      if (this.zt > 0) {
+        const m = Math.pow(10, this.z);
+        this.anchor = { qx, qy, px: this.ox + (qx - this.cx) / m, py: this.oy + (qy - this.cy) / m };
+      } else this.anchor = null;
+    }, { passive: false });
     this.resize();
     const loop = (t: number) => {
+      this.update();
       this.draw(t);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
 
+  // ───────────────────────────── public
+
   animateJump(fromId: string, toId: string, done: () => void): void {
+    this.goLevel('local');
     const ly = lightYears(fromId, toId);
     this.travel = { from: SYSTEM_BY_ID[fromId], to: SYSTEM_BY_ID[toId], start: performance.now(), duration: Math.min(2200, 700 + ly * 80), done };
   }
 
   get traveling(): boolean {
     return this.travel !== null;
+  }
+
+  focusSystem(id: string): void {
+    this.sys = id;
+    this.stT = 1;
+    const [px, py] = this.chartPos(SYSTEM_BY_ID[id]);
+    this.anchor = { qx: this.cx, qy: this.cy, px, py };
+    this.zt = ZOOM.localMax;
+  }
+
+  goLevel(l: Level): void {
+    if (l === 'system') return this.focusSystem(this.selected ?? this.getState().system);
+    this.leaveSystem();
+    this.zt = ZOOM[l];
+    this.anchor = null;
+    if (l === 'local') {
+      this.ox = 0;
+      this.oy = 0;
+    }
+  }
+
+  level(): Level {
+    if (this.st > 0.5 || this.stT > 0.5) return 'system';
+    if (this.z > -0.8) return 'local';
+    if (this.z > -2.4) return 'neighborhood';
+    return 'galaxy';
+  }
+
+  // ───────────────────────────── camera
+
+  private leaveSystem(): void {
+    if (this.stT === 0 && this.st === 0) return;
+    this.stT = 0;
+    this.zt = Math.min(this.zt, 0.25);
+  }
+
+  private update(): void {
+    this.z += (this.zt - this.z) * 0.14;
+    if (Math.abs(this.zt - this.z) < 1e-3) this.z = this.zt;
+    this.st += (this.stT - this.st) * 0.12;
+    if (Math.abs(this.stT - this.st) < 1e-3) this.st = this.stT;
+    const m = this.mag();
+    if (this.anchor) {
+      this.ox = this.anchor.px - (this.anchor.qx - this.cx) / m;
+      this.oy = this.anchor.py - (this.anchor.qy - this.cy) / m;
+      if (this.z === this.zt && this.st === this.stT) this.anchor = null;
+    } else if (this.z < 0) {
+      this.ox *= 0.85;
+      this.oy *= 0.85;
+    }
+    if (!this.anchor) this.clampPan();
+    const lv = this.level();
+    if (lv !== this.shownLevel) {
+      this.shownLevel = lv;
+      for (const [k, el] of Object.entries(this.levelEls)) el!.classList.toggle('on', k === lv);
+      if (this.legend) this.legend.textContent = LEVEL_NOTE[lv];
+    }
+  }
+
+  /** Chart magnification, including the extra push while diving into a system. */
+  private mag(): number {
+    return Math.pow(10, this.z) * (1 + this.st * 7);
+  }
+
+  private clampPan(): void {
+    const lim = this.R * 1.05;
+    const d = Math.hypot(this.ox, this.oy);
+    if (d > lim) {
+      this.ox *= lim / d;
+      this.oy *= lim / d;
+    }
+  }
+
+  private chartPos(s: StarSystem): [number, number] {
+    const a = (s.ra / 24) * Math.PI * 2 - Math.PI / 2; // 0h at the top, increasing clockwise
+    const r = radial(s.dist) * this.R;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  }
+
+  /** Sun's screen position (moves up off-centre as the galaxy view pans to the galactic centre). */
+  private sunScreen(): [number, number, number] {
+    const m = this.mag();
+    const k = (this.R * m) / 41; // px per ly in the wide views (chart rim = 41 ly)
+    const pan = ramp(this.z, -2.2, -3.0) * SUN_TO_CENTER_LY;
+    return [this.cx, this.cy + pan * k, k];
+  }
+
+  xy(s: StarSystem): [number, number] {
+    const [px, py] = this.chartPos(s);
+    const m = this.mag();
+    const [sx, sy] = this.sunScreen();
+    return [sx + (px - this.ox) * m, sy + (py - this.oy) * m];
+  }
+
+  private mouse(e: MouseEvent): [number, number] {
+    const rect = this.canvas.getBoundingClientRect();
+    return [e.clientX - rect.left, e.clientY - rect.top];
+  }
+
+  private hitStar(mx: number, my: number): string | null {
+    if (this.level() !== 'local') return null;
+    let best: string | null = null;
+    let bestD = 16;
+    for (const s of SYSTEMS) {
+      const [x, y] = this.xy(s);
+      const d = Math.hypot(x - mx, y - my);
+      if (d < bestD) {
+        bestD = d;
+        best = s.id;
+      }
+    }
+    return best;
+  }
+
+  private hitList(list: Hit[], mx: number, my: number): string | null {
+    let best: string | null = null;
+    let bestD = Infinity;
+    for (const h of list) {
+      const d = Math.hypot(h.x - mx, h.y - my);
+      if (d < Math.max(12, h.r + 6) && d < bestD) {
+        bestD = d;
+        best = h.id;
+      }
+    }
+    return best;
+  }
+
+  private nearestToCentre(): string | null {
+    if (this.selected) return this.selected;
+    let best: string | null = null;
+    let bestD = Infinity;
+    for (const s of SYSTEMS) {
+      const [x, y] = this.xy(s);
+      const d = Math.hypot(x - this.cx, y - this.cy);
+      if (d < bestD) {
+        bestD = d;
+        best = s.id;
+      }
+    }
+    return best;
+  }
+
+  private buildControls(): void {
+    const wrap = this.canvas.parentElement!;
+    const box = document.createElement('div');
+    box.className = 'zoom-ctl';
+    const levels: Level[] = ['galaxy', 'neighborhood', 'local', 'system'];
+    box.innerHTML = `<button class="zbtn" data-z="in" title="확대">＋</button>${levels.map((l) => `<button class="zlvl" data-l="${l}">${LEVEL_NAME[l]}</button>`).join('')}<button class="zbtn" data-z="out" title="축소">－</button>`;
+    wrap.appendChild(box);
+    box.querySelectorAll<HTMLButtonElement>('.zlvl').forEach((b) => {
+      this.levelEls[b.dataset.l as Level] = b;
+      b.onclick = () => this.goLevel(b.dataset.l as Level);
+    });
+    const order: Level[] = ['galaxy', 'neighborhood', 'local', 'system'];
+    box.querySelectorAll<HTMLButtonElement>('.zbtn').forEach((b) => {
+      b.onclick = () => {
+        const i = order.indexOf(this.level());
+        if (b.dataset.z === 'in') {
+          if (this.level() === 'local' && this.zt < ZOOM.localMax - 0.05) this.zt = ZOOM.localMax;
+          else if (i < 3) this.goLevel(order[i + 1]);
+        } else if (this.level() === 'local' && this.zt > 0.05) this.goLevel('local');
+        else if (i > 0) this.goLevel(order[i - 1]);
+      };
+    });
+    this.legend = document.querySelector('.map-legend');
   }
 
   private resize(): void {
@@ -96,72 +385,343 @@ export class StarMap {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  xy(s: StarSystem): [number, number] {
-    const a = (s.ra / 24) * Math.PI * 2 - Math.PI / 2; // 0h at the top, increasing clockwise
-    const r = radial(s.dist) * this.R;
-    return [this.cx + Math.cos(a) * r, this.cy + Math.sin(a) * r];
+  // ───────────────────────────── drawing
+
+  private placed: [number, number, number, number][] = [];
+
+  /** Draw a label at the first candidate offset that does not collide with earlier labels. */
+  private place(text: string, x: number, y: number, offsets: [number, number][], font: string, color: string, force = false, sub?: { text: string; font: string; color: string }): boolean {
+    const ctx = this.ctx;
+    ctx.font = font;
+    const tw = ctx.measureText(text).width;
+    const th = sub ? 26 : 14;
+    for (const [dx, dy] of offsets) {
+      const bx = x + dx - tw / 2, by = y + dy - 11;
+      const hit = this.placed.some(([px, py, pw, ph]) => bx < px + pw && bx + tw > px && by < py + ph && by + th > py);
+      if (hit && !force) continue;
+      this.placed.push([bx - 2, by - 1, tw + 4, th + 2]);
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = color;
+      ctx.fillText(text, x + dx, y + dy);
+      if (sub) {
+        ctx.font = sub.font;
+        ctx.fillStyle = sub.color;
+        ctx.fillText(sub.text, x + dx, y + dy + 13);
+      }
+      ctx.shadowBlur = 0;
+      return true;
+    }
+    return false;
   }
 
-  private hit(e: MouseEvent): string | null {
-    const rect = this.canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    let best: string | null = null;
-    let bestD = 16;
-    for (const s of SYSTEMS) {
-      const [x, y] = this.xy(s);
-      const d = Math.hypot(x - mx, y - my);
-      if (d < bestD) {
-        bestD = d;
-        best = s.id;
-      }
-    }
-    return best;
+  private font(px: number, weight = 400): string {
+    return `${weight} ${px}px "Pretendard", "Noto Sans KR", system-ui, sans-serif`;
   }
 
   private draw(t: number): void {
     const ctx = this.ctx;
-    const st = this.getState();
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     ctx.clearRect(0, 0, w, h);
-    const font = (px: number, weight = 400) => `${weight} ${px}px "Pretendard", "Noto Sans KR", system-ui, sans-serif`;
+    this.sysHits = [];
+    this.markHits = [];
+    this.placed = [];
+    const z = this.z;
+    const aGal = ramp(z, -2.05, -2.7);
+    const aNei = ramp(z, -0.45, -1.0) * ramp(z, -2.95, -2.35);
+    const aLoc = ramp(z, -1.15, -0.55) * (1 - this.st);
 
+    // twinkling backdrop, fading as the galaxy takes over
+    ctx.globalAlpha = 1 - aGal * 0.7;
     for (const b of this.bg) {
       ctx.fillStyle = `rgba(210,222,255,${0.25 + 0.25 * Math.sin(t / 1100 + b.p)})`;
       ctx.beginPath();
       ctx.arc(b.x * w, b.y * h, b.r, 0, 6.29);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
+
+    if (aGal > 0.01) this.drawGalaxy(aGal);
+    if (aNei > 0.01) this.drawNeighborhood(aNei);
+    if (aLoc > 0.01) {
+      ctx.globalAlpha = aLoc;
+      this.drawLocal(t);
+      ctx.globalAlpha = 1;
+    } else if (this.travel) this.drawLocal(t);
+    if (this.st > 0.01 && this.sys) this.drawSystem(t, this.st);
+    this.drawScale(w, h);
+  }
+
+  private drawScale(w: number, h: number): void {
+    const ctx = this.ctx;
+    if (this.st > 0.5) return;
+    const m = this.mag();
+    const lv = this.level();
+    const pxPerLy = lv === 'local' ? (0.75 * this.R * m) / INNER : (this.R * m) / 41;
+    const target = 110 / pxPerLy;
+    const p = Math.pow(10, Math.floor(Math.log10(target)));
+    const nice = [1, 2, 5, 10].map((f) => f * p).reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a));
+    const len = nice * pxPerLy;
+    const x1 = w - 24, x0 = x1 - len, y = h - 22;
+    ctx.strokeStyle = 'rgba(200,215,245,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x0, y - 4);
+    ctx.lineTo(x0, y);
+    ctx.lineTo(x1, y);
+    ctx.lineTo(x1, y - 4);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(200,215,245,0.85)';
+    ctx.font = this.font(11, 600);
+    ctx.textAlign = 'center';
+    ctx.fillText(`${fmtLy(nice)}광년${lv === 'local' ? ' (13광년 안쪽 기준)' : ''}`, (x0 + x1) / 2, y - 8);
+  }
+
+  private drawGalaxy(alpha: number): void {
+    const ctx = this.ctx;
+    const [sx, sy, k] = this.sunScreen();
+    const gx = sx, gy = sy - SUN_TO_CENTER_LY * k;
+    const img = galaxyImage();
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const half = GALAXY_HALF_LY * k;
+    ctx.drawImage(img, gx - half, gy - half, half * 2, half * 2);
+    // labels
+    ctx.textAlign = 'left';
+    ctx.font = this.font(11);
+    for (const arm of ARMS) {
+      if (arm.at === SUN_TO_CENTER_LY) continue;
+      const y = gy + arm.at * k;
+      ctx.strokeStyle = 'rgba(190,210,255,0.35)';
+      ctx.beginPath();
+      ctx.moveTo(gx - 4, y);
+      ctx.lineTo(gx - 40, y - 10);
+      ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = 'rgba(210,222,250,0.85)';
+      ctx.fillText(arm.name, gx - 44, y - 12);
+      ctx.shadowBlur = 0;
+    }
+    ctx.shadowColor = 'rgba(0,0,0,0.95)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = 'rgba(255,236,200,0.95)';
+    ctx.font = this.font(12, 700);
+    ctx.textAlign = 'center';
+    ctx.fillText('은하 중심 · 궁수자리 A*', gx, gy - 12500 * k - 14);
+    ctx.font = this.font(10);
+    ctx.fillStyle = 'rgba(255,236,200,0.6)';
+    ctx.fillText('태양 질량 약 400만 배의 블랙홀이 있다', gx, gy - 12500 * k);
+    ctx.shadowBlur = 0;
+    // the Sun, here
+    const pulse = 6 + 3 * Math.sin(performance.now() / 300);
+    ctx.strokeStyle = '#8fe9ff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(sx, sy, pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8fe9ff';
+    ctx.font = this.font(12, 700);
+    ctx.fillText('태양 · 우리가 있는 곳', sx + 14, sy + 4);
+    ctx.font = this.font(10);
+    ctx.fillStyle = 'rgba(143,233,255,0.75)';
+    ctx.fillText('인류가 가 본 41광년은 이 점보다 작다', sx + 14, sy + 18);
+    // disk scale
+    ctx.strokeStyle = 'rgba(200,215,245,0.18)';
+    ctx.setLineDash([3, 6]);
+    ctx.beginPath();
+    ctx.arc(gx, gy, DISK_RADIUS_LY * k, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  private drawNeighborhood(alpha: number): void {
+    const ctx = this.ctx;
+    const [sx, sy, k] = this.sunScreen();
+    const P = (lx: number, ly: number): [number, number] => [sx + lx * k, sy + ly * k];
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // glow of the Milky Way towards the galactic centre (up)
+    const g = ctx.createLinearGradient(0, sy - 3000 * k, 0, sy + 3000 * k);
+    g.addColorStop(0, 'rgba(255,220,180,0.10)');
+    g.addColorStop(0.5, 'rgba(160,180,255,0.03)');
+    g.addColorStop(1, 'rgba(120,140,220,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
+    // field stars
+    for (const f of this.field) {
+      const [x, y] = P(f.x, f.y);
+      ctx.fillStyle = `rgba(220,230,255,${0.15 + f.m * 0.5})`;
+      ctx.fillRect(x, y, f.m > 0.9 ? 1.6 : 1, f.m > 0.9 ? 1.6 : 1);
+    }
+    // Local Bubble
+    let bubbleLabel: number[] = [];
+    ctx.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      const rr = LOCAL_BUBBLE_LY * (1 + 0.18 * Math.sin(a * 3 + 1) + 0.1 * Math.sin(a * 5 + 2));
+      const [x, y] = P(Math.cos(a) * rr - 60, Math.sin(a) * rr + 40);
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.fillStyle = 'rgba(110,170,255,0.05)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(140,190,255,0.35)';
+    ctx.setLineDash([2, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    {
+      const [x, y] = P(-60, 40 + LOCAL_BUBBLE_LY * 1.22);
+      const [x2, y2] = P(-60, 40 - LOCAL_BUBBLE_LY * 1.12);
+      bubbleLabel = [x, y, x2, y2];
+    }
+    // Radcliffe Wave
+    ctx.beginPath();
+    RADCLIFFE.forEach(([l, d], i) => {
+      const [x, y] = P(...toXY(l, 0, d));
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = 'rgba(255,150,190,0.22)';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    {
+      const [x, y] = P(...toXY(150, 0, 1050));
+      ctx.fillStyle = 'rgba(255,170,200,0.8)';
+      ctx.font = this.font(11);
+      ctx.textAlign = 'center';
+      ctx.fillText('래드클리프 파동 · 길이 약 9천 광년, 출렁이는 별 탄생 구름 띠', x, y + 22);
+    }
+    // reserve the Sun's label first so landmarks avoid it
+    {
+      const reach = Math.max(3, 41 * k);
+      this.place('태양 · 항해 구역 (41광년)', sx + reach + 76, sy + 4, [[0, 0]], this.font(11, 700), '#8fe9ff', true);
+    }
+    // landmarks
+    LANDMARKS.forEach((lm, i) => {
+      const [x, y] = P(...toXY(lm.l, lm.b, lm.d));
+      const size = Math.max(3, (lm.size ?? 0) * k);
+      if (lm.kind === 'nebula' || lm.kind === 'cloud') {
+        const gg = ctx.createRadialGradient(x, y, 0, x, y, size * 1.4);
+        gg.addColorStop(0, lm.color + '88');
+        gg.addColorStop(1, lm.color + '00');
+        ctx.fillStyle = gg;
+        ctx.fillRect(x - size * 1.4, y - size * 1.4, size * 2.8, size * 2.8);
+      } else if (lm.kind === 'darkcloud') {
+        ctx.fillStyle = 'rgba(10,6,14,0.55)';
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(160,140,180,0.3)';
+        ctx.stroke();
+      } else if (lm.kind === 'cluster') {
+        for (let j = 0; j < 9; j++) {
+          const a = j * 2.4, d = (j % 3) * 2 + 2;
+          ctx.fillStyle = lm.color;
+          ctx.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.6, 1.6);
+        }
+      } else {
+        const gg = ctx.createRadialGradient(x, y, 0, x, y, 9);
+        gg.addColorStop(0, lm.color);
+        gg.addColorStop(1, lm.color + '00');
+        ctx.fillStyle = gg;
+        ctx.fillRect(x - 9, y - 9, 18, 18);
+      }
+      const hov = this.hoverMark === i;
+      const off = Math.max(10, size * 0.6);
+      this.place(lm.name, x, y, [[0, -off - 4], [0, off + 14], [off + 34, 4], [-off - 34, 4]], this.font(11, hov ? 700 : 500), hov ? '#ffffff' : 'rgba(225,232,250,0.88)', hov,
+        { text: `${lm.d.toLocaleString('ko-KR')}광년`, font: this.font(10), color: 'rgba(180,195,230,0.6)' });
+      if (hov) {
+        ctx.font = this.font(11);
+        const tw = ctx.measureText(lm.note).width + 16;
+        ctx.fillStyle = 'rgba(10,16,32,0.92)';
+        ctx.fillRect(x - tw / 2, y + off + 22, tw, 22);
+        ctx.fillStyle = '#e6ecff';
+        ctx.textAlign = 'center';
+        ctx.fillText(lm.note, x, y + off + 37);
+      }
+      this.markHits.push({ id: String(i), x, y, r: Math.max(8, size * 0.6) });
+    });
+    if (bubbleLabel.length) {
+      const [bx, by, bx2, by2] = bubbleLabel;
+      this.place('국부 거품 · 초신성들이 비운 지름 약 1,000광년의 공간', bx, by, [[0, 0], [bx2 - bx, by2 - by], [0, 16]], this.font(11), 'rgba(160,200,255,0.8)');
+    }
+    // distance rings around the Sun
+    ctx.textAlign = 'left';
+    for (const d of [100, 500, 1000, 2000]) {
+      ctx.strokeStyle = 'rgba(150,170,220,0.12)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, d * k, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(170,185,225,0.45)';
+      ctx.font = this.font(10);
+      ctx.fillText(`${d.toLocaleString('ko-KR')}광년`, sx + 4, sy - d * k - 3);
+    }
+    // where humanity has reached
+    const reach = 41 * k;
+    ctx.strokeStyle = '#8fe9ff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(3, reach), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    // direction hints
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,225,190,0.6)';
+    ctx.font = this.font(11);
+    ctx.fillText('▲ 은하 중심 방향 (궁수자리)', this.cx, 18);
+    ctx.fillText('▼ 은하 바깥쪽 (마차부자리)', this.cx, this.canvas.clientHeight - 44);
+    ctx.restore();
+  }
+
+  private drawLocal(t: number): void {
+    const ctx = this.ctx;
+    const st = this.getState();
+    const m = this.mag();
+    const [sunX, sunY] = this.sunScreen();
+    const cx = sunX - this.ox * m, cy = sunY - this.oy * m; // chart centre (Sun) on screen
+    const R = this.R * m;
+    const base = ctx.globalAlpha;
 
     // distance rings and RA spokes
     ctx.textAlign = 'left';
     for (const d of [5, 10, 13, 25, 40]) {
-      const r = radial(d) * this.R;
+      const r = radial(d) * R;
       ctx.strokeStyle = d === 13 ? 'rgba(143,233,255,0.16)' : 'rgba(150,170,220,0.12)';
       ctx.setLineDash(d === 13 ? [4, 6] : []);
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(this.cx, this.cy, r, 0, 6.29);
+      ctx.arc(cx, cy, r, 0, 6.29);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(170,185,225,0.45)';
-      ctx.font = font(10);
-      ctx.fillText(d === 13 ? '13광년 · 이 바깥은 압축' : `${d}광년`, this.cx + 4, this.cy - r - 3);
+      ctx.font = this.font(10);
+      ctx.fillText(d === 13 ? '13광년 · 이 바깥은 압축' : `${d}광년`, cx + 4, cy - r - 3);
     }
     ctx.textAlign = 'center';
     for (let hr = 0; hr < 24; hr += 6) {
       const a = (hr / 24) * Math.PI * 2 - Math.PI / 2;
       ctx.fillStyle = 'rgba(170,185,225,0.35)';
-      ctx.font = font(10);
-      ctx.fillText(`적경 ${hr}h`, this.cx + Math.cos(a) * (this.R + 18), this.cy + Math.sin(a) * (this.R + 18) + 3);
+      ctx.font = this.font(10);
+      ctx.fillText(`적경 ${hr}h`, cx + Math.cos(a) * (R + 18), cy + Math.sin(a) * (R + 18) + 3);
     }
 
     const here = SYSTEM_BY_ID[st.system];
     const range = jumpRange(st);
     const [hx, hy] = this.xy(here);
+    const labelScale = clamp(1 + (m - 1) * 0.12, 1, 1.3);
 
-    // reachable jumps from here (true 3D distance, so the chart can't show it as a circle)
     for (const s of SYSTEMS) {
       if (s.id === st.system) continue;
       const ly = lightYears(st.system, s.id);
@@ -177,13 +737,12 @@ export class StarMap {
       ctx.setLineDash([]);
     }
 
-    // stars
     for (const s of SYSTEMS) {
       const [x, y] = this.xy(s);
       const visited = st.visited.includes(s.id);
       const ly = lightYears(st.system, s.id);
       const inRange = s.id === st.system || ly <= range;
-      const r = starSize(s);
+      const r = starSize(s) * clamp(Math.sqrt(m), 1, 1.8);
       const col = starColor(s.spectral);
       const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
       g.addColorStop(0, col + (inRange ? 'aa' : '44'));
@@ -193,11 +752,11 @@ export class StarMap {
       ctx.arc(x, y, r * 4, 0, 6.29);
       ctx.fill();
       ctx.fillStyle = col;
-      ctx.globalAlpha = inRange ? 1 : 0.45;
+      ctx.globalAlpha = base * (inRange ? 1 : 0.45);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, 6.29);
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = base;
       if (s.bodies.some((b) => b.station)) {
         ctx.strokeStyle = 'rgba(255,211,138,0.8)';
         ctx.lineWidth = 1.2;
@@ -211,12 +770,17 @@ export class StarMap {
         ctx.stroke();
       }
       const [lx, ly2] = LABEL[s.id] ?? [0, 16];
-      ctx.font = font(11, visited ? 600 : 400);
+      ctx.font = this.font(11 * labelScale, visited ? 600 : 400);
       ctx.fillStyle = visited ? 'rgba(235,240,255,0.95)' : inRange ? 'rgba(200,212,240,0.75)' : 'rgba(170,180,210,0.42)';
-      ctx.fillText(SHORT[s.id] ?? s.name.replace(/ \(.+\)/, ''), x + lx, y + ly2);
+      ctx.fillText(m > 1.6 ? s.name.replace(/ \(.+\)/, '') : SHORT[s.id] ?? s.name.replace(/ \(.+\)/, ''), x + lx * labelScale, y + ly2 * labelScale);
+      if (m > 1.8) {
+        ctx.font = this.font(10);
+        ctx.fillStyle = 'rgba(170,185,225,0.55)';
+        ctx.fillText(`${s.spectral} · ${s.dist}광년`, x + lx * labelScale, y + ly2 * labelScale + 13);
+      }
       if (this.hint.has(s.id)) {
         ctx.fillStyle = `rgba(242,139,211,${0.6 + 0.4 * Math.sin(t / 300)})`;
-        ctx.font = font(13, 700);
+        ctx.font = this.font(13, 700);
         ctx.fillText('✦', x + r + 8, y - r - 2);
       }
     }
@@ -260,5 +824,314 @@ export class StarMap {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+  }
+
+  // ───────────────────────────── system view
+
+  private sprite(id: string, kind: Body['kind'] | 'rocky' | 'gas' | 'ice', size: number): HTMLCanvasElement {
+    const key = `${id}:${size}`;
+    let s = this.sprites.get(key);
+    if (!s) {
+      let seed = 7;
+      for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) % 100000;
+      s = renderPlanet(size * 2, lookForBody(id, kind as Body['kind'], seed), seed, [-1, -0.2, 0.5]);
+      this.sprites.set(key, s);
+    }
+    return s;
+  }
+
+  private drawSystem(t: number, a: number): void {
+    const ctx = this.ctx;
+    const sys = SYSTEM_BY_ID[this.sys!];
+    const st = this.getState();
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const sc = 0.35 + 0.65 * a;
+    const cx = this.cx, cy = this.cy;
+    const Rmax = Math.min(w * 0.46, h * 0.44) * sc;
+    const R0 = 46 * sc;
+    const comps = COMPANIONS[sys.id] ?? [];
+    const ctxPlanets = (CONTEXT[sys.id] ?? []).filter((c) => !c.host);
+    const prim = sys.bodies.filter((b) => !ORBITS[b.id]?.host && !ORBITS[b.id]?.parent);
+    const aus = [...prim.map((b) => ORBITS[b.id]?.au ?? 1), ...ctxPlanets.map((c) => c.au)];
+    const near = comps.filter((c) => c.au < Math.max(...aus, 1) * 15);
+    for (const c of near) aus.push(c.au);
+    const lo = Math.min(...aus) * 0.6, hi = Math.max(...aus) * 1.25;
+    const rOf = (au: number) => R0 + (Rmax - R0) * (Math.log(au / lo) / Math.log(hi / lo));
+    const angleOf = (id: string, au: number) => {
+      let s = 0;
+      for (const ch of id) s = (s * 33 + ch.charCodeAt(0)) % 6283;
+      const speed = 0.00012 / Math.pow(au / lo, 0.6);
+      return s / 1000 + t * speed;
+    };
+    ctx.save();
+    ctx.globalAlpha = a;
+    // dim the chart behind
+    ctx.fillStyle = 'rgba(4,7,16,0.82)';
+    ctx.fillRect(0, 0, w, h);
+    // habitable zone of the primary
+    const L = LUM[sys.id] ?? 0.01;
+    const hzIn = 0.95 * Math.sqrt(L), hzOut = 1.67 * Math.sqrt(L);
+    if (hzOut > lo && hzIn < hi) {
+      const r1 = rOf(Math.max(lo, hzIn)), r2 = rOf(Math.min(hi, hzOut));
+      ctx.fillStyle = 'rgba(120,230,150,0.08)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r2, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r1, 0, Math.PI * 2, true);
+      ctx.fill();
+    }
+    // decade rings
+    ctx.textAlign = 'left';
+    ctx.font = this.font(10);
+    for (let e = -3; e <= 3; e++) {
+      const au = Math.pow(10, e);
+      if (au < lo || au > hi) continue;
+      const r = rOf(au);
+      ctx.strokeStyle = 'rgba(150,170,220,0.12)';
+      ctx.setLineDash([2, 6]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(170,185,225,0.45)';
+      ctx.fillText(`${au >= 1 ? au : au.toString()} AU`, cx + r + 3, cy - 3);
+    }
+    // central star
+    const scol = starColor(sys.spectral);
+    const sr = (sys.spectral[0] === 'A' ? 16 : sys.spectral[0] === 'F' ? 14 : sys.spectral[0] === 'G' ? 13 : sys.spectral[0] === 'K' ? 11 : 9) * sc;
+    const sg = ctx.createRadialGradient(cx, cy, 0, cx, cy, sr * 5);
+    sg.addColorStop(0, scol);
+    sg.addColorStop(0.2, scol + 'aa');
+    sg.addColorStop(1, scol + '00');
+    ctx.fillStyle = sg;
+    ctx.fillRect(cx - sr * 5, cy - sr * 5, sr * 10, sr * 10);
+    ctx.fillStyle = '#fffaf0';
+    ctx.beginPath();
+    ctx.arc(cx, cy, sr * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+    const label = (text: string, x: number, y: number, col: string, size = 11, weight = 500) => {
+      ctx.font = this.font(size, weight);
+      ctx.fillStyle = col;
+      ctx.textAlign = 'center';
+      ctx.fillText(text, x, y);
+    };
+    // context planets
+    const posOf: Record<string, [number, number]> = {};
+    for (const c of ctxPlanets) {
+      const r = rOf(c.au);
+      ctx.strokeStyle = 'rgba(150,170,220,0.10)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      if (c.id === 'epseri_outer') {
+        ctx.strokeStyle = 'rgba(200,190,170,0.25)';
+        ctx.lineWidth = 6 * sc;
+        ctx.stroke();
+        ctx.lineWidth = 1;
+        label(c.name, cx, cy - r - 8, 'rgba(200,190,170,0.6)', 10);
+        continue;
+      }
+      const an = angleOf(c.id, c.au);
+      const x = cx + Math.cos(an) * r, y = cy + Math.sin(an) * r;
+      posOf[c.id] = [x, y];
+      const size = (c.kind === 'gas' ? 14 : c.kind === 'ice' ? 11 : 7) * sc;
+      ctx.globalAlpha = a * 0.55;
+      ctx.drawImage(this.sprite(c.id, c.kind, 16), x - size, y - size, size * 2, size * 2);
+      if (c.id === 'saturn') {
+        ctx.strokeStyle = 'rgba(230,210,170,0.6)';
+        ctx.beginPath();
+        ctx.ellipse(x, y, size * 1.9, size * 0.5, -0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = a;
+      label(c.name, x, y + size + 12, 'rgba(170,185,225,0.55)', 10);
+    }
+    // companions
+    const compPos: Record<string, [number, number, number]> = {};
+    for (const c of comps) {
+      const inside = near.includes(c);
+      const r = inside ? rOf(c.au) : Rmax + 34 * sc;
+      const an = (c.angle * Math.PI) / 180;
+      const x = cx + Math.cos(an) * r, y = cy + Math.sin(an) * r;
+      compPos[c.id] = [x, y, r];
+      ctx.strokeStyle = inside ? 'rgba(255,200,150,0.18)' : 'rgba(255,200,150,0.12)';
+      ctx.setLineDash(inside ? [] : [4, 8]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const col = starColor(c.spectral);
+      const cg = ctx.createRadialGradient(x, y, 0, x, y, 22 * sc);
+      cg.addColorStop(0, col);
+      cg.addColorStop(1, col + '00');
+      ctx.fillStyle = cg;
+      ctx.fillRect(x - 22 * sc, y - 22 * sc, 44 * sc, 44 * sc);
+      ctx.fillStyle = '#fff6ea';
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5 * sc, 0, Math.PI * 2);
+      ctx.fill();
+      const hasPlanets = sys.bodies.some((b) => ORBITS[b.id]?.host === c.id);
+      const ly = y - (hasPlanets ? 64 : 16) * sc;
+      label(c.name, x, ly - 12, 'rgba(255,220,190,0.9)', 11, 600);
+      label(`${c.au.toLocaleString('ko-KR')} AU${inside ? '' : ' · 축척 밖'}`, x, ly, 'rgba(255,220,190,0.55)', 10);
+      const Lc = LUM[c.id];
+      if (Lc) {
+        // tiny habitable zone ring around the companion's own planets
+        ctx.strokeStyle = 'rgba(120,230,150,0.25)';
+        ctx.lineWidth = 6 * sc;
+        ctx.beginPath();
+        ctx.arc(x, y, 40 * sc, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+    }
+    // bodies
+    const hosted: Record<string, Body[]> = {};
+    for (const b of sys.bodies) {
+      const host = ORBITS[b.id]?.host;
+      if (host) (hosted[host] ??= []).push(b);
+    }
+    const drawBody = (b: Body, x: number, y: number) => {
+      const surveyed = st.surveyed.includes(b.id);
+      const here = st.system === sys.id && st.body === b.id;
+      if (b.kind === 'belt') return;
+      const size = ({ gas: 15, ice: 13, browndwarf: 11, superearth: 10, rocky: 8, candidate: 8, moon: 6, dwarf: 6, whitedwarf: 6, star: 8 } as Record<string, number>)[b.kind] * sc * 1.2;
+      if (b.kind === 'whitedwarf') {
+        const wg = ctx.createRadialGradient(x, y, 0, x, y, size * 3);
+        wg.addColorStop(0, '#ffffff');
+        wg.addColorStop(0.3, '#cfe0ffaa');
+        wg.addColorStop(1, '#cfe0ff00');
+        ctx.fillStyle = wg;
+        ctx.fillRect(x - size * 3, y - size * 3, size * 6, size * 6);
+      } else {
+        ctx.drawImage(this.sprite(b.id, b.kind, 18), x - size * 1.36, y - size * 1.36, size * 2.72, size * 2.72);
+      }
+      if (b.kind === 'candidate') {
+        ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = 'rgba(200,210,240,0.5)';
+        ctx.beginPath();
+        ctx.arc(x, y, size + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      this.afterBody(b, x, y, size, surveyed, here, t, label);
+    };
+    for (const b of prim) {
+      const au = ORBITS[b.id]?.au ?? 1;
+      const r = rOf(au);
+      if (b.kind === 'belt') {
+        const rng2 = (n: number) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
+        ctx.strokeStyle = 'rgba(200,180,150,0.12)';
+        ctx.lineWidth = 10 * sc;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 160; i++) {
+          const an = (i / 160) * Math.PI * 2 + t * 0.00002 + rng2(i) * 0.05;
+          const rr = r + (rng2(i + 99) - 0.5) * 12 * sc;
+          ctx.fillStyle = `rgba(220,200,170,${0.3 + rng2(i + 7) * 0.5})`;
+          ctx.fillRect(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr, 1.6, 1.6);
+        }
+        const an = angleOf(b.id, au) * 0.2;
+        const x = cx + Math.cos(an) * r, y = cy + Math.sin(an) * r;
+        ctx.fillStyle = 'rgba(220,200,170,0.9)';
+        ctx.beginPath();
+        ctx.arc(x, y, 3 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        this.afterBody(b, x, y, 5 * sc, st.surveyed.includes(b.id), st.system === sys.id && st.body === b.id, t, label);
+        continue;
+      }
+      ctx.strokeStyle = 'rgba(160,190,240,0.22)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      const an = angleOf(b.id, au);
+      const x = cx + Math.cos(an) * r, y = cy + Math.sin(an) * r;
+      posOf[b.id] = [x, y];
+      drawBody(b, x, y);
+    }
+    // moons around their planets
+    for (const b of sys.bodies) {
+      const parent = ORBITS[b.id]?.parent;
+      if (!parent || !posOf[parent]) continue;
+      const [px, py] = posOf[parent];
+      const mr = 22 * sc;
+      ctx.strokeStyle = 'rgba(160,190,240,0.18)';
+      ctx.beginPath();
+      ctx.arc(px, py, mr, 0, Math.PI * 2);
+      ctx.stroke();
+      const an = angleOf(b.id, 0.002) * 3;
+      drawBody(b, px + Math.cos(an) * mr, py + Math.sin(an) * mr);
+    }
+    // planets of companion stars
+    for (const [host, list] of Object.entries(hosted)) {
+      const cp = compPos[host];
+      if (!cp) continue;
+      const [hx, hy] = cp;
+      list.sort((p, q) => (ORBITS[p.id].au || 0) - (ORBITS[q.id].au || 0)).forEach((b, i) => {
+        const au = ORBITS[b.id].au;
+        if (!au) {
+          drawBody(b, hx, hy);
+          return;
+        }
+        const mr = (24 + i * 22) * sc;
+        ctx.strokeStyle = 'rgba(160,190,240,0.2)';
+        ctx.beginPath();
+        ctx.arc(hx, hy, mr, 0, Math.PI * 2);
+        ctx.stroke();
+        const an = angleOf(b.id, au) + i * 2.4;
+        drawBody(b, hx + Math.cos(an) * mr, hy + Math.sin(an) * mr);
+      });
+    }
+    // header
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#e8eeff';
+    ctx.font = this.font(18, 800);
+    ctx.fillText(sys.name, 18, 30);
+    ctx.font = this.font(11);
+    ctx.fillStyle = 'rgba(180,195,230,0.8)';
+    ctx.fillText(`${sys.nameEn} · ${sys.spectral} · 태양에서 ${sys.dist}광년 · ${sys.constellation}`, 18, 48);
+    ctx.fillStyle = 'rgba(120,230,150,0.75)';
+    ctx.fillText(`거주가능영역 약 ${hzIn < 0.1 ? hzIn.toFixed(3) : hzIn.toFixed(2)}~${hzOut < 0.1 ? hzOut.toFixed(3) : hzOut.toFixed(2)} AU`, 18, 64);
+    ctx.restore();
+  }
+
+  private afterBody(b: Body, x: number, y: number, size: number, surveyed: boolean, here: boolean, t: number, label: (text: string, x: number, y: number, col: string, size?: number, weight?: number) => void): void {
+    const ctx = this.ctx;
+    if (b.station) {
+      ctx.strokeStyle = 'rgba(255,211,138,0.9)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x - size - 4, y - size - 4, (size + 4) * 2, (size + 4) * 2);
+    }
+    if (this.hover === b.id) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, size + 9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (this.hintBodies.has(b.id)) label('✦', x + size + 8, y - size - 2, `rgba(242,139,211,${0.6 + 0.4 * Math.sin(t / 300)})`, 13, 700);
+    const name = b.name.split(' · ')[0];
+    const text = `${name}${surveyed ? '' : ' ?'}`;
+    this.ctx.font = this.font(11);
+    const half = this.ctx.measureText(text).width / 2 + size + 6;
+    this.place(text, x, y, [[0, size + 14], [half, 4], [-half, 4], [0, -size - 8], [0, size + 28]], this.font(11, b.station ? 700 : 500), surveyed ? 'rgba(235,240,255,0.95)' : 'rgba(200,212,240,0.7)', true);
+    if (here) {
+      ctx.save();
+      ctx.translate(x + size + 10, y - size - 6);
+      ctx.shadowColor = '#8fe9ff';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#e8fbff';
+      ctx.beginPath();
+      ctx.moveTo(0, 8);
+      ctx.lineTo(-5, -6);
+      ctx.lineTo(0, -3);
+      ctx.lineTo(5, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      label('여명호', x + size + 10, y - size - 14, '#8fe9ff', 10, 700);
+    }
+    this.sysHits.push({ id: b.id, x, y, r: size + 4 });
   }
 }
