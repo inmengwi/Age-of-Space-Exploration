@@ -80,7 +80,7 @@ for (const st of STATIONS) {
 for (const k of Object.keys(MARKETS)) if (!BODY_BY_ID[k]?.station) err(`market ${k}: not a station`);
 for (const g of GOOD_ORDER) {
   if (g === 'relic') continue;
-  if (!STATIONS.some((st) => MARKETS[st]?.exports[g])) err(`${g}: nobody makes it`);
+  if (!STATIONS.some((st) => forSale(st, g) && (baseMult(st, g) ?? 9) < 1)) err(`${g}: nobody sells it cheap`);
   if (!STATIONS.some((st) => (baseMult(st, g) ?? 0) > 1.15)) err(`${g}: nobody wants it`);
 }
 // the best trade runs inside the 41 ly zone (credits per unit, per light year)
