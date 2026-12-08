@@ -2,7 +2,8 @@ import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId
 import { CREW, CREW_ORDER, FLAG_PERKS, WHOLE_PERKS } from './data/crew';
 import { MATE_SCENES } from './data/mates';
 import { DEEP_STORY } from './data/deepstory';
-import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
+import { DISCOVERIES, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
+import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
 import { BODY_BY_ID, STATIONS, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from './data/stars';
 import { STORY } from './data/story';
 import { EVENTS, TALKS } from './data/talks';
@@ -21,7 +22,7 @@ export function newGame(): GameState {
     body: 'luna',
     lastStation: 'luna',
     res: { credits: 800, fuel: 30, food: 60, hull: 100 },
-    cargo: { water: 0, alloy: 0, medicine: 0, electronics: 0, he3: 0, relic: 0 },
+    cargo: Object.fromEntries(GOOD_ORDER.map((g) => [g, 0])) as Record<GoodId, number>,
     up: { drive: 0, deep: 0, tank: 0, cargo: 0, sensor: 0, hull: 0, quarters: 0, arms: 0, guns: 0 },
     crew: [],
     affinity: { seoyun: 0, miro: 0, elias: 0, noa: 0 },
@@ -42,6 +43,10 @@ export function newGame(): GameState {
     reserve: [],
     squad: [],
     fleet: [],
+    hour: 8,
+    wagesOwed: 0,
+    market: {},
+    jobs: {},
   };
 }
 
@@ -72,6 +77,12 @@ export function load(): GameState | null {
     s.rep.nomad ??= 0;
     s.reserve ??= [];
     s.squad ??= [];
+    // saves from before time and the wider market
+    for (const g of GOOD_ORDER) s.cargo[g] ??= 0;
+    s.hour ??= 8;
+    s.wagesOwed ??= 0;
+    s.market ??= {};
+    s.jobs ??= {};
     return s;
   } catch {
     return null;
@@ -245,7 +256,17 @@ export function apply(s: GameState, e?: Effect): string[] {
 
 /** Spend days: food is eaten, contracts may expire. `eat` < 1 while the crew hibernate. */
 function passDays(s: GameState, days: number, out: string[], eat = 1): void {
+  const before = s.day;
   s.day += days;
+  s.wagesOwed += days * dailyWages(s);
+  if (Math.floor(s.day / PAYDAY) > Math.floor(before / PAYDAY)) payWages(s, out);
+  spoil(s, days, out);
+  // markets the captain pushed drift back to normal
+  const fade = Math.pow(MARKET_FADE, days);
+  for (const k of Object.keys(s.market)) {
+    s.market[k] *= fade;
+    if (Math.abs(s.market[k]) < 0.3) delete s.market[k];
+  }
   const need = Math.ceil(days * foodPerDay(s) * eat);
   if (s.res.food >= need) s.res.food -= need;
   else {
@@ -265,6 +286,79 @@ function passDays(s: GameState, days: number, out: string[], eat = 1): void {
       s.rep[c.faction] -= 1;
       addLog(s, `의뢰 기한을 넘겼다: ${c.title}`);
       out.push(`의뢰 실패: ${c.title}`);
+    }
+  }
+}
+
+// ───────────────────────────── time: hours at the station, wages, spoilage
+
+/** Hours that station work takes. A day passes every 24 hours, with food and wages. */
+export const HOURS = {
+  tradeUnit: 0.25, // loading or unloading one unit of cargo
+  supply: 1, // refuelling or buying rations
+  repairPer: 20, // hull points mended per hour
+  scene: 2, // a talk in the tavern or a piece of news
+  contract: 1, // signing a contract
+  data: 2, // haggling over survey data
+  swap: 1, // moving a shipmate's things between ship and station
+  shift: 8, // a shift of dock work
+};
+
+/** Spend hours at the station (or in the system). Every full day eats food and earns wages. */
+export function spendHours(s: GameState, hours: number): string[] {
+  const out: string[] = [];
+  s.hour += hours;
+  let days = 0;
+  while (s.hour >= 24) {
+    s.hour -= 24;
+    days++;
+  }
+  if (days) {
+    passDays(s, days, out);
+    out.push(`${days}일이 지났다`);
+  }
+  return out;
+}
+export const clock = (s: GameState) => `${String(Math.floor(s.hour)).padStart(2, '0')}:${String(Math.round((s.hour % 1) * 60)).padStart(2, '0')}`;
+
+/** Crew wages are paid every week. */
+export const PAYDAY = 7;
+/** Daily wages: the four friends of chapter 1 take 1 (they sail for the Echo), other shipmates aboard 2, each escort crew 4. Shipmates waiting ashore are not paid. */
+export const dailyWages = (s: GameState) => s.crew.reduce((a, id) => a + (CREW[id]?.core ? 1 : 2), 0) + s.fleet.length * 4;
+export const nextPayday = (s: GameState) => (Math.floor(s.day / PAYDAY) + 1) * PAYDAY;
+
+function payWages(s: GameState, out: string[]): void {
+  const owed = Math.round(s.wagesOwed);
+  if (!owed) return;
+  if (s.res.credits >= owed) {
+    s.res.credits -= owed;
+    s.wagesOwed = 0;
+    out.push(`급료일: 급료 -${owed}`);
+    return;
+  }
+  const short = owed - s.res.credits;
+  s.res.credits = 0;
+  // what cannot be paid is written off, but the crew remember it
+  s.wagesOwed = 0;
+  if (perk(s, 'trust') || short * 2 < owed) {
+    addLog(s, `급료를 ${short} 덜 주었다. ${perk(s, 'trust') ? '동료들이 서로를 다독이며 참아 주었다.' : '승무원들이 투덜댔지만 참아 주었다.'}`);
+    out.push(`급료 체불 ${short} (이번엔 참아 준다)`);
+  } else {
+    for (const id of s.crew) s.affinity[id] = Math.max(-5, trust(s, id) - 1);
+    addLog(s, `급료를 ${short} 덜 주었다. 승무원들의 신뢰가 떨어졌다.`);
+    out.push(`급료 체불 ${short}! 모두의 신뢰 ▼`);
+  }
+}
+
+/** Share of perishable cargo lost per day. */
+export const SPOIL = 0.04;
+function spoil(s: GameState, days: number, out: string[]): void {
+  for (const g of GOOD_ORDER) {
+    if (!GOODS[g].perishable || !s.cargo[g]) continue;
+    const lost = Math.floor(s.cargo[g] * (1 - Math.pow(1 - SPOIL, days)));
+    if (lost > 0) {
+      s.cargo[g] -= lost;
+      out.push(`${GOODS[g].name} ${lost}칸이 상했다`);
     }
   }
 }
@@ -439,27 +533,110 @@ function hash(str: string): number {
   return ((h >>> 0) % 10000) / 10000;
 }
 
-/** Station buy price for a good, or undefined if not traded. Drifts every 12 days. `edge` is a trader's discount. */
-export function price(station: string, good: GoodId, day: number, edge = 0): number | undefined {
-  const st = BODY_BY_ID[station].station!;
-  const m = ECON[st.economy].mult[good];
-  if (m === undefined) return undefined;
-  const drift = 0.8 + hash(`${station}:${good}:${Math.floor(day / 12)}`) * 0.4;
-  return Math.max(1, Math.round(GOODS[good].base * m * drift * (1 - edge)));
+/** Price multiplier for a good at a station, or undefined if it is not traded there. */
+export function baseMult(station: string, good: GoodId): number | undefined {
+  const mk = MARKETS[station];
+  return mk?.exports[good] ?? mk?.imports[good] ?? GOODS[good].econ[BODY_BY_ID[station].station!.economy];
 }
-export function sellPrice(station: string, good: GoodId, day: number, edge = 0): number | undefined {
-  const p = price(station, good, day);
+export const exportsOf = (station: string) => Object.keys(MARKETS[station]?.exports ?? {}) as GoodId[];
+export const importsOf = (station: string) => Object.keys(MARKETS[station]?.imports ?? {}) as GoodId[];
+
+/** Prices drift, and market news (a shortage or a glut) lasts, for one period of this many days. */
+export const MARKET_PERIOD = 12;
+/** Price change per unit the captain buys (+) or sells (−) at one station. */
+export const PRESSURE = 0.04;
+/** Share of that pressure left after each day. */
+export const MARKET_FADE = 0.85;
+
+export interface MarketNews { station: string; good: GoodId; mult: number; until: number; kind: 'shortage' | 'glut' }
+
+/** This period's market news at a station, if any: a shortage of something it imports or a glut of something it makes. */
+export function marketNews(station: string, day: number): MarketNews | undefined {
+  const period = Math.floor(day / MARKET_PERIOD);
+  const roll = hash(`${station}:news:${period}`);
+  if (roll > 0.4) return undefined;
+  const shortage = roll < 0.25;
+  const pool = shortage ? importsOf(station) : exportsOf(station);
+  if (!pool.length) return undefined;
+  const good = pool[Math.floor(hash(`${station}:pick:${period}`) * pool.length)];
+  return { station, good, mult: shortage ? 1.6 : 0.65, until: (period + 1) * MARKET_PERIOD - 1, kind: shortage ? 'shortage' : 'glut' };
+}
+export const newsText = (n: MarketNews) =>
+  `${BODY_BY_ID[n.station].station!.name}: ${GOODS[n.good].name} ${n.kind === 'shortage' ? '품귀, 값이 뛰었다' : '과잉, 값이 떨어졌다'} (${n.until}일째까지)`;
+
+/** Market news at other stations within `ly` light years (deep-space stations: in the same region). */
+export function marketRumours(s: GameState, station: string, ly = 14): MarketNews[] {
+  const here = SYSTEM_OF[station];
+  const far = regionOf(here) !== 'local';
+  return STATIONS.filter((x) => x !== station && (far ? regionOf(SYSTEM_OF[x]) === regionOf(here) || lightYears(here, SYSTEM_OF[x]) <= 2500 : regionOf(SYSTEM_OF[x]) === 'local' && lightYears(here, SYSTEM_OF[x]) <= ly))
+    .map((x) => marketNews(x, s.day))
+    .filter((n): n is MarketNews => !!n)
+    .sort((a, b) => lightYears(here, SYSTEM_OF[a.station]) - lightYears(here, SYSTEM_OF[b.station]));
+}
+
+const pressureMult = (s: GameState | undefined, station: string, good: GoodId) =>
+  Math.min(1.8, Math.max(0.55, 1 + PRESSURE * (s?.market[`${station}:${good}`] ?? 0)));
+
+/**
+ * Station buy price for a good, or undefined if not traded. Drifts every period, jumps with market news,
+ * and climbs as the captain buys (falls as they sell). `edge` is a trader's discount.
+ */
+export function price(s: GameState | undefined, station: string, good: GoodId, edge = 0, day = s?.day ?? 1): number | undefined {
+  const m = baseMult(station, good);
+  if (m === undefined) return undefined;
+  const drift = 0.8 + hash(`${station}:${good}:${Math.floor(day / MARKET_PERIOD)}`) * 0.4;
+  const news = marketNews(station, day);
+  const ev = news?.good === good ? news.mult : 1;
+  return Math.max(1, Math.round(GOODS[good].base * m * drift * ev * pressureMult(s, station, good) * (1 - edge)));
+}
+export function sellPrice(s: GameState | undefined, station: string, good: GoodId, edge = 0, day = s?.day ?? 1): number | undefined {
+  const p = price(s, station, good, 0, day);
   return p === undefined ? undefined : Math.round(p * 0.85 * (1 + edge));
 }
+export const canBuyGood = (good: GoodId) => good !== 'relic';
+/** Specialties are on sale only where they are made; everyday goods wherever they are traded. */
+export const forSale = (station: string, good: GoodId) =>
+  canBuyGood(good) && baseMult(station, good) !== undefined && (COMMON.has(good) || MARKETS[station]?.exports[good] !== undefined);
+
+/** Buy (n > 0) or sell (n < 0) cargo one unit at a time; each unit moves the price and takes a quarter hour. */
+export function trade(s: GameState, station: string, good: GoodId, n: number): string[] {
+  const edge = perk(s, 'trade');
+  let done = 0, money = 0;
+  for (let i = 0; i < Math.abs(n); i++) {
+    if (n > 0) {
+      const p = price(s, station, good, edge);
+      if (p === undefined || !forSale(station, good) || s.res.credits < p || cargoFree(s) < 1) break;
+      s.res.credits -= p;
+      s.cargo[good]++;
+      money -= p;
+      s.market[`${station}:${good}`] = (s.market[`${station}:${good}`] ?? 0) + 1;
+    } else {
+      const p = sellPrice(s, station, good, edge);
+      if (p === undefined || s.cargo[good] < 1) break;
+      s.res.credits += p;
+      s.cargo[good]--;
+      money += p;
+      s.market[`${station}:${good}`] = (s.market[`${station}:${good}`] ?? 0) - 1;
+    }
+    done++;
+  }
+  if (!done) return [n > 0 ? (cargoFree(s) < 1 ? '화물칸이 꽉 찼다' : '크레딧이 부족하다') : '팔 물건이 없다'];
+  const out = [`${GOODS[good].name} ${n > 0 ? '+' : '-'}${done} (${money > 0 ? '+' : ''}${money})`];
+  out.push(...spendHours(s, done * HOURS.tradeUnit));
+  return out;
+}
+
 /** Repair price per hull point. */
 export const repairPrice = (s: GameState) => Math.max(1, Math.round(PRICES.repair * (1 - perk(s, 'repair')) * 10) / 10);
-export const canBuyGood = (good: GoodId) => good !== 'relic';
 
 /** The level the shipyard would install next. The resonance blueprint skips straight to the top drive. */
 export function nextLevel(s: GameState, id: UpgradeId): number {
   if (id === 'drive' && has(s, 'resonance_blueprint') && s.up.drive < 4) return 4;
   return s.up[id] + 1;
 }
+
+/** Days in dock to fit the next level of an upgrade. */
+export const installDays = (s: GameState, id: UpgradeId) => Math.min(4, Math.max(1, nextLevel(s, id) - (id === 'drive' && nextLevel(s, id) === 4 ? 1 : 0)));
 
 export function upgradePrice(s: GameState, id: UpgradeId): number | undefined {
   const next = UPGRADES[id].levels[nextLevel(s, id)];
@@ -495,7 +672,9 @@ export function buyUpgrade(s: GameState, station: string, id: UpgradeId): string
   const p = upgradePrice(s, id)!;
   if (s.res.credits < p) return '크레딧이 부족하다';
   s.res.credits -= p;
+  const days = installDays(s, id);
   s.up[id] = nextLevel(s, id);
+  passDays(s, days, []);
   if (id === 'hull') s.res.hull = Math.min(caps(s).hull, s.res.hull + 40);
   addLog(s, `${UPGRADES[id].name}을(를) ${UPGRADES[id].levels[s.up[id]].label}(으)로 개조했다.`);
   return undefined;
@@ -611,6 +790,7 @@ export function acceptContract(s: GameState, station: string, id: string): strin
   if (c.kind === 'cargo' && cargoFree(s) < (c.units ?? 0)) return '화물칸이 부족하다';
   board.list = board.list.filter((x) => x !== c);
   s.contracts.push(c);
+  spendHours(s, HOURS.contract);
   addLog(s, `의뢰를 맡았다: ${c.title} (기한 ${c.deadline}일째, 보수 ${c.reward})`);
   return undefined;
 }
@@ -644,17 +824,37 @@ export function sellData(s: GameState, broker = false): number {
   s.res.credits += v;
   if (!broker) s.rep.mars += Math.max(1, Math.floor(v / 300));
   s.dataUnsold = 0;
+  spendHours(s, HOURS.data);
   addLog(s, broker ? `자료 중개상에게 탐사 자료를 넘기고 ${v} 크레딧을 받았다.` : `학회에 탐사 자료를 넘기고 ${v} 크레딧을 받았다.`);
   return v;
 }
 
-/** Dock work: a safety net so a broke captain can always earn their way back out. */
-export const ODD_JOB = { days: 2, pay: 100 };
-export function oddJob(s: GameState): string[] {
-  const out: string[] = [];
-  passDays(s, ODD_JOB.days, out);
-  s.res.credits += ODD_JOB.pay;
-  out.unshift(`크레딧 +${ODD_JOB.pay}`, `${ODD_JOB.days}일이 지났다`);
+/** Dock work: a safety net so a broke captain can earn their way back out, but each port has only so much of it. */
+export const ODD_JOB = { shifts: 3, regen: 2, pay: 55 };
+/** Shifts of dock work open now at a station (one more every `regen` days, up to `shifts`). */
+export function jobsLeft(s: GameState, station: string): number {
+  const j = s.jobs[station];
+  if (!j) return ODD_JOB.shifts;
+  return Math.min(ODD_JOB.shifts, j.left + Math.floor((s.day - j.day) / ODD_JOB.regen));
+}
+export function jobPay(s: GameState, station: string): number {
+  const eco = BODY_BY_ID[station].station!.economy;
+  return Math.round(ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) + Math.min(40, s.fame * 0.2));
+}
+/** A shift of dock work. With no work left the captain waits a day for some. */
+export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[] {
+  const left = jobsLeft(s, station);
+  if (left < 1) {
+    const out = spendHours(s, 24);
+    out.unshift('일감이 없어 하루를 기다렸다');
+    return out;
+  }
+  const pay = jobPay(s, station);
+  s.res.credits += pay;
+  const out = spendHours(s, HOURS.shift);
+  out.unshift(`크레딧 +${pay}`, `${HOURS.shift}시간 일했다`);
+  // the count restarts from the day the shift ended
+  s.jobs[station] = { left: left - 1, day: s.day };
   return out;
 }
 
@@ -781,5 +981,6 @@ export function swapCrew(s: GameState, ashore?: CrewId, aboardId?: CrewId): stri
     s.reserve = s.reserve.filter((c) => c !== ashore);
     s.crew.push(ashore);
   }
+  spendHours(s, HOURS.swap);
   return undefined;
 }

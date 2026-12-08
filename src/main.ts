@@ -6,13 +6,15 @@ import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, re
 import { REGIONS, type RegionId } from './data/galaxy';
 import { MATES } from './data/mates';
 import {
-  aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canBuyGood, canJump, caps, cargoFree, cargoUsed, check, clearSave,
+  aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canJump, caps, cargoFree, cargoUsed, check, clearSave,
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
   convoyAmbush, convoyLost, SCENE_BY_ID, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE,
+  HOURS, forSale, clock, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
 } from './state';
+import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
 import { gearOf } from './battle/outcome';
 import { runFleet } from './fleet/ui';
 import { buyEscort, escortBlock, escortRepairCost, maxEscorts, nextEscortFame, repairEscort, sellEscort } from './fleet/outcome';
@@ -91,7 +93,7 @@ function renderStats() {
   const r = S.res;
   const c = caps(S);
   $('#stats').innerHTML = `
-    <div class="stat"><label>항해</label><b>${S.day}일째</b></div>
+    <div class="stat"><label>항해</label><b>${S.day}일째</b><small class="sub">${clock(S)} · 급료일 D-${nextPayday(S) - S.day}</small></div>
     <div class="stat"><label>크레딧</label><b>${r.credits.toLocaleString()}</b></div>
     <div class="stat"><label>연료</label><b>${r.fuel}<small>/${c.fuel}</small></b>${bar(r.fuel, c.fuel, 'fuel')}</div>
     <div class="stat"><label>식량</label><b>${r.food}<small>/${c.food}</small></b>${bar(r.food, c.food, 'food')}</div>
@@ -492,15 +494,25 @@ function renderStation() {
   const rumours = MATES.filter((m) => !hired(S, m.id) && m.home !== body.id)
     .sort((a, b) => lightYears(here, SYSTEM_OF[a.home]) - lightYears(here, SYSTEM_OF[b.home]))
     .slice(0, 2);
-  const goods = (Object.keys(GOODS) as GoodId[]).filter((g) => price(body.id, g, S.day) !== undefined || S.cargo[g] > 0);
+  const exp = new Set(exportsOf(body.id));
+  const imp = new Set(importsOf(body.id));
+  const newsHere = marketNews(body.id, S.day);
+  const goods = GOOD_ORDER.filter((g) => S.cargo[g] > 0 || (price(S, body.id, g) !== undefined && (COMMON.has(g) || exp.has(g) || imp.has(g))))
+    .sort((a, b) => Number(exp.has(b)) - Number(exp.has(a)) || Number(imp.has(b)) - Number(imp.has(a)));
   const rows = goods.map((g) => {
-    const p = price(body.id, g, S.day, edge);
-    const sp = sellPrice(body.id, g, S.day, edge);
-    const buyable = p !== undefined && canBuyGood(g);
+    const p = price(S, body.id, g, edge);
+    const sp = sellPrice(S, body.id, g, edge);
+    const buyable = p !== undefined && forSale(body.id, g);
     const rel = p !== undefined ? p / GOODS[g].base : 1;
-    return `<tr><td>${GOODS[g].name}</td><td class="num ${rel < 0.85 ? 'cheap' : rel > 1.25 ? 'dear' : ''}">${buyable ? p : '-'}</td><td class="num">${sp ?? '-'}</td><td class="num">${S.cargo[g]}</td>
-      <td class="btns">${buyable ? `<button data-buy="${g}" ${S.res.credits < p! || cargoFree(S) < 1 ? 'disabled' : ''}>사기</button>` : ''}${sp !== undefined ? `<button data-sell="${g}" ${S.cargo[g] < 1 ? 'disabled' : ''}>팔기</button>` : ''}</td></tr>`;
+    const tag = exp.has(g) ? '<span class="tag mk exp">특산</span>' : imp.has(g) ? '<span class="tag mk imp">수요</span>' : '';
+    const hot = newsHere?.good === g ? `<span class="tag mk ${newsHere.kind === 'shortage' ? 'imp' : 'exp'}">${newsHere.kind === 'shortage' ? '품귀' : '과잉'}</span>` : '';
+    const room = Math.max(0, Math.min(cargoFree(S), p ? Math.floor(S.res.credits / p) : 0));
+    return `<tr title="${esc(GOODS[g].desc)}"><td>${GOODS[g].name}${GOODS[g].perishable ? ' <small>(상함)</small>' : ''} ${tag}${hot}</td><td class="num ${buyable ? (rel < 0.85 ? 'cheap' : rel > 1.25 ? 'dear' : '') : ''}">${buyable ? p : '-'}</td><td class="num">${sp ?? '-'}</td><td class="num">${S.cargo[g]}</td>
+      <td class="btns">${buyable ? `<button data-buy="${g}" data-n="1" ${room < 1 ? 'disabled' : ''}>사기</button><button data-buy="${g}" data-n="5" ${room < 1 ? 'disabled' : ''}>×5</button>` : ''}${sp !== undefined ? `<button data-sell="${g}" data-n="1" ${S.cargo[g] < 1 ? 'disabled' : ''}>팔기</button><button data-sell="${g}" data-n="${S.cargo[g]}" ${S.cargo[g] < 2 ? 'disabled' : ''}>전부</button>` : ''}</td></tr>`;
   }).join('');
+  const market = MARKETS[body.id];
+  const alsoWanted = GOOD_ORDER.filter((g) => !goods.includes(g) && g !== 'relic' && (sellPrice(S, body.id, g, edge) ?? 0) > GOODS[g].base);
+  const rumourNews = marketRumours(S, body.id).slice(0, 3);
 
   const board = st.services.includes('contracts') ? contractBoard(S, body.id) : [];
   const ups = st.services.includes('shipyard') ? (Object.keys(UPGRADES) as UpgradeId[]).map((u) => {
@@ -508,7 +520,7 @@ function renderStation() {
     const next = UPGRADES[u].levels[nextLevel(S, u)];
     const block = upgradeBlock(S, body.id, u);
     const p = upgradePrice(S, u);
-    return `<div class="row"><span>${UPGRADES[u].name} <small>${cur.label}${next ? ` → ${next.label} (${next.value.toLocaleString('ko-KR')}${UPGRADES[u].unit})` : ''}</small></span>
+    return `<div class="row"><span>${UPGRADES[u].name} <small>${cur.label}${next ? ` → ${next.label} (${next.value.toLocaleString('ko-KR')}${UPGRADES[u].unit}) · 설치 ${installDays(S, u)}일` : ''}</small></span>
       <span class="btns">${block ? `<small>${block}</small>` : `<button data-up="${u}" ${S.res.credits < p! ? 'disabled' : ''}>${p}</button>`}</span></div>`;
   }).join('') : '';
 
@@ -516,17 +528,19 @@ function renderStation() {
     <div class="port-banner">${stationExterior(body.id, st.economy, FACTIONS[st.faction].color, hash(body.id))}</div>
     <div class="port-head">
       <div><h2>${esc(st.name)}</h2> <span class="tag" style="--c:${FACTIONS[st.faction].color}">${FACTIONS[st.faction].name}</span> <span class="tag">${ECON[st.economy].name}</span>
-      <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p></div>
+      <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p>
+      <p class="clock">🕑 ${S.day}일째 ${clock(S)} · 하루 급료 ${dailyWages(S)} · 다음 급료일 ${nextPayday(S)}일째${S.wagesOwed >= 1 ? ` (쌓인 급료 ${Math.round(S.wagesOwed)})` : ''}</p></div>
       <button class="primary" id="btn-undock">항성도로 ▸</button>
     </div>
     <div class="port-news card">${art(tavernScene(), 'side')}<div><h3>정거장 소식 · 주점</h3>
-      ${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)}</button>`).join('')}
+      ${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)} <small>${HOURS.scene}시간</small></button>`).join('')}
       ${tavern.map((sc) => {
         const c = CREW[sc.recruit!];
-        return `<button class="mate-meet" data-meet="${sc.id}" style="--c:${c.color}">${face(c.id, c.portrait)}<span><b>${esc(sc.title)}</b><small>${esc(c.role)} ${esc(c.name)} · ${esc(c.perk)}</small></span></button>`;
+        return `<button class="mate-meet" data-meet="${sc.id}" style="--c:${c.color}">${face(c.id, c.portrait)}<span><b>${esc(sc.title)}</b><small>${esc(c.role)} ${esc(c.name)} · ${esc(c.perk)} · ${HOURS.scene}시간</small></span></button>`;
       }).join('')}
       ${rumours.length ? `<p class="hint rumour">${rumours.map((m) => `소문: ${esc(BODY_BY_ID[m.home].station!.name)}(${esc(SYSTEM_BY_ID[SYSTEM_OF[m.home]].name)})에 ${esc(m.role)}${iga(m.role)} 있다던데…`).join('<br>')}</p>` : ''}
-      ${!news.length && !tavern.length && !rumours.length ? '<p class="hint">주점이 조용하다.</p>' : ''}
+      ${rumourNews.length ? `<p class="hint rumour">${rumourNews.map((n) => `시장 소문: ${esc(newsText(n))}`).join('<br>')}</p>` : ''}
+      ${!news.length && !tavern.length && !rumours.length && !rumourNews.length ? '<p class="hint">주점이 조용하다.</p>' : ''}
     </div></div>
     <div class="port-grid">
       <div class="card">
@@ -534,21 +548,24 @@ function renderStation() {
         <div class="row"><span>연료 <small>${PRICES.fuel}/단위</small></span><span class="btns"><button data-fuel="10" ${fuelNeed < 1 ? 'disabled' : ''}>+10</button><button data-fuel="${fuelNeed}" ${fuelNeed < 1 ? 'disabled' : ''}>가득 (${fuelNeed * PRICES.fuel})</button></span></div>
         <div class="row"><span>식량 <small>${PRICES.food}/단위</small></span><span class="btns"><button data-food="20" ${foodNeed < 1 ? 'disabled' : ''}>+20</button><button data-food="${foodNeed}" ${foodNeed < 1 ? 'disabled' : ''}>가득 (${foodNeed * PRICES.food})</button></span></div>
         <div class="row"><span>선체 수리 <small>${rp}/포인트</small></span><span class="btns"><button data-repair="1" ${repairNeed < 1 ? 'disabled' : ''}>전부 (${Math.ceil(repairNeed * rp)})</button></span></div>
-        <p class="hint">하루에 식량 ${foodPerDay(S)}. 도약 연료는 거리 1광년마다 약 1.2${perk(S, 'fuel') ? ` (${esc(CREW[perkSource(S, 'fuel')!].name)} 덕분에 ${Math.round(perk(S, 'fuel') * 100)}% 절약)` : ''}. 심우주 도약은 거리가 열 배로 늘 때 연료가 9쯤 더 든다.</p>
+        <p class="hint">보급 한 번에 ${HOURS.supply}시간, 수리는 1시간에 ${HOURS.repairPer}포인트. 하루에 식량 ${foodPerDay(S)}. 도약 연료는 거리 1광년마다 약 1.2${perk(S, 'fuel') ? ` (${esc(CREW[perkSource(S, 'fuel')!].name)} 덕분에 ${Math.round(perk(S, 'fuel') * 100)}% 절약)` : ''}. 심우주 도약은 거리가 열 배로 늘 때 연료가 9쯤 더 든다.</p>
       </div>
       <div class="card">
         ${art(dockScene())}<h3>부두 일거리</h3>
-        <p>돈이 떨어졌을 때 하역장에서 짐을 나르면 품삯을 받을 수 있다.</p>
-        <div class="row"><span>짐 나르기 <small>${ODD_JOB.days}일</small></span><span class="btns"><button data-job="1">일하기 (+${ODD_JOB.pay})</button></span></div>
+        <p>하역장에서 짐을 나르면 품삯을 받는다. 다만 일감은 한정되어 있고(${ODD_JOB.regen}일마다 한 교대씩 생긴다), 일하는 동안에도 식량과 급료는 나간다.</p>
+        <div class="row"><span>짐 나르기 <small>${HOURS.shift}시간 · 남은 일감 ${jobsLeft(S, body.id)}/${ODD_JOB.shifts}</small></span><span class="btns">${jobsLeft(S, body.id) ? `<button data-job="1">일하기 (+${jobPay(S, body.id)})</button>` : '<button data-job="1">일감 기다리기 (하루)</button>'}</span></div>
       </div>
       ${st.services.includes('contracts') ? `<div class="card">
         ${art(contractsScene())}<h3>의뢰 게시판</h3>
-        ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}</small></div><button data-accept="${k.id}">맡기</button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
+        ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}</small></div><button data-accept="${k.id}">맡기 <small>${HOURS.contract}시간</small></button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
       </div>` : ''}
-      <div class="card">
+      <div class="card market-card">
         ${art(marketScene())}<h3>교역소</h3>
+        ${market ? `<p class="hint why">${esc(market.why)}</p>` : ''}
+        ${newsHere ? `<p class="market-news ${newsHere.kind}">소식: ${esc(newsText(newsHere))}</p>` : ''}
         ${rows ? `<table class="market"><thead><tr><th>품목</th><th class="num">살 때</th><th class="num">팔 때</th><th class="num">보유</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="hint">거래할 물건이 없다.</p>'}
-        <p class="hint">시세는 정거장 경제와 날짜에 따라 변한다. 초록은 싸고 빨강은 비싸다.</p>
+        ${alsoWanted.length ? `<p class="hint">여기서 사 주는 다른 특산품: ${alsoWanted.map((g) => `${GOODS[g].name} ${sellPrice(S, body.id, g, edge)}`).join(' · ')}</p>` : ''}
+        <p class="hint"><b>특산</b>은 여기서 싸게 나는 물건, <b>수요</b>는 여기서 비싸게 사 주는 물건이다. 한 번에 많이 사면 값이 오르고 많이 팔면 떨어지며, 며칠 지나면 돌아온다. 짐 한 칸을 싣고 내리는 데 15분. 시세는 12일마다 바뀐다.</p>
       </div>
       ${st.services.includes('shipyard') ? `<div class="card">${art(shipyardScene())}<h3>조선소</h3>${ups}${perk(S, 'shipyard') ? `<p class="hint">${esc(CREW[perkSource(S, 'shipyard')!].name)}이(가) 흥정해서 ${Math.round(perk(S, 'shipyard') * 100)}% 할인 중.</p>` : ''}</div>` : ''}
       ${S.reserve.length || S.crew.length > 4 ? `<div class="card"><h3>선실 배정 <small>${S.crew.length}/${berths(S)}명</small></h3>
@@ -568,8 +585,8 @@ function renderStation() {
         }).join('')}
         <p class="hint">호위함은 함대전에서 함께 싸운다. 승무원이 늘어 하루 식량이 한 척당 1씩 더 든다. 격침되면 잃는다(이긴 전투라면 예인해 온다).</p></div>` : ''}
       ${st.services.includes('academy') ? `<div class="card">${art(academyScene())}<h3>학회 창구</h3>
-        ${S.dataUnsold ? `<p>팔지 않은 탐사 자료: <b>${S.dataUnsold}</b> 크레딧어치</p><button class="primary" id="btn-sell-data">자료 넘기기</button>` : '<p class="hint">넘길 탐사 자료가 없다. 아직 아무도 탐사하지 않은 천체를 찾아가 보자.</p>'}
-      </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(brokerRate(S) * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * brokerRate(S))})</button><p class="hint">학회가 있는 정거장(화성, 에리다니 연구소, 끝등불, 그리고 41광년 바깥의 관측소들)에서는 제값을 받는다.</p></div>` : ''}
+        ${S.dataUnsold ? `<p>팔지 않은 탐사 자료: <b>${S.dataUnsold}</b> 크레딧어치</p><button class="primary" id="btn-sell-data">자료 넘기기 <small>${HOURS.data}시간</small></button>` : '<p class="hint">넘길 탐사 자료가 없다. 아직 아무도 탐사하지 않은 천체를 찾아가 보자.</p>'}
+      </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(brokerRate(S) * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * brokerRate(S))}) <small>${HOURS.data}시간</small></button><p class="hint">학회가 있는 정거장(화성, 에리다니 연구소, 끝등불, 그리고 41광년 바깥의 관측소들)에서는 제값을 받는다.</p></div>` : ''}
     </div>`;
 
   const P = $('#station');
@@ -577,6 +594,7 @@ function renderStation() {
   P.querySelectorAll<HTMLButtonElement>('[data-scene]').forEach((b) => (b.onclick = async () => {
     const sc = dockNews(S).find((x) => x.id === b.dataset.scene);
     if (sc) {
+      toast(spendHours(S, HOURS.scene));
       await playScene(sc);
       await afterScenes();
     }
@@ -584,6 +602,7 @@ function renderStation() {
   P.querySelectorAll<HTMLButtonElement>('[data-meet]').forEach((b) => (b.onclick = async () => {
     const sc = tavernScenes(S).find((x) => x.id === b.dataset.meet);
     if (sc) {
+      toast(spendHours(S, HOURS.scene));
       await playScene(sc);
       await afterScenes();
     }
@@ -602,6 +621,7 @@ function renderStation() {
     if (amount < 1) return toast(['크레딧이 부족하다']);
     S.res.credits -= amount * p;
     S.res[kind] += amount;
+    toast(spendHours(S, HOURS.supply));
     save(S);
     refresh();
   };
@@ -612,20 +632,17 @@ function renderStation() {
     if (pts < 1) return toast(['크레딧이 부족하다']);
     S.res.credits -= Math.ceil(pts * rp);
     S.res.hull += pts;
+    toast([`${Math.ceil(pts / HOURS.repairPer)}시간 수리했다`, ...spendHours(S, Math.ceil(pts / HOURS.repairPer))]);
     save(S);
     refresh();
   });
   P.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => (b.onclick = () => {
-    const g = b.dataset.buy as GoodId;
-    S.res.credits -= price(body.id, g, S.day, edge)!;
-    S.cargo[g] += 1;
+    toast(trade(S, body.id, b.dataset.buy as GoodId, Number(b.dataset.n)));
     save(S);
     refresh();
   }));
   P.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((b) => (b.onclick = () => {
-    const g = b.dataset.sell as GoodId;
-    S.res.credits += sellPrice(body.id, g, S.day, edge)!;
-    S.cargo[g] -= 1;
+    toast(trade(S, body.id, b.dataset.sell as GoodId, -Number(b.dataset.n)));
     save(S);
     refresh();
   }));
@@ -637,7 +654,9 @@ function renderStation() {
   }));
   P.querySelectorAll<HTMLButtonElement>('[data-up]').forEach((b) => (b.onclick = () => {
     const u = b.dataset.up as UpgradeId;
+    const days = installDays(S, u);
     const err = buyUpgrade(S, body.id, u);
+    if (!err) toast([`조선소 독에서 ${days}일을 보냈다`]);
     toast([err ?? `${UPGRADES[u].name} 개조 완료 → ${UPGRADES[u].levels[S.up[u]].label}`]);
     save(S);
     refresh();
@@ -664,7 +683,7 @@ function renderStation() {
     refresh();
   }));
   P.querySelector<HTMLButtonElement>('[data-job]')?.addEventListener('click', () => {
-    toast(oddJob(S));
+    toast(oddJob(S, body.id));
     save(S);
     refresh();
   });
@@ -831,6 +850,8 @@ function openHowTo() {
       <li>항성계 안에서는 천체로 <b>이동</b>하고, 아무도 기록하지 않은 천체를 <b>탐사</b>해 자료를 모은다. 자료는 학회(화성, 에리다니 연구소, 끝등불)에 판다.</li>
       <li>연료는 정거장에서 사거나 가스 행성·얼음 원반에서 <b>채집</b>한다. 식량은 정거장에서만 살 수 있다.</li>
       <li>정거장의 <b>의뢰 게시판</b>, <b>교역소</b> 시세 차익, 탐사 자료로 돈을 벌어 <b>조선소</b>에서 엔진과 탱크를 개조하면 더 먼 별에 닿는다.</li>
+      <li><b>시간은 돈이다.</b> 정거장 안의 일도 시간이 든다: 짐 한 칸 싣기 15분, 보급 1시간, 주점 이야기 2시간, 부두 일 한 교대 8시간, 조선소 개조는 며칠. 하루가 지날 때마다 식량이 줄고 급료가 쌓이며, 7일마다 <b>급료일</b>이 온다(처음 넷은 하루 1, 다른 동료 2, 호위함 4). 의뢰 기한도 흘러간다.</li>
+      <li>행성마다 <b>특산품</b>과 <b>수요품</b>이 다르다. 달은 헬륨-3과 표토 벽돌, 화성은 과염소산염, 에리다니 소행성대는 백금족 금속, 궁수자리 B2는 라즈베리 향 유기분자… 실제로 알려진 그 세계의 성질을 따른다. 한꺼번에 많이 사고팔면 값이 움직이고, 주점에선 이웃 정거장의 <b>품귀·과잉 소문</b>을 들을 수 있다. 신선 작물은 날마다 조금씩 상한다.</li>
       <li>이야기는 별과 행성 곳곳에 숨어 있다. "이야기 실마리"에 들은 소문이 쌓이고, 어떤 순서로 찾아도 된다.</li>
       <li>동료마다 능력이 있다. 승무원 카드에 <b>대화</b>가 뜨면 이야기를 나눠 보자. 처음 넷 말고도 은하 곳곳의 정거장 <b>주점</b>에서 동료 36명을 더 만날 수 있다. 각자의 이야기가 기다리는 별에 함께 가면 유대가 깊어져 능력이 1.5배가 된다.</li>
       <li>배의 <b>선실</b>은 처음엔 6명까지다. 조선소에서 넓힐 수 있고(최대 24명), 자리가 없으면 새 동료는 정거장에서 기다린다. 정박 중에는 누가 배에 탈지 바꿀 수 있다. 같은 종류의 능력은 겹치지 않고 가장 좋은 것 하나만 쓰인다.</li>
