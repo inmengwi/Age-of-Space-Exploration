@@ -5,7 +5,9 @@
 export type CrewId = string;
 export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate' | 'deep' | 'nomad';
 export type ResourceId = 'credits' | 'fuel' | 'food' | 'hull';
-export type GoodId = 'water' | 'alloy' | 'medicine' | 'electronics' | 'he3' | 'relic';
+export type GoodId =
+  | 'water' | 'produce' | 'alloy' | 'medicine' | 'electronics' | 'he3' | 'relic'
+  | 'regolith' | 'nitrogen' | 'perchlorate' | 'deuterium' | 'pgm' | 'seeds' | 'tholin' | 'nanodust' | 'proplyd' | 'organics' | 'pulsar' | 'carbon' | 'souvenir';
 export type UpgradeId = 'drive' | 'deep' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'quarters' | 'arms' | 'guns';
 /** A unit in tactical battles: the captain or a crew member. */
 export type UnitKey = string; // 'captain' or a crew id
@@ -218,4 +220,12 @@ export interface GameState {
   squad: CrewId[];
   /** Escort ships that sail with the Dawn. */
   fleet: { id: string; cls: 'corvette' | 'frigate' | 'gunship'; name: string; hull: number }[];
+  /** Hour of the day (0–24, quarter hours). Station work is counted in hours; a full day passes at 24. */
+  hour: number;
+  /** Wages earned by the crew since the last payday (paid every 7 days). */
+  wagesOwed: number;
+  /** Market pressure `${station}:${good}`: units the captain bought (+) or sold (−) lately. Fades day by day. */
+  market: Record<string, number>;
+  /** Dock work left at each station and the day it was counted. */
+  jobs: Record<string, { left: number; day: number }>;
 }

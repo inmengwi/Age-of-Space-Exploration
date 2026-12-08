@@ -1,4 +1,4 @@
-import type { Discovery, Economy, FactionId, GoodId, UpgradeId } from '../types';
+import type { Discovery, Economy, FactionId, UpgradeId } from '../types';
 
 export const FACTIONS: Record<FactionId, { name: string; color: string }> = {
   earth: { name: '지구연합', color: '#6fa8ff' },
@@ -9,22 +9,15 @@ export const FACTIONS: Record<FactionId, { name: string; color: string }> = {
   nomad: { name: '방랑 선단', color: '#ff9fd0' },
 };
 
-export const GOODS: Record<GoodId, { name: string; base: number; desc: string }> = {
-  water: { name: '얼음물', base: 12, desc: '생명유지와 연료 생산의 기본.' },
-  alloy: { name: '합금', base: 30, desc: '정거장 건설과 수리에 쓰인다.' },
-  medicine: { name: '의약품', base: 55, desc: '변방에서는 금보다 귀하다.' },
-  electronics: { name: '전자부품', base: 70, desc: '항법 장비와 기지 시스템의 핵심.' },
-  he3: { name: '헬륨-3', base: 90, desc: '핵융합로 연료. 가스 행성에서 채취한다.' },
-  relic: { name: '고대 유물', base: 300, desc: '미지의 존재가 남긴 물건. 수집가들이 탐낸다.' },
-};
+export { GOODS } from './trade';
 
-/** Price multipliers by station economy. Missing = not traded there. */
-export const ECON: Record<Economy, { name: string; mult: Partial<Record<GoodId, number>> }> = {
-  core: { name: '중심 세계', mult: { water: 1.2, alloy: 0.85, medicine: 0.75, electronics: 0.7, he3: 1.3, relic: 1.1 } },
-  mining: { name: '채굴 기지', mult: { water: 1.6, alloy: 0.6, medicine: 1.4, electronics: 1.3, he3: 0.7 } },
-  agri: { name: '농업 개척지', mult: { water: 0.7, alloy: 1.3, medicine: 1.1, electronics: 1.4, he3: 1.2 } },
-  research: { name: '연구 기지', mult: { water: 1.3, alloy: 1.4, medicine: 1.0, electronics: 0.9, he3: 1.1, relic: 1.3 } },
-  frontier: { name: '변방 기지', mult: { water: 1.7, alloy: 1.5, medicine: 1.8, electronics: 1.6, he3: 0.8, relic: 0.8 } },
+/** Station economies (prices per good are in data/trade). */
+export const ECON: Record<Economy, { name: string }> = {
+  core: { name: '중심 세계' },
+  mining: { name: '채굴 기지' },
+  agri: { name: '농업 개척지' },
+  research: { name: '연구 기지' },
+  frontier: { name: '변방 기지' },
 };
 
 export const PRICES = { fuel: 6, food: 2, repair: 3 };

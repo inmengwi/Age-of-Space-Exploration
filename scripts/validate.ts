@@ -8,7 +8,7 @@ import { MATES } from '../src/data/mates';
 import {
   ALL_SCENES, acceptContract, apply, arrivalScenes, berths, buyUpgrade, caps, check, contractBoard, crewTalk, dockAutoScenes, dockNews,
   inRange, isStranded, oddJob, jump, jumpCost, jumpRange, markDone, moveTo, newGame, perk, pickTravelEvent, rescue, sellData, sellPrice,
-  skim, survey, surveyScenes, swapCrew, tavernScenes, upgradeBlock, upgradePrice,
+  skim, survey, surveyScenes, swapCrew, tavernScenes, upgradeBlock, upgradePrice, trade,
 } from '../src/state';
 import type { Cond, Effect, GameState, Scene, UpgradeId } from '../src/types';
 import { CLASSES } from '../src/battle/units';
@@ -20,6 +20,8 @@ import { autoBattle } from '../src/battle/engine';
 import { settleBattle, startBattle } from '../src/battle/outcome';
 import { bountyHere, completeBounty, convoyAmbush, convoyLost } from '../src/state';
 import { FLEETS } from '../src/data/fleets';
+import { GOOD_ORDER, MARKETS } from '../src/data/trade';
+import { baseMult, forSale, price } from '../src/state';
 import { autoFleet } from '../src/fleet/engine';
 import { buyEscort, escortBlock, maxEscorts, repairEscort, settleFleet, startFleet } from '../src/fleet/outcome';
 import { ESCORTS, HULLS } from '../src/fleet/ships';
@@ -67,6 +69,38 @@ for (const sc of ALL_SCENES) {
   }
 }
 for (const s of SYSTEMS) if (!s.bodies.length) err(`${s.id}: no bodies`);
+// every station has a market of its own; every good is made somewhere and wanted somewhere
+for (const st of STATIONS) {
+  const mk = MARKETS[st];
+  if (!mk) { err(`${st}: no market`); continue; }
+  if (!Object.keys(mk.exports).length || !Object.keys(mk.imports).length) err(`${st}: market needs exports and imports`);
+  for (const [g, v] of Object.entries(mk.exports)) if (v! >= 1) err(`${st}: export ${g} not cheap`);
+  for (const [g, v] of Object.entries(mk.imports)) if (v! <= 1) err(`${st}: import ${g} not dear`);
+}
+for (const k of Object.keys(MARKETS)) if (!BODY_BY_ID[k]?.station) err(`market ${k}: not a station`);
+for (const g of GOOD_ORDER) {
+  if (g === 'relic') continue;
+  if (!STATIONS.some((st) => MARKETS[st]?.exports[g])) err(`${g}: nobody makes it`);
+  if (!STATIONS.some((st) => (baseMult(st, g) ?? 0) > 1.15)) err(`${g}: nobody wants it`);
+}
+// the best trade runs inside the 41 ly zone (credits per unit, per light year)
+{
+  const local = STATIONS.filter((x) => regionOf(SYSTEM_OF[x]) === 'local');
+  const runs: string[] = [];
+  for (const a of local) for (const b of local) {
+    if (a === b) continue;
+    const ly = lightYears(SYSTEM_OF[a], SYSTEM_OF[b]);
+    if (ly > 13) continue;
+    let best = '', gain = 0;
+    for (const g of GOOD_ORDER) {
+      const p = price(undefined, a, g, 0, 6), sp = sellPrice(undefined, b, g, 0, 6);
+      if (p === undefined || sp === undefined || !forSale(a, g)) continue;
+      if (sp - p > gain) { gain = sp - p; best = g; }
+    }
+    if (gain > 0) runs.push(`${a}→${b} ${best} +${gain}/칸 (${ly.toFixed(1)}ly)`);
+  }
+  console.log(`trade: ${runs.length} profitable runs in the zone, e.g. ${runs.sort((x, y) => Number(y.split('+')[1].split('/')[0]) - Number(x.split('+')[1].split('/')[0])).slice(0, 5).join(' · ')}`);
+}
 for (const s of SYSTEMS) if (s.region && !(s.region in REGIONS)) err(`${s.id}: unknown region ${s.region}`);
 // the crew: 4 + 36, each with a battle class, a face, a meeting place and a story
 if (CREW_ORDER.length !== 40) err(`expected 40 companions, found ${CREW_ORDER.length}`);
@@ -207,8 +241,7 @@ function atStation(s: GameState, rnd: () => number) {
   const saving = s.flags.includes('resonance_blueprint') && s.up.drive < 4 && (st.shipyardTier ?? 0) >= 3;
   while ((s.res.credits < 300 || (saving && s.res.credits < (upgradePrice(s, 'drive') ?? 0) + 400)) && s.day < 5000) oddJob(s);
   for (const g of ['relic', 'he3', 'electronics'] as const) {
-    const p = sellPrice(body.id, g, s.day);
-    while (p && s.cargo[g] > 0) { s.res.credits += p; s.cargo[g]--; }
+    if (s.cargo[g] > 0 && sellPrice(s, body.id, g) !== undefined) trade(s, body.id, g, -s.cargo[g]);
   }
   if (st.services.includes('contracts')) {
     for (const c of contractBoard(s, body.id)) if (s.contracts.length < 3 && c.kind !== 'survey' && rnd() < 0.8) acceptContract(s, body.id, c.id);
@@ -275,7 +308,11 @@ function sailGalaxy(s: GameState, rnd: () => number): void {
       const st = nearestStation(s, (x) => !upgradeBlock(s, x, id));
       if (st) {
         if (s.body === st) {
+          // a broke captain leaves most of the crew ashore (no wages) while they work the docks
+          const ashore = s.crew.length > 4 && s.res.credits < (upgradePrice(s, id) ?? 0) + 600 ? s.crew.slice(4) : [];
+          for (const c of ashore) swapCrew(s, undefined, c);
           while (s.res.credits < (upgradePrice(s, id) ?? 0) + 600 && s.day < 30000) oddJob(s);
+          for (const c of ashore) swapCrew(s, c);
           buyUpgrade(s, st, id);
           atStation(s, rnd);
           continue;
