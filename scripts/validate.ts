@@ -25,6 +25,9 @@ import { baseMult, forSale, price } from '../src/state';
 import { autoFleet } from '../src/fleet/engine';
 import { buyEscort, escortBlock, maxEscorts, repairEscort, settleFleet, startFleet } from '../src/fleet/outcome';
 import { ESCORTS, HULLS } from '../src/fleet/ships';
+import { FACTION_LORE, GOOD_LORE, LORE, MATE_ORIGIN, STATION_LORE } from '../src/data/lore';
+import { loreKnown } from '../src/state';
+import { FACTIONS } from '../src/data/economy';
 
 const errors: string[] = [];
 const err = (m: string) => errors.push(m);
@@ -170,6 +173,34 @@ function fleetFight(s: GameState, id: string, rnd: () => number): boolean {
   if (o.win) pf[1]++;
   return o.win;
 }
+// the world's lore: every codex condition points at something real, every station, companion, good and power has its lore
+{
+  const setFlags = new Set<string>();
+  for (const sc of ALL_SCENES) for (const n of Object.values(sc.nodes)) {
+    for (const f of n.effect?.set ?? []) setFlags.add(f);
+    for (const ch of n.choices ?? []) for (const f of ch.effect?.set ?? []) setFlags.add(f);
+  }
+  const lid = new Set<string>();
+  for (const e of LORE) {
+    if (lid.has(e.id)) err(`lore ${e.id}: duplicate id`);
+    lid.add(e.id);
+    const conds = [e.when, e.more?.when].flatMap((w) => (w === undefined ? [] : Array.isArray(w) ? w : [w]));
+    for (const c of conds) {
+      for (const f of [c.flag, c.notFlag]) if (f && !setFlags.has(f)) err(`lore ${e.id}: flag ${f} is never set`);
+      if (c.done && !ALL_SCENES.some((sc) => sc.id === c.done)) err(`lore ${e.id}: unknown scene ${c.done}`);
+      if (c.visited && !SYSTEM_BY_ID[c.visited]) err(`lore ${e.id}: unknown system ${c.visited}`);
+      if (c.hired && !(c.hired in CREW)) err(`lore ${e.id}: unknown crew ${c.hired}`);
+    }
+    if (e.when !== undefined && !e.hint && e.cat !== 'people') err(`lore ${e.id}: locked entry without a hint`);
+  }
+  for (const st of STATIONS) if (!STATION_LORE[st]) err(`${st}: no station lore`);
+  for (const k of Object.keys(STATION_LORE)) if (!BODY_BY_ID[k]?.station) err(`station lore ${k}: not a station`);
+  for (const id of CREW_ORDER) if (!MATE_ORIGIN[id]) err(`${id}: no origin lore`);
+  for (const g of GOOD_ORDER) if (!GOOD_LORE[g]) err(`${g}: no trade lore`);
+  for (const f of Object.keys(FACTIONS)) if (!FACTION_LORE[f as keyof typeof FACTION_LORE]) err(`${f}: no faction lore`);
+}
+let loreSum = 0, loreMin = Infinity;
+const loreQuest: Record<string, number> = { echo_ship_returned: 0, lr_bureau: 0, mute_done: 0 };
 // TRAPPIST-1 must be reachable with the top drive from somewhere
 const top = UPGRADES.drive.levels[UPGRADES.drive.levels.length - 1].value;
 if (!SYSTEMS.some((s) => s.id !== 'trappist1' && lightYears(s.id, 'trappist1') <= top)) err('TRAPPIST-1 unreachable with top drive');
@@ -449,6 +480,9 @@ for (let run = 0; run < RUNS; run++) {
   if (s.chapterEnded) {
     finished++; totalDays += s.day; maxDays = Math.max(maxDays, s.day);
     if (s.flags.includes('echo_open')) opened++;
+    const nl = loreKnown(s).length;
+    loreSum += nl; loreMin = Math.min(loreMin, nl);
+    for (const f of Object.keys(loreQuest)) if (s.flags.includes(f)) loreQuest[f]++;
     if (run % 10 === 0) sailGalaxy(s, rnd);
     if (s.crew.length > berths(s)) err(`run ${run}: ${s.crew.length} aboard but ${berths(s)} berths`);
     if (perk(s, 'fuel') > 0.45) err(`run ${run}: fuel perk over cap`);
@@ -464,6 +498,7 @@ console.log(`fleet battles: ${fleetBattles} fought, ${Math.round((fleetWins / Ma
 console.log(`bot: ${finished}/${RUNS} runs finished chapter 1 (${opened} best ending), avg ${Math.round(totalDays / Math.max(1, finished))} days (max ${maxDays}), ${rescues} rescues`);
 if (Object.keys(stuckAt).length) console.log('unfinished:', stuckAt);
 console.log(`shipmates: ${recruits} recruited across all runs`);
+console.log(`lore: ${LORE.length} codex entries, avg ${(loreSum / Math.max(1, finished)).toFixed(1)} known at the end of chapter 1 (min ${loreMin}) · quests done by then: ${Object.entries(loreQuest).map(([f, n]) => `${f} ${n}`).join(', ')}`);
 console.log(`galaxy: ${galaxyHeart}/${galaxyRuns} runs reached the heart of the galaxy (avg ${Math.round(galaxyDays / Math.max(1, galaxyHeart))} more days), ${deepJumps} deep jumps, ${deepEvents} deep-space events`);
 if (Object.keys(galaxyStuck).length) console.log('galaxy unfinished:', galaxyStuck);
 if (galaxyHeart < galaxyRuns * 0.9) err(`only ${galaxyHeart}/${galaxyRuns} galaxy runs reached Sagittarius A*`);

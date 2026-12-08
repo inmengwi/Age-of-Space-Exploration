@@ -8,8 +8,10 @@ import { BODY_BY_ID, STATIONS, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, reg
 import { STORY } from './data/story';
 import { EVENTS, TALKS } from './data/talks';
 import { FIGHTS } from './data/fights';
+import { LORE_SCENES } from './data/lorestory';
+import { LORE, anyOf, type LoreEntry } from './data/lore';
 
-export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES];
+export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
 
 const SAVE_KEY = 'aose-save-v2';
@@ -946,6 +948,14 @@ export function leads(s: GameState): Lead[] {
     out.push({ text: '모든 선이 모이는 곳, 은하 중심 궁수자리 A* (약 27,000광년)' });
   }
   if (has(s, 'galaxy_heart')) out.push({ text: '은하의 심장에 대답했다. 이제 은하 전체가 여명호의 바다다.' });
+  // quests of the setting
+  if (has(s, 'heard_echo_ship') && !has(s, 'echo_ship_found')) out.push({ text: '메아리호: "노래하는 별 쪽으로 방향을 튼다." 고래자리 타우 근처의 노래하는 별.' });
+  if (has(s, 'echo_ship_found') && !has(s, 'echo_ship_returned')) out.push({ text: '메아리호의 항해일지를 고래자리 자유항의 할라 메이에게 가져가자.' });
+  if (has(s, 'heard_mute') && !has(s, 'mute_done')) {
+    out.push({ text: '울프 359의 침묵석', done: has(s, 'mute_wolf') });
+    out.push({ text: 'GJ 1061의 침묵석', done: has(s, 'mute_gj') });
+    out.push({ text: '티가든 별의 침묵석', done: has(s, 'mute_tee') });
+  }
   // shipmates' own stories
   // at most three, nearest first, so the panel stays short with a big crew
   const waiting = s.crew
@@ -983,4 +993,25 @@ export function swapCrew(s: GameState, ashore?: CrewId, aboardId?: CrewId): stri
   }
   spendHours(s, HOURS.swap);
   return undefined;
+}
+
+// ───────────────────────────── the world's codex (data/lore)
+export const loreOpen = (s: GameState, e: LoreEntry) => anyOf(e.when, (c) => check(s, c));
+export const loreMore = (s: GameState, e: LoreEntry) => !!e.more && anyOf(e.more.when, (c) => check(s, c));
+/** Codex entries known now (opened, or with more of the story found). */
+export const loreKnown = (s: GameState) => LORE.filter((e) => loreOpen(s, e));
+/** Entries opened or extended since the captain last looked; marks them seen with flags. */
+export function loreNews(s: GameState): string[] {
+  const out: string[] = [];
+  for (const e of LORE) {
+    if (loreOpen(s, e) && !has(s, `lore:${e.id}`)) {
+      s.flags.push(`lore:${e.id}`);
+      if (e.when !== undefined) out.push(`세계관 기록: ${e.title}`);
+    }
+    if (loreMore(s, e) && !has(s, `lore+:${e.id}`)) {
+      s.flags.push(`lore+:${e.id}`);
+      out.push(`세계관 기록 갱신: ${e.title}`);
+    }
+  }
+  return out;
 }
