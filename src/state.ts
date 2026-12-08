@@ -323,6 +323,24 @@ export function spendHours(s: GameState, hours: number): string[] {
 }
 export const clock = (s: GameState) => `${String(Math.floor(s.hour)).padStart(2, '0')}:${String(Math.round((s.hour % 1) * 60)).padStart(2, '0')}`;
 
+// ───────────────────────────── calendar
+// Ships keep Earth standard time (the Gregorian calendar, UTC). Voyage day 1 is 1 March 2341,
+// leap year 40 (도약력: years since the first phase jump of 2301, see lore.ts).
+export const START_DATE = Date.UTC(2341, 2, 1);
+export const LEAP_EPOCH = 2301;
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+export interface CalendarDate { year: number; month: number; date: number; weekday: string; leap: number }
+export function calendar(day: number): CalendarDate {
+  const d = new Date(START_DATE + (day - 1) * 86_400_000);
+  const year = d.getUTCFullYear();
+  return { year, month: d.getUTCMonth() + 1, date: d.getUTCDate(), weekday: WEEKDAYS[d.getUTCDay()], leap: year - LEAP_EPOCH };
+}
+const pad = (n: number) => String(n).padStart(2, '0');
+/** "2341.03.01" */
+export const dateStamp = (day: number) => { const c = calendar(day); return `${c.year}.${pad(c.month)}.${pad(c.date)}`; };
+/** "2341년 3월 1일" */
+export const dateLabel = (day: number) => { const c = calendar(day); return `${c.year}년 ${c.month}월 ${c.date}일`; };
+
 /** Crew wages are paid every week. */
 export const PAYDAY = 7;
 /** Daily wages: the four friends of chapter 1 take 1 (they sail for the Echo), other shipmates aboard 2, each escort crew 4. Shipmates waiting ashore are not paid. */

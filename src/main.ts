@@ -14,7 +14,7 @@ import {
   convoyAmbush, convoyLost, SCENE_BY_ID, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE,
   loreKnown, loreMore, loreNews, loreOpen,
-  HOURS, forSale, clock, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
+  HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
 } from './state';
 import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
 import { gearOf } from './battle/outcome';
@@ -53,7 +53,8 @@ const art = (svg: string, cls = '') => `<div class="card-art ${cls}">${svg}</div
 $('#app').innerHTML = `
 <div class="shell">
   <header class="topbar">
-    <div class="brand">대우주항해시대<span>에코의 항로</span></div>
+    <div class="brand"><i class="sigil" aria-hidden="true"></i><div>대우주항해시대<span>에코의 항로</span></div></div>
+    <div class="chrono" id="chrono"></div>
     <div class="stats" id="stats"></div>
     <div class="top-actions">
       <button class="ghost" id="btn-journal">항해일지</button>
@@ -94,8 +95,13 @@ function bar(v: number, max: number, cls: string) {
 function renderStats() {
   const r = S.res;
   const c = caps(S);
+  const cal = calendar(S.day);
+  $('#chrono').innerHTML = `
+    <div class="chrono-era"><b>${cal.year}</b><small>도약력 ${cal.leap}년</small></div>
+    <div class="chrono-date"><b>${String(cal.month).padStart(2, '0')}.${String(cal.date).padStart(2, '0')}<small>${cal.weekday}</small></b><small>항해 ${S.day}일째</small></div>
+    <div class="chrono-time"><b>${clock(S)}</b><small>급료일 D-${nextPayday(S) - S.day}</small></div>`;
+  $('#chrono').title = `${dateLabel(S.day)} (${cal.weekday}) ${clock(S)} · 지구 표준시 · 도약력 ${cal.leap}년`;
   $('#stats').innerHTML = `
-    <div class="stat"><label>항해</label><b>${S.day}일째</b><small class="sub">${clock(S)} · 급료일 D-${nextPayday(S) - S.day}</small></div>
     <div class="stat"><label>크레딧</label><b>${r.credits.toLocaleString()}</b></div>
     <div class="stat"><label>연료</label><b>${r.fuel}<small>/${c.fuel}</small></b>${bar(r.fuel, c.fuel, 'fuel')}</div>
     <div class="stat"><label>식량</label><b>${r.food}<small>/${c.food}</small></b>${bar(r.food, c.food, 'food')}</div>
@@ -537,7 +543,7 @@ function renderStation() {
       <div><h2>${esc(st.name)}</h2> <span class="tag" style="--c:${FACTIONS[st.faction].color}">${FACTIONS[st.faction].name}</span> <span class="tag">${ECON[st.economy].name}</span>
       <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p>
       ${STATION_LORE[body.id] ? `<p class="lore-line">${esc(STATION_LORE[body.id])}</p>` : ''}
-      <p class="clock">🕑 ${S.day}일째 ${clock(S)} · 하루 급료 ${dailyWages(S)} · 다음 급료일 ${nextPayday(S)}일째${S.wagesOwed >= 1 ? ` (쌓인 급료 ${Math.round(S.wagesOwed)})` : ''}</p></div>
+      <p class="clock">${dateLabel(S.day)} ${clock(S)} · 항해 ${S.day}일째 · 하루 급료 ${dailyWages(S)} · 다음 급료일 ${dateLabel(nextPayday(S))}${S.wagesOwed >= 1 ? ` (쌓인 급료 ${Math.round(S.wagesOwed)})` : ''}</p></div>
       <button class="primary" id="btn-undock">항성도로 ▸</button>
     </div>
     <div class="port-news card">${art(tavernScene(), 'side')}<div><h3>정거장 소식 · 주점</h3>
@@ -804,7 +810,7 @@ function openJournal(tab: JTab = 'log') {
   const tabs: [JTab, string][] = [['log', '항해일지'], ['lore', `세계관 (${nLore}/${LORE.length})`], ['codex', `천체 도감 (${S.surveyed.length}/${total})`], ['stars', `항성 (${S.visited.length}/${SYSTEMS.length})`], ['mates', `동료 명부 (${nHired}/${CREW_ORDER.length})`], ['rep', '기록과 평판']];
   let body = '';
   if (tab === 'log') {
-    body = S.journal.length ? `<ol class="journal">${[...S.journal].reverse().map((j) => `<li><b>${j.day}일째</b> ${esc(j.text)}</li>`).join('')}</ol>` : '<p class="hint">아직 기록이 없다.</p>';
+    body = S.journal.length ? `<ol class="journal">${[...S.journal].reverse().map((j) => `<li><b>${dateStamp(j.day)}</b><small class="jday">${j.day}일째</small> ${esc(j.text)}</li>`).join('')}</ol>` : '<p class="hint">아직 기록이 없다.</p>';
   } else if (tab === 'lore') {
     body = `<p class="hint">2341년, 도약력 40년. 들은 이야기와 찾아낸 것들이 여기 쌓인다. 잠긴 기록에는 어디서 알 수 있을지 적혀 있다.</p>` + (Object.keys(LORE_CATS) as LoreCat[]).map((cat) => {
       const list = LORE.filter((e) => e.cat === cat);
@@ -932,7 +938,7 @@ function showTitle() {
     <h1>대우주항해시대</h1>
     <p class="subtitle">제1장 · 에코의 항로</p>
     <div class="title-btns">
-      ${saved ? `<button class="primary" id="btn-continue">이어서 항해하기 <small>${saved.day}일째 · ${esc(SYSTEM_BY_ID[saved.system].name)}</small></button>` : ''}
+      ${saved ? `<button class="primary" id="btn-continue">이어서 항해하기 <small>${dateLabel(saved.day)} · 항해 ${saved.day}일째 · ${esc(SYSTEM_BY_ID[saved.system].name)}</small></button>` : ''}
       <button class="${saved ? 'ghost' : 'primary'}" id="btn-start">새 항해 시작</button>
       <button class="ghost" id="btn-how">플레이 방법</button>
     </div>
