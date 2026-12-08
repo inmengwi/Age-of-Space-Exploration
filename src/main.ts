@@ -5,6 +5,7 @@ import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './d
 import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from './data/stars';
 import { REGIONS, type RegionId } from './data/galaxy';
 import { MATES } from './data/mates';
+import { FACTION_LORE, GOOD_LORE, LORE, LORE_CATS, MATE_ORIGIN, STATION_LORE, type LoreCat } from './data/lore';
 import {
   aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canJump, caps, cargoFree, cargoUsed, check, clearSave,
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
@@ -12,6 +13,7 @@ import {
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
   convoyAmbush, convoyLost, SCENE_BY_ID, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE,
+  loreKnown, loreMore, loreNews, loreOpen,
   HOURS, forSale, clock, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
 } from './state';
 import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
@@ -237,6 +239,11 @@ function refresh() {
   renderContracts();
   renderCrew();
   if (view === 'station') renderStation();
+  const news = loreNews(S);
+  if (news.length) {
+    save(S);
+    toast(news.length > 3 ? [...news.slice(0, 2), `세계관 기록 ${news.length - 2}건 더 (기록 > 세계관)`] : news);
+  }
 }
 
 function toast(items: string[]) {
@@ -507,7 +514,7 @@ function renderStation() {
     const tag = exp.has(g) ? '<span class="tag mk exp">특산</span>' : imp.has(g) ? '<span class="tag mk imp">수요</span>' : '';
     const hot = newsHere?.good === g ? `<span class="tag mk ${newsHere.kind === 'shortage' ? 'imp' : 'exp'}">${newsHere.kind === 'shortage' ? '품귀' : '과잉'}</span>` : '';
     const room = Math.max(0, Math.min(cargoFree(S), p ? Math.floor(S.res.credits / p) : 0));
-    return `<tr title="${esc(GOODS[g].desc)}"><td>${GOODS[g].name}${GOODS[g].perishable ? ' <small>(상함)</small>' : ''} ${tag}${hot}</td><td class="num ${buyable ? (rel < 0.85 ? 'cheap' : rel > 1.25 ? 'dear' : '') : ''}">${buyable ? p : '-'}</td><td class="num">${sp ?? '-'}</td><td class="num">${S.cargo[g]}</td>
+    return `<tr title="${esc(GOODS[g].desc)} ${esc(GOOD_LORE[g] ?? '')}"><td>${GOODS[g].name}${GOODS[g].perishable ? ' <small>(상함)</small>' : ''} ${tag}${hot}</td><td class="num ${buyable ? (rel < 0.85 ? 'cheap' : rel > 1.25 ? 'dear' : '') : ''}">${buyable ? p : '-'}</td><td class="num">${sp ?? '-'}</td><td class="num">${S.cargo[g]}</td>
       <td class="btns">${buyable ? `<button data-buy="${g}" data-n="1" ${room < 1 ? 'disabled' : ''}>사기</button><button data-buy="${g}" data-n="5" ${room < 1 ? 'disabled' : ''}>×5</button>` : ''}${sp !== undefined ? `<button data-sell="${g}" data-n="1" ${S.cargo[g] < 1 ? 'disabled' : ''}>팔기</button><button data-sell="${g}" data-n="${S.cargo[g]}" ${S.cargo[g] < 2 ? 'disabled' : ''}>전부</button>` : ''}</td></tr>`;
   }).join('');
   const market = MARKETS[body.id];
@@ -529,6 +536,7 @@ function renderStation() {
     <div class="port-head">
       <div><h2>${esc(st.name)}</h2> <span class="tag" style="--c:${FACTIONS[st.faction].color}">${FACTIONS[st.faction].name}</span> <span class="tag">${ECON[st.economy].name}</span>
       <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p>
+      ${STATION_LORE[body.id] ? `<p class="lore-line">${esc(STATION_LORE[body.id])}</p>` : ''}
       <p class="clock">🕑 ${S.day}일째 ${clock(S)} · 하루 급료 ${dailyWages(S)} · 다음 급료일 ${nextPayday(S)}일째${S.wagesOwed >= 1 ? ` (쌓인 급료 ${Math.round(S.wagesOwed)})` : ''}</p></div>
       <button class="primary" id="btn-undock">항성도로 ▸</button>
     </div>
@@ -740,6 +748,7 @@ function openCrew(id: CrewId) {
     <div><h2>${c.name}</h2><p class="role">${c.role}${c.cmd ? ` · 함대 지휘 「${esc(COMMAND_NAME[c.cmd] ?? c.cmd)}」` : ''}</p><p>신뢰 ${trustPips(trust(S, id))}</p></div>
   </div>
   <p class="bio">${esc(c.bio)}</p>
+  ${MATE_ORIGIN[id] ? `<p class="origin"><b>출신과 내력</b> ${esc(MATE_ORIGIN[id])}</p>` : ''}
   <h3>능력</h3><ul class="perks">${perks}</ul>
   ${story}
   ${battleSheet(id)}
@@ -787,14 +796,23 @@ function openCaptain() {
   <p class="hint">전투에서 싸우면 경험치가 쌓여 레벨이 오른다. 조선소의 「승무원 장비」 개조는 모두의 체력, 공격, 방어를 올려 준다.</p>`);
 }
 
-type JTab = 'log' | 'codex' | 'stars' | 'mates' | 'rep';
+type JTab = 'log' | 'lore' | 'codex' | 'stars' | 'mates' | 'rep';
 function openJournal(tab: JTab = 'log') {
   const total = Object.keys(BODY_BY_ID).length;
   const nHired = CREW_ORDER.filter((id) => hired(S, id)).length;
-  const tabs: [JTab, string][] = [['log', '항해일지'], ['codex', `천체 도감 (${S.surveyed.length}/${total})`], ['stars', `항성 (${S.visited.length}/${SYSTEMS.length})`], ['mates', `동료 명부 (${nHired}/${CREW_ORDER.length})`], ['rep', '기록과 평판']];
+  const nLore = loreKnown(S).length;
+  const tabs: [JTab, string][] = [['log', '항해일지'], ['lore', `세계관 (${nLore}/${LORE.length})`], ['codex', `천체 도감 (${S.surveyed.length}/${total})`], ['stars', `항성 (${S.visited.length}/${SYSTEMS.length})`], ['mates', `동료 명부 (${nHired}/${CREW_ORDER.length})`], ['rep', '기록과 평판']];
   let body = '';
   if (tab === 'log') {
     body = S.journal.length ? `<ol class="journal">${[...S.journal].reverse().map((j) => `<li><b>${j.day}일째</b> ${esc(j.text)}</li>`).join('')}</ol>` : '<p class="hint">아직 기록이 없다.</p>';
+  } else if (tab === 'lore') {
+    body = `<p class="hint">2341년, 도약력 40년. 들은 이야기와 찾아낸 것들이 여기 쌓인다. 잠긴 기록에는 어디서 알 수 있을지 적혀 있다.</p>` + (Object.keys(LORE_CATS) as LoreCat[]).map((cat) => {
+      const list = LORE.filter((e) => e.cat === cat);
+      const open = list.filter((e) => loreOpen(S, e)).length;
+      return `<h3>${esc(LORE_CATS[cat].name)} <small>${open}/${list.length}</small></h3><p class="hint">${esc(LORE_CATS[cat].desc)}</p><ul class="codex lore">${list.map((e) => loreOpen(S, e)
+        ? `<li><details><summary><b>${esc(e.title)}</b>${loreMore(S, e) ? ' <small class="ok">새 사실</small>' : e.more ? ' <small>더 알아낼 것이 있다</small>' : ''}</summary>${paras(e.text)}${loreMore(S, e) ? `<div class="lore-more">${paras(e.more!.text)}</div>` : ''}</details></li>`
+        : `<li class="unknown"><b>???</b>${e.hint ? `<p>${esc(e.hint)}</p>` : ''}</li>`).join('')}</ul>`;
+    }).join('');
   } else if (tab === 'codex') {
     body = `<ul class="codex">${SYSTEMS.flatMap((s) => s.bodies.map((b) => S.surveyed.includes(b.id)
       ? `<li><b>${esc(b.name)}</b> <small>${esc(s.name)} · ${KIND_NAME[b.kind]}</small><p>${esc(b.facts)}</p><p class="note">${esc(b.note)}</p></li>`
@@ -817,7 +835,7 @@ function openJournal(tab: JTab = 'log') {
     }).join('')}</ul>`;
   } else {
     body = `<h3>특별한 기록</h3><ul class="codex">${Object.values(DISCOVERIES).map((d) => S.discoveries.includes(d.id) ? `<li><b>${esc(d.name)}</b><p>${esc(d.desc)}</p></li>` : '<li class="unknown"><b>???</b></li>').join('')}</ul>
-      <h3>세력 평판</h3><ul class="codex">${(Object.keys(FACTIONS) as (keyof typeof FACTIONS)[]).map((f) => `<li><b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b> ${S.rep[f] > 0 ? '+' : ''}${S.rep[f]}</li>`).join('')}</ul>
+      <h3>세력 평판</h3><ul class="codex">${(Object.keys(FACTIONS) as (keyof typeof FACTIONS)[]).map((f) => `<li><b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b> ${S.rep[f] > 0 ? '+' : ''}${S.rep[f]} <small>「${esc(FACTION_LORE[f].motto)}」 · ${esc(FACTION_LORE[f].seat)} · ${esc(FACTION_LORE[f].leader)}</small><p>${esc(FACTION_LORE[f].text)}</p></li>`).join('')}</ul>
       <h3>명성</h3><p>${S.fame} · ${esc(rank(S).name)} ${RANKS.filter((r) => r.fame > S.fame)[0] ? `(다음: ${RANKS.filter((r) => r.fame > S.fame)[0].name}, 명성 ${RANKS.filter((r) => r.fame > S.fame)[0].fame})` : ''}</p>`;
   }
   openModal(`<h2>${CAPTAIN_NAME}의 기록</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}`);
@@ -828,9 +846,10 @@ function openJournal(tab: JTab = 'log') {
 function openMenu() {
   openModal(`<h2>메뉴</h2>
     <p class="hint">진행 상황은 이 브라우저에 자동으로 저장된다.</p>
-    <div class="menu-btns"><button class="ghost" id="btn-howto">플레이 방법</button><button class="ghost" id="btn-science">지도와 과학에 대해</button><button class="danger" id="btn-new">처음부터 새로 시작</button></div>`);
+    <div class="menu-btns"><button class="ghost" id="btn-howto">플레이 방법</button><button class="ghost" id="btn-science">지도와 과학에 대해</button><button class="ghost" id="btn-lore">세계관 기록</button><button class="danger" id="btn-new">처음부터 새로 시작</button></div>`);
   $('#btn-howto').onclick = openHowTo;
   $('#btn-science').onclick = openScience;
+  $('#btn-lore').onclick = () => openJournal('lore');
   $('#btn-new').onclick = () => {
     if ($('#btn-new').dataset.confirm) {
       clearSave();
@@ -852,6 +871,7 @@ function openHowTo() {
       <li>정거장의 <b>의뢰 게시판</b>, <b>교역소</b> 시세 차익, 탐사 자료로 돈을 벌어 <b>조선소</b>에서 엔진과 탱크를 개조하면 더 먼 별에 닿는다.</li>
       <li><b>시간은 돈이다.</b> 정거장 안의 일도 시간이 든다: 짐 한 칸 싣기 15분, 보급 1시간, 주점 이야기 2시간, 부두 일 한 교대 8시간, 조선소 개조는 며칠. 하루가 지날 때마다 식량이 줄고 급료가 쌓이며, 7일마다 <b>급료일</b>이 온다(처음 넷은 하루 1, 다른 동료 2, 호위함 4). 의뢰 기한도 흘러간다.</li>
       <li>행성마다 <b>특산품</b>과 <b>수요품</b>이 다르다. 달은 헬륨-3과 표토 벽돌, 화성은 과염소산염, 에리다니 소행성대는 백금족 금속, 궁수자리 B2는 라즈베리 향 유기분자… 실제로 알려진 그 세계의 성질을 따른다. 한꺼번에 많이 사고팔면 값이 움직이고, 주점에선 이웃 정거장의 <b>품귀·과잉 소문</b>을 들을 수 있다. 신선 작물은 날마다 조금씩 상한다.</li>
+      <li><b>세계관</b>: 2341년, 도약 시대. 지구연합·화성 상업동맹·목성권 자유항이 바너드 조약 갱신을 앞두고 다투고, 울림회와 정적회가 고리의 노래를 두고 갈라서며, 사라진 선대 문명 "여울인"의 유적이 별 곳곳에 남아 있다. 정거장 소식과 주점 이야기, 유적을 찾을 때마다 <b>기록 &gt; 세계관</b>이 채워진다.</li>
       <li>이야기는 별과 행성 곳곳에 숨어 있다. "이야기 실마리"에 들은 소문이 쌓이고, 어떤 순서로 찾아도 된다.</li>
       <li>동료마다 능력이 있다. 승무원 카드에 <b>대화</b>가 뜨면 이야기를 나눠 보자. 처음 넷 말고도 은하 곳곳의 정거장 <b>주점</b>에서 동료 36명을 더 만날 수 있다. 각자의 이야기가 기다리는 별에 함께 가면 유대가 깊어져 능력이 1.5배가 된다.</li>
       <li>배의 <b>선실</b>은 처음엔 6명까지다. 조선소에서 넓힐 수 있고(최대 24명), 자리가 없으면 새 동료는 정거장에서 기다린다. 정박 중에는 누가 배에 탈지 바꿀 수 있다. 같은 종류의 능력은 겹치지 않고 가장 좋은 것 하나만 쓰인다.</li>
@@ -868,7 +888,8 @@ function openScience() {
     <p>그 바깥의 45곳도 실제 천체다. 케플러 망원경의 행성들, 플레이아데스, 베텔게우스, 오리온 대성운, 게 성운, 백조자리 X-1 블랙홀, 오메가 센타우리, 은하 중심의 궁수자리 A*, 은하 반대편의 W49A까지. 적경·적위와 발표된 거리를 은하 좌표로 바꿔 은하 원반 위에서 내려다본 지도에 찍었고, 도약 거리도 이 실제 3차원 거리로 계산한다.</p>
     <p>베텔게우스의 동반성 시와르하(2025), 오메가 센타우리의 중간질량 블랙홀(2024), K2-18 b의 대기 논쟁(2023~2025), 게자리 55 e의 대기(2024), HR 8799 행성들의 이산화탄소(2025) 같은 최근 관측도 반영했다.</p>
     <p>행성과 천체의 "알려진 사실"은 2025년까지 발표된 관측 결과를 따른다. 바너드 별의 네 행성(2025년 확인), 인디언자리 엡실론 A b의 JWST 직접 촬영(2024), YZ 고래 b의 반복 전파 신호(2023), 루이텐 별로 보낸 2017년 음악 메시지 같은 것들이다. "미확인 후보"로 표시된 행성은 실제로 존재가 확정되지 않았다.</p>
-    <p>위상 도약 엔진과 심우주 도약 엔진, 정거장과 개척지, 고대 유적과 고리, 동료들, 그리고 "현장 기록"은 2341년을 무대로 한 허구다.</p>`);
+    <p>위상 도약 엔진과 심우주 도약 엔진, 정거장과 개척지, 고대 유적과 고리, 동료들, 그리고 "현장 기록"은 2341년을 무대로 한 허구다.</p>
+    <p>세계관(대이주 이후의 역사, 세력, 울림회와 정적회, 여울인과 그 유적)도 이 게임을 위해 새로 지은 허구다. 다만 그 바탕에 깔린 실제 사건, 1974년 아레시보 메시지, 1995년 첫 외계행성 발견, 2017년 루이텐 별로 보낸 음악 메시지, 1054년 초신성 기록 같은 것은 모두 실제 역사다.</p>`);
 }
 
 function openEnding() {

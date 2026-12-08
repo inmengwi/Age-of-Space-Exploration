@@ -56,8 +56,8 @@ const m = (exports: MarketDef['exports'], imports: MarketDef['imports'], why: st
 /** Station body id → its market. */
 export const MARKETS: Record<string, MarketDef> = {
   // ── the Sun
-  luna: m({ regolith: 0.55, he3: 0.75, electronics: 0.65 }, { water: 1.5, produce: 1.5, nitrogen: 1.6 },
-    '달 표토에는 태양풍이 수십억 년 쌓은 헬륨-3이 있고, 표토를 구우면 벽돌이 된다. 물과 질소는 거의 없다.'),
+  luna: m({ regolith: 0.55, he3: 0.75, electronics: 0.65, medicine: 0.75 }, { water: 1.5, produce: 1.5, nitrogen: 1.6 },
+    '달 표토에는 태양풍이 수십억 년 쌓은 헬륨-3이 있고, 표토를 구우면 벽돌이 된다. 물과 질소는 거의 없다. 루나 병원의 제약 공장이 변방 의약품 대부분을 만든다.'),
   mars: m({ perchlorate: 0.55, alloy: 0.8 }, { nitrogen: 1.8, water: 1.35, produce: 1.3 },
     '2008년 피닉스 착륙선이 화성 흙에서 과염소산염을 찾았다. 대기는 옅고 질소는 3%도 안 된다.'),
   callisto: m({ water: 0.5, deuterium: 0.7, he3: 0.65 }, { produce: 1.6, medicine: 1.5, electronics: 1.4 },

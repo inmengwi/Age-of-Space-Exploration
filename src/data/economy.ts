@@ -82,5 +82,8 @@ export const DISCOVERIES: Record<string, Discovery> = {
   pulsar_clock: { id: 'pulsar_clock', name: '게성운의 시계', desc: '1054년 초신성의 잔해 속 펄서가 세는 박자에 맞춰 놓인 고리.' },
   hermit_ring: { id: 'hermit_ring', name: '오메가의 은둔자', desc: '오메가 센타우리 중심의 블랙홀 곁에서 홀로 노래하는 고리.' },
   far_buoy: { id: 'far_buoy', name: '반대편의 부표', desc: '은하 중심 너머, W49A에 띄운 첫 번째 인류의 부표.' },
+  echo_ship: { id: 'echo_ship', name: '메아리호의 항해일지', desc: '2296년 노래를 따라 항로를 바꾼 세 번째 느린 배의 마지막 기록.' },
+  bureau_zero: { id: 'bureau_zero', name: '제0국 문서', desc: '세드나 파편과 제7함대에 내려진 명령의 진실.' },
+  mute_stones: { id: 'mute_stones', name: '여울인의 마지막 기록', desc: '침묵석 셋이 함께 울리며 보여 준, 갈라선 여울인의 이야기.' },
   heart_gate: { id: 'heart_gate', name: '은하의 심장', desc: '궁수자리 A*를 도는 모든 고리의 처음이자 끝.' },
 };
