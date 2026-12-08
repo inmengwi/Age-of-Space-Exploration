@@ -451,11 +451,12 @@ export const STORY: Scene[] = [
         choices: [
           { text: '입항료를 낸다. (150 크레딧)', cond: { min: { credits: 150 } }, lockedHint: '크레딧이 부족하다', effect: { res: { credits: -150 }, rep: { pirate: 1 } }, next: 'deal' },
           { text: '"고리상회가 여기랑 거래하나?"', cond: { crew: 'miro' }, lockedHint: '이곳 사정을 아는 사람이 없다', effect: { affinity: { miro: 2 }, rep: { pirate: 2 } }, next: 'miro' },
-          { text: '포위를 뚫고 강제로 접현한다.', effect: { res: { hull: -25 }, rep: { pirate: -1 } }, next: 'fight' },
+          { text: '포위를 뚫고 강제로 접현한다.', effect: { res: { hull: -10 }, rep: { pirate: -1 } }, battle: 'crow_assault', next: 'fight', lose: 'fight_lost' },
         ],
       },
       miro: { speaker: '진 카스텔', text: '"꼬마 미로? 고리상회 놈들한테 빚졌다던? 하하, 그 녀석들 내 손님이야. 친구 배는 공짜다."', next: 'deal' },
-      fight: { text: '선체가 비명을 지르며 기지에 들이받는다. 해적들이 웃음을 터뜨린다. "배짱은 인정하지."', next: 'deal' },
+      fight: { text: '부두를 지키던 해적들이 하나둘 무기를 내려놓는다. 진 카스텔이 박수를 친다. "배짱은 인정하지."', effect: { fame: 2 }, next: 'deal' },
+      fight_lost: { text: '해적들에게 둘러싸여 무릎을 꿇었다. 진 카스텔이 웃음을 터뜨린다. "배짱만은 인정하지. 입항료는 받아 둘게."', next: 'deal' },
       deal: {
         speaker: '진 카스텔',
         text: '"우리 쪽 조선소는 연합에서 안 파는 것도 판다. 그리고 공짜로 하나 알려 주지. 인디언자리 쪽, 얼음처럼 차가운 거인 행성 궤도에 검은 탑이 있어. 우리 애들은 무서워서 근처에도 안 가."',
@@ -534,7 +535,7 @@ export const STORY: Scene[] = [
       partial: { text: '문장만 실린 신호가 고리로 날아간다. 고리는 잠시 깜빡이더니 짧게 대답한다. 아직 완전히 이해되지 않은 대답이다.', effect: { set: ['echo_partial'] }, next: 'partial_end' },
       open: {
         text: '고리 안쪽의 물결이 잔잔해지고, 함교의 모든 화면에 별지도가 펼쳐진다. 수백 개의 고리, 수천 개의 별. 대부분 아직 아무도 가 보지 못한 곳이다.\n별지도의 빈칸이 한순간에 은하 전체로 넓어진다.',
-        effect: { set: ['echo_open'], fame: 15 },
+        effect: { set: ['echo_open', 'galactic_chart'], fame: 15 },
         next: 'epilogue',
       },
       partial_end: { text: '고리는 열리지 않았다. 하지만 대답은 있었다. 누군가 저 너머에서 듣고 있다.\n노래와 문법, 모든 열쇠를 모은 다음 다시 오기로 한다.', next: 'epilogue' },

@@ -1,11 +1,16 @@
 // Core data types. Story and world content live in src/data as plain data,
 // so new stars, scenes and events can be added without touching the engine.
 
-export type CrewId = 'seoyun' | 'miro' | 'elias' | 'noa';
-export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate';
+/** The four companions of chapter 1 ('seoyun', 'miro', 'elias', 'noa') and the shipmates met across the galaxy (data/mates). */
+export type CrewId = string;
+export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate' | 'deep' | 'nomad';
 export type ResourceId = 'credits' | 'fuel' | 'food' | 'hull';
-export type GoodId = 'water' | 'alloy' | 'medicine' | 'electronics' | 'he3' | 'relic';
-export type UpgradeId = 'drive' | 'tank' | 'cargo' | 'sensor' | 'hull';
+export type GoodId =
+  | 'water' | 'produce' | 'alloy' | 'medicine' | 'electronics' | 'he3' | 'relic'
+  | 'regolith' | 'nitrogen' | 'perchlorate' | 'deuterium' | 'pgm' | 'seeds' | 'tholin' | 'nanodust' | 'proplyd' | 'organics' | 'pulsar' | 'carbon' | 'souvenir';
+export type UpgradeId = 'drive' | 'deep' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'quarters' | 'arms' | 'guns';
+/** A unit in tactical battles: the captain or a crew member. */
+export type UnitKey = string; // 'captain' or a crew id
 export type Economy = 'core' | 'mining' | 'agri' | 'research' | 'frontier';
 
 /** A condition that must hold for a choice, scene or event to be available. */
@@ -22,6 +27,12 @@ export interface Cond {
   done?: string; // scene already played
   fame?: number; // fame at least
   upgrade?: { id: UpgradeId; min: number };
+  cargo?: GoodId; // holding at least one
+  rep?: { id: FactionId; min?: number; max?: number };
+  hired?: CrewId; // aboard or waiting ashore
+  notHired?: CrewId;
+  region?: string; // ship is in a star system of this region
+  deep?: boolean; // travel events: only during (true) or outside (false) a deep-space jump
 }
 
 /** State changes applied when a choice is picked or a node is shown. */
@@ -47,6 +58,11 @@ export interface Choice {
   lockedHint?: string; // shown greyed out with this hint when cond fails
   effect?: Effect;
   next?: string;
+  /** Starts a tactical battle (id in data/battles). Continues at `next` on victory, `lose` on defeat. */
+  battle?: string;
+  /** Starts a fleet battle (id in data/fleets). Continues at `next` on victory, `lose` on defeat or retreat. */
+  fleet?: string;
+  lose?: string;
 }
 
 export interface SceneNode {
@@ -77,9 +93,12 @@ export interface Scene {
   priority?: number;
   start: string;
   nodes: Record<string, SceneNode>;
+  /** Meeting a shipmate who can join: listed in the station's tavern instead of the news. */
+  recruit?: CrewId;
 }
 
-export type BodyKind = 'star' | 'rocky' | 'superearth' | 'gas' | 'ice' | 'dwarf' | 'moon' | 'belt' | 'whitedwarf' | 'browndwarf' | 'candidate';
+export type BodyKind = 'star' | 'rocky' | 'superearth' | 'gas' | 'ice' | 'dwarf' | 'moon' | 'belt' | 'whitedwarf' | 'browndwarf' | 'candidate'
+  | 'giant' | 'nebula' | 'cluster' | 'neutron' | 'blackhole';
 
 export interface Station {
   name: string;
@@ -102,6 +121,7 @@ export interface Body {
   value: number; // data value in credits for a first survey
   skim?: 'gas' | 'ice'; // fuel can be harvested here
   station?: Station;
+  au?: number; // orbit (or distance from the centre) for the system chart
 }
 
 export interface StarSystem {
@@ -116,6 +136,20 @@ export interface StarSystem {
   facts: string;
   bodies: Body[];
   flare?: boolean; // active flare star: hull risk on arrival
+  region?: string; // RegionId in data/galaxy; the 41 ly zone when missing
+  look?: 'star' | 'nebula' | 'cluster' | 'blackhole' | 'remnant'; // how the wide charts draw it
+  lum?: number; // luminosity (Sun = 1) for the habitable zone
+}
+
+export type PerkKind =
+  | 'range' | 'fuel' | 'skim' | 'survey' | 'story' | 'trade' | 'repair' | 'food' | 'surveyDays' | 'contract' | 'deep'
+  | 'flare' | 'fame' | 'broker' | 'shipyard' | 'gear' | 'xp' | 'mend' | 'tank' | 'cargo' | 'gunnery' | 'evasion' | 'trust';
+
+export interface Perk {
+  kind: PerkKind;
+  value: number;
+  /** Only works once the companion trusts the captain this much. */
+  minTrust?: number;
 }
 
 export interface CrewDef {
@@ -124,8 +158,13 @@ export interface CrewDef {
   role: string;
   color: string;
   bio: string;
-  portrait: string;
-  perk: string;
+  portrait: string; // initial shown when no face is drawn
+  perk: string; // the perks as the player reads them
+  perks: Perk[];
+  home?: string; // station body where they can be met (shipmates)
+  quest?: string; // star system where their own story waits
+  cmd?: string; // fleet battle command they give (fleet/ships CmdId)
+  core?: boolean; // one of the four of chapter 1
 }
 
 export interface Discovery {
@@ -136,11 +175,13 @@ export interface Discovery {
 
 export interface Contract {
   id: string;
-  kind: 'cargo' | 'passenger' | 'survey';
+  kind: 'cargo' | 'passenger' | 'survey' | 'bounty' | 'escort';
   title: string;
   from: string; // station body id
   to?: string; // destination station body id (cargo/passenger)
   body?: string; // body to survey
+  system?: string; // bounty: star system of the hideout
+  ambushed?: boolean; // escort: the convoy has already been attacked once
   units?: number;
   reward: number;
   deadline: number; // day
@@ -171,4 +212,20 @@ export interface GameState {
   journal: { day: number; text: string }[];
   chapterEnded: boolean;
   seq: number;
+  /** Battle levels and experience of the captain and crew. */
+  lv: Record<UnitKey, { lv: number; xp: number }>;
+  /** Shipmates who joined but wait ashore (the quarters are full). Any station can swap them in. */
+  reserve: CrewId[];
+  /** Up to four crew picked to fight beside the captain in boarding battles. Empty = automatic. */
+  squad: CrewId[];
+  /** Escort ships that sail with the Dawn. */
+  fleet: { id: string; cls: 'corvette' | 'frigate' | 'gunship'; name: string; hull: number }[];
+  /** Hour of the day (0–24, quarter hours). Station work is counted in hours; a full day passes at 24. */
+  hour: number;
+  /** Wages earned by the crew since the last payday (paid every 7 days). */
+  wagesOwed: number;
+  /** Market pressure `${station}:${good}`: units the captain bought (+) or sold (−) lately. Fades day by day. */
+  market: Record<string, number>;
+  /** Dock work left at each station and the day it was counted. */
+  jobs: Record<string, { left: number; day: number }>;
 }
