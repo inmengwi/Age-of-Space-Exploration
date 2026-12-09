@@ -104,7 +104,8 @@ export const LORE_SCENES: Scene[] = [
       d: {
         text: '불꽃 하나가 당신 앞에 떨어진다. 누군가 웃으며 빈 종이를 건넨다. "함장님도 태울 빚 하나 적으세요."',
         choices: [
-          { text: '스승에게 진 빚을 적어 태운다.', effect: { set: ['lr_houses'], rep: { mars: 1 }, log: '화성의 빚 셈 날에 스승 강도현에게 진 빚을 적어 태웠다. 아직 다 갚지는 못했지만.' } },
+          { text: '스승에게 진 빚을 적어 태운다.', cond: { hero: 'voyager' }, effect: { set: ['lr_houses'], rep: { mars: 1 }, log: '화성의 빚 셈 날에 스승 강도현에게 진 빚을 적어 태웠다. 아직 다 갚지는 못했지만.' } },
+          { text: '갚지 못한 빚 하나를 적어 태운다.', cond: { notHero: 'voyager' }, effect: { set: ['lr_houses'], rep: { mars: 1 }, log: '화성의 빚 셈 날에 갚지 못한 빚 하나를 적어 태웠다.' } },
           { text: '종이를 접어 주머니에 넣는다.', effect: { set: ['lr_houses'] } },
         ],
       },

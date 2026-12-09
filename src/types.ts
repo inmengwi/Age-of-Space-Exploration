@@ -3,6 +3,8 @@
 
 /** The four companions of chapter 1 ('seoyun', 'miro', 'elias', 'noa') and the shipmates met across the galaxy (data/mates). */
 export type CrewId = string;
+/** The six protagonists the player can pick (data/heroes). */
+export type HeroId = 'voyager' | 'empire' | 'union' | 'android' | 'nomad' | 'freeport';
 export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate' | 'deep' | 'nomad';
 export type ResourceId = 'credits' | 'fuel' | 'food' | 'hull';
 export type GoodId =
@@ -33,6 +35,8 @@ export interface Cond {
   notHired?: CrewId;
   region?: string; // ship is in a star system of this region
   deep?: boolean; // travel events: only during (true) or outside (false) a deep-space jump
+  hero?: HeroId; // the player is this protagonist
+  notHero?: HeroId; // the player is any other protagonist
 }
 
 /** State changes applied when a choice is picked or a node is shown. */
@@ -190,6 +194,8 @@ export interface Contract {
 
 export interface GameState {
   version: 2;
+  /** The protagonist the player picked at the start. */
+  hero: HeroId;
   day: number;
   system: string;
   body: string | null; // null = at the edge of the system
