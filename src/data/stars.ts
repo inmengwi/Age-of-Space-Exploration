@@ -198,7 +198,9 @@ const LOCAL_SYSTEMS: StarSystem[] = [
   {
     id: 'wolf1061', name: '울프 1061', nameEn: 'Wolf 1061', ra: 16.506, dec: -12.66, dist: 14.0, spectral: 'M3V', constellation: '뱀주인자리',
     facts: '세 행성을 가진 적색왜성. 행성 c는 거주가능영역 안쪽 가장자리를 도는 슈퍼지구다.',
-    bodies: [b('wolf1061_c', '울프 1061 c', 'superearth', '지구 질량의 약 3.4배, 공전주기 17.9일.', '뜨겁고 습한 대기. 온실 효과가 폭주하는 중인지도 모른다.', 180, 2)],
+    bodies: [b('wolf1061_c', '울프 1061 c', 'superearth', '지구 질량의 약 3.4배, 공전주기 17.9일.', '뜨겁고 습한 대기. 온실 효과가 폭주하는 중인지도 모른다. 그 아래 깊은 동굴에 누마 씨족의 도시들이 있다.', 180, 2, {
+      station: { name: '깊은 우물 항', faction: 'numa', economy: 'mining', services: ['market', 'shipyard', 'contracts'], shipyardTier: 3, desc: '누마 씨족 연합의 수도. 1.5G의 행성 지각 아래 수십 킬로미터를 파 내려간 동굴 도시와 궤도 승강기 끝의 항구.' },
+    })],
   },
   {
     id: 'gj876', name: '글리제 876', nameEn: 'Gliese 876', ra: 22.888, dec: -14.26, dist: 15.2, spectral: 'M4V', constellation: '물병자리',
@@ -220,7 +222,9 @@ const LOCAL_SYSTEMS: StarSystem[] = [
   {
     id: 'gj667', name: '글리제 667', nameEn: 'Gliese 667', ra: 17.31, dec: -34.99, dist: 23.6, spectral: 'K3V + K5V + M1.5V', constellation: '전갈자리',
     facts: '삼중성계. 적색왜성 C 주위에서 거주가능영역의 슈퍼지구 Cc가 발견되었다.',
-    bodies: [b('gj667_cc', '글리제 667 Cc', 'superearth', '지구 질량의 약 3.8배, 공전주기 28일. 거주가능영역 안.', '하늘에 해가 셋. 오렌지색 둘과 붉은 하나.', 260, 3)],
+    bodies: [b('gj667_cc', '글리제 667 Cc', 'superearth', '지구 질량의 약 3.8배, 공전주기 28일. 거주가능영역 안.', '하늘에 해가 셋. 오렌지색 둘과 붉은 하나. 행성을 덮은 바다에서 아르셀인이 태어났다.', 260, 3, {
+      station: { name: '세 해의 성소', faction: 'arsel', economy: 'core', services: ['market', 'shipyard', 'academy', 'contracts'], shipyardTier: 3, desc: '아르셀 세 해 성국의 궤도 성소이자 항구. 세 개의 해가 한 줄로 서는 날마다 의회가 열린다. 탐사 자료를 산다.' },
+    })],
   },
   {
     id: 'vega', name: '베가', nameEn: 'Vega', ra: 18.615, dec: 38.78, dist: 25.0, spectral: 'A0V', constellation: '거문고자리',
@@ -230,7 +234,10 @@ const LOCAL_SYSTEMS: StarSystem[] = [
   {
     id: 'fomalhaut', name: '포말하우트', nameEn: 'Fomalhaut', ra: 22.96, dec: -29.62, dist: 25.1, spectral: 'A3V', constellation: '남쪽물고기자리',
     facts: '거대한 먼지 고리로 유명한 별. 한때 행성으로 여겨진 "포말하우트 b"는 충돌로 생긴 먼지 구름으로 밝혀졌다.',
-    bodies: [b('fomalhaut_ring', '포말하우트 고리', 'belt', '약 133~158 AU의 좁고 밝은 먼지·얼음 고리. JWST가 안쪽 고리들도 찾아냈다.', '얼음 고리가 별빛을 받아 거대한 눈동자처럼 빛난다.', 300, 3, { skim: 'ice' })],
+    bodies: [b('fomalhaut_ring', '포말하우트 고리', 'belt', '약 133~158 AU의 좁고 밝은 먼지·얼음 고리. JWST가 안쪽 고리들도 찾아냈다.', '얼음 고리가 별빛을 받아 거대한 눈동자처럼 빛난다. 그 안쪽 그늘에 실렌의 거주 원통들이 숨어 있다.', 300, 3, {
+      skim: 'ice',
+      station: { name: '고리 그늘 정거장', faction: 'silen', economy: 'research', services: ['market', 'shipyard', 'academy', 'contracts'], shipyardTier: 3, desc: '대마젤란운에서 건너온 실렌 망명 선단의 정거장. 고리의 얼음 그늘에 숨어 2천 년을 살았다. 탐사 자료를 산다.' },
+    })],
   },
   {
     id: 'trappist1', name: '트라피스트-1', nameEn: 'TRAPPIST-1', ra: 23.107, dec: -5.04, dist: 40.7, spectral: 'M8V', constellation: '물병자리',

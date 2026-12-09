@@ -9,11 +9,12 @@ import { STORY } from './data/story';
 import { EVENTS, TALKS } from './data/talks';
 import { FIGHTS } from './data/fights';
 import { LORE_SCENES } from './data/lorestory';
+import { ALIEN_SCENES } from './data/alienstory';
 import { LORE, anyOf, type LoreEntry } from './data/lore';
 import { HEROES, type HeroStep } from './data/heroes';
 import { HERO_SCENES } from './data/herostory';
 
-export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...HERO_SCENES];
+export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
 
 const SAVE_KEY = 'aose-save-v2';
@@ -32,7 +33,7 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
     up: { drive: 0, deep: 0, tank: 0, cargo: 0, sensor: 0, hull: 0, quarters: 0, arms: 0, guns: 0 },
     crew: [],
     affinity: { seoyun: 0, miro: 0, elias: 0, noa: 0 },
-    rep: { earth: 0, mars: 0, jupiter: 0, pirate: 0, deep: 0, nomad: 0 },
+    rep: { earth: 0, mars: 0, jupiter: 0, pirate: 0, deep: 0, nomad: 0, numa: 0, arsel: 0, silen: 0 },
     fame: 0,
     flags: [],
     visited: ['sol'],
@@ -96,6 +97,10 @@ export function load(): GameState | null {
     s.jobs ??= {};
     // saves from before the protagonists: the original captain
     s.hero ??= 'voyager';
+    // saves from before the other civilizations
+    s.rep.numa ??= 0;
+    s.rep.arsel ??= 0;
+    s.rep.silen ??= 0;
     return s;
   } catch {
     return null;

@@ -970,7 +970,7 @@ function openHeroEnding() {
     ${face(H.id, H.name[0], 'big')}
     <h2>${esc(end.title)}</h2>
     <p>${esc(end.text)}</p>
-    <div class="ending-stats"><div><b>${S.day}</b><small>항해 일수</small></div><div><b>${S.visited.length}</b><small>방문한 별</small></div><div><b>${S.fame}</b><small>명성</small></div><div><b>${others.filter((id) => S.flags.includes(`met_${id}`)).length}/5</b><small>만난 주인공</small></div></div>
+    <div class="ending-stats"><div><b>${S.day}</b><small>항해 일수</small></div><div><b>${S.visited.length}</b><small>방문한 별</small></div><div><b>${S.fame}</b><small>명성</small></div><div><b>${others.filter((id) => S.flags.includes(`met_${id}`)).length}/${others.length}</b><small>만난 주인공</small></div></div>
     <h3>같은 시대, 다른 주인공들</h3>
     <ul class="hero-fates">${others.map((id) => {
       const o = HEROES[id];
@@ -1013,7 +1013,7 @@ function showTitle() {
       <button class="${saved ? 'ghost' : 'primary'}" id="btn-start">새 항해 시작</button>
       <button class="ghost" id="btn-how">플레이 방법</button>
     </div>
-    <p class="fine">태양 근방부터 은하 중심과 반대편까지 실제 천체 75곳 · 동료 40명 · 오리지널 프로토타입 · 진행 상황은 브라우저에 자동 저장</p>
+    <p class="fine">태양 근방부터 은하 중심과 반대편까지 실제 천체 75곳 · 네 문명의 주인공 9명 · 동료 40명 · 오리지널 프로토타입 · 진행 상황은 브라우저에 자동 저장</p>
   </div>`;
   $('#btn-start').onclick = () => {
     if (saved && !$('#btn-start').dataset.confirm) {
@@ -1027,7 +1027,7 @@ function showTitle() {
   $('#btn-how').onclick = openHowTo;
 }
 
-/** Start of a new voyage: pick one of the six protagonists. */
+/** Start of a new voyage: pick one of the nine protagonists. */
 function showHeroSelect(pick: HeroId = 'voyager') {
   const t = $('#title');
   t.hidden = false;
@@ -1049,7 +1049,7 @@ function showHeroSelect(pick: HeroId = 'voyager') {
         <p class="hint"><b>성격</b>: ${esc(H.personality)}</p>
         <p class="hint"><b>시작</b>: ${esc(H.startText)}</p>
         <p class="hint"><b>타고난 재능</b>: ${esc(H.perks.map((p) => PERK_TEXT[p.kind](p.value)).join(', '))}</p>
-        <p class="hint"><b>메인 이야기</b>: 「${esc(H.arcTitle)}」 · 고르지 않은 다섯 주인공은 항로에서 만나는 인물로 등장한다.</p>
+        <p class="hint"><b>메인 이야기</b>: 「${esc(H.arcTitle)}」 · 고르지 않은 ${HERO_ORDER.length - 1}명의 주인공은 항로에서 만나는 인물로 등장한다.</p>
       </div>
     </div>
     <div class="title-btns row"><button class="ghost" id="btn-back">돌아가기</button><button class="primary" id="btn-go">${esc(H.name)}${ro(H.name)} 시작</button></div>
