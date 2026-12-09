@@ -4,12 +4,13 @@
 /** The four companions of chapter 1 ('seoyun', 'miro', 'elias', 'noa') and the shipmates met across the galaxy (data/mates). */
 export type CrewId = string;
 /** The six protagonists the player can pick (data/heroes). */
-export type HeroId = 'voyager' | 'empire' | 'union' | 'android' | 'nomad' | 'freeport';
-export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate' | 'deep' | 'nomad';
+export type HeroId = 'voyager' | 'empire' | 'union' | 'android' | 'nomad' | 'freeport' | 'clan' | 'oracle' | 'exile';
+export type FactionId = 'earth' | 'mars' | 'jupiter' | 'pirate' | 'deep' | 'nomad' | 'numa' | 'arsel' | 'silen';
 export type ResourceId = 'credits' | 'fuel' | 'food' | 'hull';
 export type GoodId =
   | 'water' | 'produce' | 'alloy' | 'medicine' | 'electronics' | 'he3' | 'relic'
-  | 'regolith' | 'nitrogen' | 'perchlorate' | 'deuterium' | 'pgm' | 'seeds' | 'tholin' | 'nanodust' | 'proplyd' | 'organics' | 'pulsar' | 'carbon' | 'souvenir';
+  | 'regolith' | 'nitrogen' | 'perchlorate' | 'deuterium' | 'pgm' | 'seeds' | 'tholin' | 'nanodust' | 'proplyd' | 'organics' | 'pulsar' | 'carbon' | 'souvenir'
+  | 'gravsteel' | 'tidesilk' | 'choirglass';
 export type UpgradeId = 'drive' | 'deep' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'quarters' | 'arms' | 'guns';
 /** A unit in tactical battles: the captain or a crew member. */
 export type UnitKey = string; // 'captain' or a crew id

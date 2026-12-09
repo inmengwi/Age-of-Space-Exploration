@@ -368,14 +368,42 @@ const HERO_FACES: Record<string, Face> = {
     outfitExtra: '<path d="M18 112 Q24 94 42 92 L60 104 L78 92 Q96 94 102 112" stroke="#d8e4ee" stroke-width="6" fill="none" stroke-linecap="round"/>',
     extra: EXTRA.scar({ hair: '', acc: '', shade: '', outfit: '' }) + '<path d="M36 66 v4" stroke="#c9a46a" stroke-width="1"/><path d="M33 70 h6 l-1 5 h-4 Z" fill="#c9a46a"/><circle cx="36" cy="76" r="0.9" fill="#c9a46a"/>',
   },
+
+  // 누마 (울프 1061 c): broad head, grey-brown skin with stone plates, small slow eyes, heavy collar
+  clan: {
+    bg: '#5a3a20', skin: '#8a7a6a', skinShade: '#6a5a4c', hair: '#4a3a30', head: { rx: 25, ry: 23 },
+    hairFront: '', outfit: '#4a3424', brows: 'stern', mouth: 'neutral', eyes: 'narrow',
+    outfitExtra: '<path d="M16 112 Q20 92 60 90 Q100 92 104 112 L104 122 L16 122 Z" fill="#6a4a30"/><path d="M28 100 h64" stroke="#d9945a" stroke-width="4"/><circle cx="60" cy="108" r="5" fill="#d9945a"/><path d="M57 108 h6 M60 105 v6" stroke="#4a3424" stroke-width="1.6"/>',
+    extra: '<path d="M42 38 l6 -4 l6 4 l-6 4 Z M60 34 l6 -4 l6 4 l-6 4 Z M50 44 l5 -3 l5 3 l-5 3 Z M68 44 l5 -3 l5 3 l-5 3 Z" fill="#6a5a4c" opacity="0.8"/><path d="M38 62 l5 -2 M77 60 l5 2 M40 70 l4 -1 M76 69 l4 1" stroke="#5a4a3c" stroke-width="1.6"/>',
+  },
+  // 아르셀 (글리제 667 Cc): tall narrow head, teal skin with glowing spots, gill slits, large dark eyes, sea-silk hood
+  oracle: {
+    bg: '#1a4a3c', skin: '#5ab0a0', skinShade: '#3a8a7c', hair: '#2a6a5c', head: { rx: 18.5, ry: 29 },
+    hairBack: 'M30 70 Q28 26 60 22 Q92 26 90 70 L96 122 L24 122 Z', hairFront: 'M38 34 Q60 18 82 34 Q72 28 60 28 Q48 28 38 34 Z', outfit: '#2a5a8a', brows: 'raised', mouth: 'neutral', eyes: 'big',
+    outfitExtra: '<path d="M30 122 L44 92 L60 104 L76 92 L90 122 Z" fill="#7fe0a0" opacity="0.55"/><circle cx="60" cy="100" r="4" fill="#ffd38a"/><circle cx="52" cy="98" r="2.6" fill="#ffb07a"/><circle cx="68" cy="98" r="2.6" fill="#ff7a5c"/>',
+    extra: '<ellipse cx="51" cy="57" rx="4.2" ry="5.4" fill="#0a1418"/><ellipse cx="69" cy="57" rx="4.2" ry="5.4" fill="#0a1418"/><circle cx="52.4" cy="55.2" r="1.3" fill="#bfffe8"/><circle cx="70.4" cy="55.2" r="1.3" fill="#bfffe8"/><circle cx="44" cy="44" r="1.4" fill="#bfffe8"/><circle cx="76" cy="44" r="1.4" fill="#bfffe8"/><circle cx="48" cy="38" r="1" fill="#bfffe8"/><circle cx="72" cy="38" r="1" fill="#bfffe8"/><circle cx="60" cy="36" r="1.2" fill="#bfffe8"/><path d="M50 80 q-3 2 -6 2 M50 84 q-3 2 -6 2 M70 80 q3 2 6 2 M70 84 q3 2 6 2" stroke="#2a6a5c" stroke-width="1.4" fill="none"/>',
+  },
+  // 실렌 (포말하우트, 대마젤란운 출신): pale violet translucent skin, feather-like sensory filaments, silver eyes
+  exile: {
+    bg: '#2a2450', skin: '#d8cff0', skinShade: '#b4a8d8', hair: '#f0ecff', head: { rx: 19, ry: 27 },
+    hairFront: '', outfit: '#3a3466', brows: 'soft', mouth: 'neutral', eyes: 'big',
+    outfitExtra: '<path d="M22 122 Q30 96 60 94 Q90 96 98 122 Z" fill="#4a4480"/><path d="M40 98 Q60 112 80 98" stroke="#c9b8ff" stroke-width="2" fill="none"/><circle cx="60" cy="106" r="3" fill="#e6e2ff"/>',
+    extra: '<ellipse cx="51" cy="57" rx="3.4" ry="4.4" fill="#cfd6ea"/><ellipse cx="69" cy="57" rx="3.4" ry="4.4" fill="#cfd6ea"/><circle cx="51" cy="57.4" r="1.6" fill="#4a4480"/><circle cx="69" cy="57.4" r="1.6" fill="#4a4480"/>'
+      + '<path d="M44 32 Q36 14 30 8 M52 28 Q48 10 46 2 M60 27 Q60 8 60 0 M68 28 Q72 10 74 2 M76 32 Q84 14 90 8" stroke="#f0ecff" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M36 18 l-4 2 M47 12 l-4 1 M60 10 l-3 0 M73 12 l4 1 M84 18 l4 2" stroke="#c9b8ff" stroke-width="1.6"/>',
+  },
 };
 Object.assign(FACES, HERO_FACES);
+// people of the other civilizations met in the story
+FACES.numa_npc = { ...HERO_FACES.clan, bg: '#3a2a1a', outfit: '#3a2a20', mouth: 'smile', outfitExtra: '<path d="M28 100 h64" stroke="#8a6a4a" stroke-width="4"/>' };
+FACES.arsel_npc = { ...HERO_FACES.oracle, bg: '#16362c', outfit: '#5a3a8a', brows: 'flat' };
+FACES.silen_npc = { ...HERO_FACES.exile, bg: '#1c1838', hair: '#c9c0e0', brows: 'flat' };
 
 /** Which portrait to show for a speaker name used in the story. */
 const SPEAKER_FACE: Record<string, string> = {
   '보리 할머니': 'bori', '아다 오세이 학장': 'osei', '화성 성간학회 서신': 'osei', '류 중령': 'ryu', '진 카스텔': 'jin',
   '강도현 (기록)': 'kang', '하린 (기록)': 'harin', '아스트라 함장 (기록)': 'fleet', '연구원 미나': 'mina',
   '고리상회 수금원': 'thug', '술 취한 화물선 선장': 'captain', '광산선 "도토리"': 'captain', '해적': 'pirate', '연합 보안대원': 'soldier', '함장': 'hero',
+  '바르둔 씨족장': 'numa_npc', '누마 기록자': 'numa_npc', '누마 짐꾼': 'numa_npc', '대관측사제 오슬라': 'arsel_npc', '아르셀 관측사제': 'arsel_npc', '기억자 하엘': 'silen_npc', '실렌 기억자': 'silen_npc',
 };
 
 const cache: Record<string, string> = {};

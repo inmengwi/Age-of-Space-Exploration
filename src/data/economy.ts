@@ -7,6 +7,9 @@ export const FACTIONS: Record<FactionId, { name: string; color: string }> = {
   pirate: { name: '까마귀단', color: '#b48cff' },
   deep: { name: '심우주 개척단', color: '#5fe0c0' },
   nomad: { name: '방랑 선단', color: '#ff9fd0' },
+  numa: { name: '누마 씨족 연합', color: '#d9945a' },
+  arsel: { name: '아르셀 세 해 성국', color: '#7fe0a0' },
+  silen: { name: '실렌 망명 선단', color: '#e6e2ff' },
 };
 
 export { GOODS } from './trade';

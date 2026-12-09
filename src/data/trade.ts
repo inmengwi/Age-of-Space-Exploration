@@ -36,6 +36,10 @@ export const GOODS: Record<GoodId, GoodDef> = {
   pulsar: { name: '펄서 동기 시계', base: 180, desc: '펄서의 박자에 맞춘 시계. 심우주에서 위치를 잴 수 있다.', econ: { frontier: 1.45, core: 1.2 } },
   carbon: { name: '울프-레이에 탄소 그을음', base: 130, desc: '거대한 별의 항성풍에서 응결한 탄소 먼지. 초경량 섬유가 된다.', econ: { core: 1.4, mining: 1.3 } },
   souvenir: { name: '기념품', base: 30, desc: '순례객과 수집가가 찾는 엽서와 우표, 작은 모형.', econ: { core: 1.4, frontier: 1.2 } },
+  // ── the goods of the other civilizations (made only at their home ports)
+  gravsteel: { name: '고중력 단조강', base: 115, desc: '누마 씨족이 1.5G 우물 바닥에서 두드려 편 강철. 같은 두께의 인류 합금보다 세 배 질기다.', econ: { core: 1.25, frontier: 1.35, mining: 1.1 } },
+  tidesilk: { name: '세 해 조수 비단', base: 95, desc: '세 개의 해가 만드는 조수에 맞춰 자라는 아르셀 바다 섬유. 빛에 따라 색이 셋으로 바뀐다.', econ: { core: 1.35, agri: 1.15, frontier: 1.2 } },
+  choirglass: { name: '노래 결정', base: 210, desc: '실렌이 고리의 노래를 담아 기르는 결정. 귀에 대면 아주 먼 합창이 들린다.', econ: { research: 1.45, core: 1.2 } },
 };
 
 export const GOOD_ORDER = Object.keys(GOODS) as GoodId[];
@@ -104,6 +108,13 @@ export const MARKETS: Record<string, MarketDef> = {
     '1초에 약 30번 도는 펄서. 그 박자는 원자시계만큼 고르다.'),
   ngc884: m({ alloy: 0.75, electronics: 0.8 }, { nanodust: 1.4, proplyd: 1.4, organics: 1.4 },
     '방랑 선단이 모이는 큰 장터. 먼 데서 온 진귀한 물건을 비싸게 산다.'),
+  // ── the other civilizations of the zone
+  wolf1061_c: m({ gravsteel: 0.5, alloy: 0.7, pgm: 0.8 }, { produce: 1.7, water: 1.5, tidesilk: 1.5, seeds: 1.5 },
+    '울프 1061 c는 지구 질량의 약 3.4배인 초지구다. 무거운 행성일수록 금속이 깊이 가라앉아 있다. 뜨거운 표면 대신 지하에서 살면 물과 작물이 귀하다.'),
+  gj667_cc: m({ tidesilk: 0.5, produce: 0.7, water: 0.7 }, { gravsteel: 1.6, electronics: 1.5, choirglass: 1.6 },
+    '글리제 667 C는 오렌지색 두 별과 함께 도는 삼중성계의 붉은 왜성이다. Cc는 거주가능영역 안의 초지구라 바다가 있을 수 있다.'),
+  fomalhaut_ring: m({ choirglass: 0.5, water: 0.7, nanodust: 0.8 }, { gravsteel: 1.6, produce: 1.6, medicine: 1.5 },
+    '포말하우트는 약 4억 4천만 살의 젊은 별이라 토박이 생명은 기대하기 어렵다. 고리의 얼음과 먼지는 거주 원통을 짓고 물을 얻기에 넉넉하다.'),
   // ── the core, the halo and beyond
   sgrb2_n: m({ organics: 0.5 }, { alloy: 1.6, electronics: 1.6, produce: 1.5 },
     '2009년 이 구름에서 에틸 포메이트가 검출되었다. 라즈베리 향을 내는 분자다. 알코올 구름도 있다.'),
