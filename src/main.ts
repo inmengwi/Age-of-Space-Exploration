@@ -1,6 +1,8 @@
 import './style.css';
 import type { Body, Contract, CrewId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
-import { CREW, CREW_ORDER, CAPTAIN_NAME, FLAG_PERKS, PERK_TEXT, WHOLE_PERKS } from './data/crew';
+import { CREW, CREW_ORDER, FLAG_PERKS, PERK_TEXT, WHOLE_PERKS } from './data/crew';
+import { HEROES, HERO_ORDER, isHero } from './data/heroes';
+import type { HeroId } from './types';
 import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
 import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from './data/stars';
 import { REGIONS, type RegionId } from './data/galaxy';
@@ -14,6 +16,7 @@ import {
   convoyAmbush, convoyLost, SCENE_BY_ID, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE,
   loreKnown, loreMore, loreNews, loreOpen,
+  heroProgress, heroEnding,
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
 } from './state';
 import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
@@ -41,6 +44,12 @@ const regionName = (sys: string) => REGIONS[regionOf(sys) as RegionId]?.name ?? 
 const iga = (w: string) => {
   const c = w.charCodeAt(w.length - 1);
   return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? '이' : '가';
+};
+/** Particle 으로/로 by the last syllable (ㄹ takes 로). */
+const ro = (w: string) => {
+  const c = w.charCodeAt(w.length - 1);
+  const f = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : 0;
+  return f && f !== 8 ? '으로' : '로';
 };
 const hash = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
 /** Face image for a crew id or speaker name; falls back to an initial. */
@@ -112,8 +121,22 @@ function renderStats() {
     <div class="stat"><label>${esc(rank(S).name)}</label><b>명성 ${S.fame}</b></div>`;
 }
 
+/** Where a story step waits, in words. */
+function placeName(where: string) {
+  const b = BODY_BY_ID[where];
+  if (b) return b.station?.name ?? `${SYSTEM_BY_ID[SYSTEM_OF[where]].name} · ${b.name}`;
+  return SYSTEM_BY_ID[where]?.name ?? where;
+}
+
 function renderLeads() {
-  $('#leads').innerHTML = `<h3>이야기 실마리</h3><ul class="leads">${leads(S).map((l) => `<li class="${l.done === undefined ? '' : l.done ? 'key done' : 'key'}">${l.done === undefined ? '' : l.done ? '✓ ' : '○ '}${esc(l.text)}</li>`).join('')}</ul>`;
+  const H = HEROES[S.hero];
+  const pr = heroProgress(S);
+  const end = heroEnding(S);
+  const heroBox = `<div class="hero-path" style="--c:${H.color}"><h3>주인공의 길 <small>「${esc(H.arcTitle)}」</small></h3>
+    <p class="hero-goal">${esc(H.goal)}</p>
+    ${end ? `<p class="hero-next done">✓ 결말: 「${esc(end.title)}」</p>` : pr.next ? `<p class="hero-next">▶ ${esc(pr.next.goal)} <small>${esc(placeName(pr.next.where))}</small></p>` : '<p class="hero-next done">✓ 이야기의 끝에 닿았다</p>'}
+    <div class="hero-steps">${pr.steps.map((st) => `<i class="${st.ok ? 'ok' : st === pr.steps.find((x) => !x.ok) ? 'now' : ''}" title="${esc(st.goal)}"></i>`).join('')}</div></div>`;
+  $('#leads').innerHTML = `${heroBox}<h3>이야기 실마리</h3><ul class="leads">${leads(S).map((l) => `<li class="${l.done === undefined ? '' : l.done ? 'key done' : 'key'}">${l.done === undefined ? '' : l.done ? '✓ ' : '○ '}${esc(l.text)}</li>`).join('')}</ul>`;
 }
 
 function bodyBadges(b: Body) {
@@ -213,8 +236,9 @@ function renderCrew() {
   const aboardIds = CREW_ORDER.filter((id) => aboard(S, id));
   const squad = new Set(squadOf(S));
   const compact = aboardIds.length > 6;
-  const captain = `<button class="crew-card" data-captain="1" style="--c:#ffd38a">${face('hero', '함')}
-    <div><b>${CAPTAIN_NAME} <small class="inline">(당신)</small></b><small>${esc(CLASSES.captain.role)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
+  const H = HEROES[S.hero];
+  const captain = `<button class="crew-card" data-captain="1" style="--c:${H.color}">${face(H.id, H.name[0])}
+    <div><b>${esc(H.name)} <small class="inline">(당신 · 함장)</small></b><small>${esc(H.race)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
   const free = berths(S) - S.crew.length;
   $('#crew').innerHTML = `<h3>여명호 승무원 <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
     <div class="${compact ? 'crew-grid' : ''}">${aboardIds.map((id) => {
@@ -268,6 +292,11 @@ function toast(items: string[]) {
 
 function speakerHtml(node: SceneNode) {
   if (!node.speaker) return '';
+  if (isHero(node.speaker)) {
+    const h = HEROES[node.speaker];
+    const you = node.speaker === S.hero ? ' · 당신' : '';
+    return `<div class="speaker" style="--c:${h.color}">${face(h.id, h.name[0], 'talk')}<b>${esc(h.name)}</b><small>${esc(h.race)} · ${esc(h.role)}${you}</small></div>`;
+  }
   const c = CREW[node.speaker as CrewId];
   if (c) return `<div class="speaker" style="--c:${c.color}">${face(node.speaker, c.portrait, 'talk')}<b>${c.name}</b><small>${c.role}</small></div>`;
   return `<div class="speaker other">${face(node.speaker, node.speaker.slice(0, 1), 'talk')}<b>${esc(node.speaker)}</b></div>`;
@@ -362,6 +391,10 @@ async function afterScenes() {
     S.flags.push('end_shown');
     save(S);
     openEnding();
+  } else if (heroEnding(S) && !S.flags.includes('hero_end_shown')) {
+    S.flags.push('hero_end_shown');
+    save(S);
+    openHeroEnding();
   }
 }
 
@@ -793,11 +826,28 @@ function battleSheet(k: UnitKey) {
 }
 
 function openCaptain() {
-  openModal(`<div class="crew-detail" style="--c:#ffd38a">
-    ${face('hero', '함', 'big')}
-    <div><h2>${CAPTAIN_NAME}</h2><p class="role">여명호의 주인 · 지휘관</p></div>
+  const H = HEROES[S.hero];
+  const pr = heroProgress(S);
+  const others = HERO_ORDER.filter((id) => id !== S.hero);
+  openModal(`<div class="crew-detail" style="--c:${H.color}">
+    ${face(H.id, H.name[0], 'big')}
+    <div><h2>${esc(H.name)}</h2><p class="role">${esc(H.race)} · ${esc(H.role)} · ${esc(H.age)}</p></div>
   </div>
-  <p class="bio">빚을 내어 산 낡은 탐사선 한 척과, 별지도의 빈칸을 채우겠다는 고집. 싸움은 피할 수 있으면 피하지만, 동료가 위험하면 맨 앞에 선다.</p>
+  <p class="bio">${esc(H.bio)}</p>
+  <p class="hint"><b>${esc(H.race)}</b>: ${esc(H.raceDesc)}</p>
+  <p class="hint"><b>성격</b>: ${esc(H.personality)}</p>
+  <p class="hint"><b>타고난 재능</b>: ${esc(H.perks.map((p) => PERK_TEXT[p.kind](p.value)).join(', '))}${H.noFood ? ', 식량을 먹지 않는다' : ''}</p>
+  <h3>주인공의 길 · 「${esc(H.arcTitle)}」</h3>
+  <p class="hint">${esc(H.goal)}</p>
+  <ol class="hero-arc">${pr.steps.map((st) => `<li class="${st.ok ? 'ok' : ''}">${st.ok ? '✓' : '○'} ${esc(st.goal)} <small>${esc(placeName(st.where))}</small></li>`).join('')}</ol>
+  <h3>이 시대의 다른 주인공들</h3>
+  <ul class="hero-others">${others.map((id) => {
+    const o = HEROES[id];
+    const met = S.flags.includes(`met_${id}`);
+    return met
+      ? `<li style="--c:${o.color}">${face(id, o.name[0])}<div><b>${esc(o.name)}</b> <small class="inline">${esc(o.race)} · ${esc(o.role)}${S.flags.includes(`helped_${id}`) ? ' · <span class="ok">도움을 주었다</span>' : ''}</small><small>${esc(o.goal)}</small></div></li>`
+      : `<li class="unknown">${face('', '?')}<div><b>???</b><small>${esc(o.race)} · 아직 만나지 못했다</small></div></li>`;
+  }).join('')}</ul>
   ${battleSheet('captain')}
   <p class="hint">전투에서 싸우면 경험치가 쌓여 레벨이 오른다. 조선소의 「승무원 장비」 개조는 모두의 체력, 공격, 방어를 올려 준다.</p>`);
 }
@@ -844,7 +894,7 @@ function openJournal(tab: JTab = 'log') {
       <h3>세력 평판</h3><ul class="codex">${(Object.keys(FACTIONS) as (keyof typeof FACTIONS)[]).map((f) => `<li><b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b> ${S.rep[f] > 0 ? '+' : ''}${S.rep[f]} <small>「${esc(FACTION_LORE[f].motto)}」 · ${esc(FACTION_LORE[f].seat)} · ${esc(FACTION_LORE[f].leader)}</small><p>${esc(FACTION_LORE[f].text)}</p></li>`).join('')}</ul>
       <h3>명성</h3><p>${S.fame} · ${esc(rank(S).name)} ${RANKS.filter((r) => r.fame > S.fame)[0] ? `(다음: ${RANKS.filter((r) => r.fame > S.fame)[0].name}, 명성 ${RANKS.filter((r) => r.fame > S.fame)[0].fame})` : ''}</p>`;
   }
-  openModal(`<h2>${CAPTAIN_NAME}의 기록</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}`);
+  openModal(`<h2>${esc(HEROES[S.hero].name)}의 기록</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}`);
   $('#modal').querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => (b.onclick = () => openJournal(b.dataset.tab as JTab)));
   $('#modal').querySelectorAll<HTMLButtonElement>('[data-mate]').forEach((b) => (b.onclick = () => openCrew(b.dataset.mate!)));
 }
@@ -860,7 +910,7 @@ function openMenu() {
     if ($('#btn-new').dataset.confirm) {
       clearSave();
       $('#modal').hidden = true;
-      startNew();
+      showHeroSelect();
     } else {
       $('#btn-new').dataset.confirm = '1';
       $('#btn-new').textContent = '정말 지울까요? 한 번 더 누르면 새로 시작합니다';
@@ -910,10 +960,31 @@ function openEnding() {
   </div>`);
 }
 
+function openHeroEnding() {
+  const H = HEROES[S.hero];
+  const end = heroEnding(S);
+  if (!end) return;
+  const others = HERO_ORDER.filter((id) => id !== S.hero);
+  openModal(`<div class="ending" style="--c:${H.color}">
+    <p class="kicker">${esc(H.name)}의 이야기 「${esc(H.arcTitle)}」 완결</p>
+    ${face(H.id, H.name[0], 'big')}
+    <h2>${esc(end.title)}</h2>
+    <p>${esc(end.text)}</p>
+    <div class="ending-stats"><div><b>${S.day}</b><small>항해 일수</small></div><div><b>${S.visited.length}</b><small>방문한 별</small></div><div><b>${S.fame}</b><small>명성</small></div><div><b>${others.filter((id) => S.flags.includes(`met_${id}`)).length}/5</b><small>만난 주인공</small></div></div>
+    <h3>같은 시대, 다른 주인공들</h3>
+    <ul class="hero-fates">${others.map((id) => {
+      const o = HEROES[id];
+      const line = S.flags.includes(`helped_${id}`) ? o.fate.helped : S.flags.includes(`met_${id}`) ? o.fate.met : o.fate.unmet;
+      return `<li style="--c:${o.color}">${face(id, o.name[0])}<div><b>${esc(o.name)}</b><p>${esc(line)}</p></div></li>`;
+    }).join('')}</ul>
+    <p class="hint">항해는 계속된다. 다른 주인공으로 새로 시작하면, 지금의 당신이 그 이야기 속 인물로 나온다.</p>
+  </div>`);
+}
+
 // ───────────────────────────── title & boot
 
-function startNew() {
-  S = newGame();
+function startNew(hero: HeroId = 'voyager') {
+  S = newGame(hero);
   view = 'map';
   map.selected = null;
   save(S);
@@ -950,10 +1021,42 @@ function showTitle() {
       $('#btn-start').textContent = '저장된 항해를 지우고 새로 시작할까요? 한 번 더 누르세요';
       return;
     }
-    startNew();
+    showHeroSelect();
   };
   $('#btn-continue')?.addEventListener('click', () => continueGame(saved!));
   $('#btn-how').onclick = openHowTo;
+}
+
+/** Start of a new voyage: pick one of the six protagonists. */
+function showHeroSelect(pick: HeroId = 'voyager') {
+  const t = $('#title');
+  t.hidden = false;
+  const H = HEROES[pick];
+  t.innerHTML = `<div class="hero-select">
+    <p class="kicker">2341년, 도약력 40년 · 누구의 항해를 시작할까</p>
+    <h2>주인공 선택</h2>
+    <div class="hero-grid">${HERO_ORDER.map((id) => {
+      const h = HEROES[id];
+      return `<button class="hero-card${id === pick ? ' on' : ''}" data-hero="${id}" style="--c:${h.color}">${face(id, h.name[0])}<b>${esc(h.name)}</b><small>${esc(h.race)}</small><em>${esc(h.goal.split(':')[0])}</em></button>`;
+    }).join('')}</div>
+    <div class="hero-detail" style="--c:${H.color}">
+      ${face(H.id, H.name[0], 'big')}
+      <div>
+        <h3>${esc(H.name)} <small>${esc(H.race)} · ${esc(H.role)} · ${esc(H.age)}</small></h3>
+        <p class="hero-goal">${esc(H.goal)}</p>
+        <p>${esc(H.bio)}</p>
+        <p class="hint"><b>${esc(H.race)}</b>: ${esc(H.raceDesc)}</p>
+        <p class="hint"><b>성격</b>: ${esc(H.personality)}</p>
+        <p class="hint"><b>시작</b>: ${esc(H.startText)}</p>
+        <p class="hint"><b>타고난 재능</b>: ${esc(H.perks.map((p) => PERK_TEXT[p.kind](p.value)).join(', '))}</p>
+        <p class="hint"><b>메인 이야기</b>: 「${esc(H.arcTitle)}」 · 고르지 않은 다섯 주인공은 항로에서 만나는 인물로 등장한다.</p>
+      </div>
+    </div>
+    <div class="title-btns row"><button class="ghost" id="btn-back">돌아가기</button><button class="primary" id="btn-go">${esc(H.name)}${ro(H.name)} 시작</button></div>
+  </div>`;
+  t.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((b) => (b.onclick = () => showHeroSelect(b.dataset.hero as HeroId)));
+  $('#btn-back').onclick = showTitle;
+  $('#btn-go').onclick = () => startNew(pick);
 }
 
 $('#btn-journal').onclick = () => openJournal();

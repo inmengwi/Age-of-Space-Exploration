@@ -1,4 +1,4 @@
-import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId, PerkKind, ResourceId, Scene, UnitKey, UpgradeId } from './types';
+import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId, HeroId, PerkKind, ResourceId, Scene, UnitKey, UpgradeId } from './types';
 import { CREW, CREW_ORDER, FLAG_PERKS, WHOLE_PERKS } from './data/crew';
 import { MATE_SCENES } from './data/mates';
 import { DEEP_STORY } from './data/deepstory';
@@ -10,19 +10,23 @@ import { EVENTS, TALKS } from './data/talks';
 import { FIGHTS } from './data/fights';
 import { LORE_SCENES } from './data/lorestory';
 import { LORE, anyOf, type LoreEntry } from './data/lore';
+import { HEROES, type HeroStep } from './data/heroes';
+import { HERO_SCENES } from './data/herostory';
 
-export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES];
+export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...HERO_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
 
 const SAVE_KEY = 'aose-save-v2';
 
-export function newGame(): GameState {
-  return {
+export function newGame(hero: HeroId = 'voyager'): GameState {
+  const h = HEROES[hero];
+  const s: GameState = {
     version: 2,
+    hero,
     day: 1,
-    system: 'sol',
-    body: 'luna',
-    lastStation: 'luna',
+    system: SYSTEM_OF[h.startBody],
+    body: h.startBody,
+    lastStation: h.startBody,
     res: { credits: 800, fuel: 30, food: 60, hull: 100 },
     cargo: Object.fromEntries(GOOD_ORDER.map((g) => [g, 0])) as Record<GoodId, number>,
     up: { drive: 0, deep: 0, tank: 0, cargo: 0, sensor: 0, hull: 0, quarters: 0, arms: 0, guns: 0 },
@@ -50,6 +54,11 @@ export function newGame(): GameState {
     market: {},
     jobs: {},
   };
+  for (const [k, v] of Object.entries(h.start.res ?? {}) as [ResourceId, number][]) s.res[k] = v;
+  for (const [k, v] of Object.entries(h.start.up ?? {}) as [UpgradeId, number][]) s.up[k] = v;
+  for (const [k, v] of Object.entries(h.start.rep ?? {}) as [FactionId, number][]) s.rep[k] = v;
+  if (s.system !== 'sol') s.visited.push(s.system);
+  return s;
 }
 
 export function save(s: GameState): void {
@@ -85,6 +94,8 @@ export function load(): GameState | null {
     s.wagesOwed ??= 0;
     s.market ??= {};
     s.jobs ??= {};
+    // saves from before the protagonists: the original captain
+    s.hero ??= 'voyager';
     return s;
   } catch {
     return null;
@@ -125,6 +136,8 @@ export function perk(s: GameState, kind: PerkKind): number {
       best = Math.max(best, v);
     }
   }
+  // the captain's own talent counts like a crew member's (not boosted by bonds)
+  for (const p of HEROES[s.hero]?.perks ?? []) if (p.kind === kind) best = Math.max(best, p.value);
   const cap = PERK_CAP[kind];
   return cap === undefined ? best : Math.min(cap, best);
 }
@@ -144,13 +157,15 @@ export const caps = (s: GameState) => ({
 });
 export const rank = (s: GameState) => [...RANKS].reverse().find((r) => s.fame >= r.fame)!;
 /** The captain, one ration per three crew, and escort crews. */
-export const foodPerDay = (s: GameState) => Math.max(1, Math.round((1 + Math.ceil(s.crew.length / 3) + s.fleet.length) * (1 - perk(s, 'food'))));
+export const foodPerDay = (s: GameState) => Math.max(1, Math.round(((HEROES[s.hero]?.noFood ? 0 : 1) + Math.ceil(s.crew.length / 3) + s.fleet.length) * (1 - perk(s, 'food'))));
 
 /** Where a travel event happens: the destination region and whether it is a deep-space jump. */
 export interface TravelCtx { region: string; deep: boolean }
 
 export function check(s: GameState, c?: Cond, ctx?: TravelCtx): boolean {
   if (!c) return true;
+  if (c.hero && s.hero !== c.hero) return false;
+  if (c.notHero && s.hero === c.notHero) return false;
   if (c.hired && !hired(s, c.hired)) return false;
   if (c.notHired && hired(s, c.notHired)) return false;
   if (c.region && (ctx?.region ?? regionOf(s.system)) !== c.region) return false;
@@ -1032,4 +1047,20 @@ export function loreNews(s: GameState): string[] {
     }
   }
   return out;
+}
+
+// ───────────────────────────── the protagonist's own story
+
+/** The steps of the protagonist's main story and which are done; `next` is the first open one. */
+export function heroProgress(s: GameState): { steps: (HeroStep & { ok: boolean })[]; next?: HeroStep; done: boolean } {
+  const h = HEROES[s.hero];
+  const steps = h.arc.map((st) => ({ ...st, ok: st.done.every((c) => check(s, c)) }));
+  const next = steps.find((st) => !st.ok);
+  return { steps, next, done: !next };
+}
+/** The ending the protagonist reached, once their story is over (the voyager's is chapter 1 itself). */
+export function heroEnding(s: GameState) {
+  const h = HEROES[s.hero];
+  const id = Object.keys(h.endings).find((k) => has(s, k));
+  return id ? { id, ...h.endings[id] } : undefined;
 }

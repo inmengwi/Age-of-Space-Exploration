@@ -323,6 +323,54 @@ function mateFace(m: MateSpec): Face {
 }
 for (const m of MATES) FACES[m.id] = mateFace(m);
 
+// ───────────────────────────── the six protagonists (data/heroes): one look per people of the setting
+
+const HERO_FACES: Record<string, Face> = {
+  // 지구인 explorer: goggles pushed up, flight jacket with the old expedition patch
+  voyager: {
+    bg: '#2a4a7a', skin: '#e8bc98', skinShade: '#c99a78', hair: '#2a2028',
+    hairFront: HAIR.messy.front, outfit: '#3a4a66', brows: 'raised', mouth: 'smile', eyes: 'big',
+    outfitExtra: '<path d="M44 92 L60 108 L76 92" stroke="#ffd38a" stroke-width="3" fill="none"/><circle cx="86" cy="104" r="5" fill="#ffd38a"/><path d="M83 104 l3 -3 l3 3 l-3 3 Z" fill="#3a4a66"/>',
+    extra: EXTRA.goggles({ hair: '#2a2028', acc: '#ffd38a', shade: '#c99a78', outfit: '#3a4a66' }) + EXTRA.freckles({ hair: '', acc: '', shade: '', outfit: '' }),
+  },
+  // 화성 혈통 heiress: long narrow head, deep red hair, silver bone-brace at the collar
+  empire: {
+    bg: '#5a1f24', skin: '#f0cdb8', skinShade: '#d2a892', hair: '#8a1e22', head: { rx: 19.5, ry: 28 },
+    hairBack: HAIR.long.back, hairFront: HAIR.parted.front, outfit: '#3a1418', brows: 'stern', mouth: 'smirk', eyes: 'narrow',
+    outfitExtra: '<path d="M30 122 L40 92 L60 100 L80 92 L90 122 Z" fill="#8a1e22"/><path d="M44 90 Q60 98 76 90" stroke="#c8ccd6" stroke-width="3" fill="none"/><path d="M50 94 v8 M60 97 v8 M70 94 v8" stroke="#c8ccd6" stroke-width="1.6"/>',
+    extra: '<path d="M44 30 L50 22 L55 28 L60 18 L65 28 L70 22 L76 30" stroke="#d8b04a" stroke-width="2" fill="none"/><circle cx="60" cy="20" r="1.8" fill="#ff6a5a"/>' + EXTRA.earring({ hair: '', acc: '#d8b04a', shade: '', outfit: '' }),
+  },
+  // 프록시마 태생 envoy: wide dark-adapted eyes behind amber lenses, Union blue with gold braid
+  union: {
+    bg: '#1f3460', skin: '#8a5a3c', skinShade: '#6e4428', hair: '#14121a',
+    hairFront: HAIR.buzz.front, outfit: '#22386a', brows: 'soft', mouth: 'smile', eyes: 'big',
+    outfitExtra: '<path d="M44 92 L60 112 L76 92" stroke="#e8c26a" stroke-width="3" fill="none"/><rect x="20" y="100" width="16" height="5" rx="2" fill="#e8c26a"/><rect x="84" y="100" width="16" height="5" rx="2" fill="#e8c26a"/><circle cx="60" cy="106" r="3.4" fill="#6fa8ff"/>',
+    extra: '<rect x="41" y="51" width="18" height="12" rx="5" fill="#ffb347" opacity="0.38" stroke="#3a2a18" stroke-width="1.4"/><rect x="61" y="51" width="18" height="12" rx="5" fill="#ffb347" opacity="0.38" stroke="#3a2a18" stroke-width="1.4"/><path d="M59 56 h2" stroke="#3a2a18" stroke-width="1.4"/>',
+  },
+  // RA-9 android: pale alloy skin, seams, cyan eye-lights, no hair
+  android: {
+    bg: '#1c3a48', skin: '#c8d4de', skinShade: '#94a4b4', hair: '#6a7a8a',
+    hairFront: '', outfit: '#2c3c4c', brows: 'flat', mouth: 'neutral', eyes: 'open',
+    outfitExtra: '<rect x="50" y="98" width="20" height="10" rx="2" fill="#8fe9ff" opacity="0.7"/><path d="M30 104 h14 M76 104 h14" stroke="#8fe9ff" stroke-width="1.4"/><text x="60" y="118" font-size="6" text-anchor="middle" fill="#8fe9ff" font-family="monospace">RA-9</text>',
+    extra: EXTRA.android({ hair: '', acc: '#8fe9ff', shade: '', outfit: '' }) + '<path d="M38 50 Q60 44 82 50" stroke="#94a4b4" stroke-width="1" fill="none"/><path d="M60 29 v10" stroke="#94a4b4" stroke-width="1"/>',
+  },
+  // 선상인 scout: long braids with rope beads, knot marks, gravity-harness straps
+  nomad: {
+    bg: '#5a3a2a', skin: '#f2d2c0', skinShade: '#d6b09c', hair: '#3a2416', head: { rx: 21, ry: 27 },
+    hairBack: HAIR.braids.back, hairFront: HAIR.braids.front, outfit: '#6a4a36', brows: 'soft', mouth: 'grin', eyes: 'big',
+    outfitExtra: '<path d="M34 96 L52 122 M86 96 L68 122" stroke="#ffb07a" stroke-width="4"/><circle cx="43" cy="109" r="3" fill="#3a2416"/><circle cx="77" cy="109" r="3" fill="#3a2416"/>',
+    extra: '<circle cx="40" cy="96" r="2.4" fill="#ffb07a"/><circle cx="80" cy="96" r="2.4" fill="#ffb07a"/><circle cx="40" cy="88" r="2" fill="#e8d0a0"/><circle cx="80" cy="88" r="2" fill="#e8d0a0"/><path d="M45 66 q2 -3 4 0 q2 3 4 0" stroke="#b0705a" stroke-width="1" fill="none"/>' + EXTRA.blush({ hair: '', acc: '', shade: '', outfit: '' }),
+  },
+  // 얼음태생 smuggler: snow-pale skin, silver hair, bell earring, fur-lined parka, old scar
+  freeport: {
+    bg: '#20384a', skin: '#f6eef0', skinShade: '#d6cdd4', hair: '#d8e4ee',
+    hairFront: HAIR.spiky.front, outfit: '#1e2a36', brows: 'stern', mouth: 'smirk', eyes: 'narrow',
+    outfitExtra: '<path d="M18 112 Q24 94 42 92 L60 104 L78 92 Q96 94 102 112" stroke="#d8e4ee" stroke-width="6" fill="none" stroke-linecap="round"/>',
+    extra: EXTRA.scar({ hair: '', acc: '', shade: '', outfit: '' }) + '<path d="M36 66 v4" stroke="#c9a46a" stroke-width="1"/><path d="M33 70 h6 l-1 5 h-4 Z" fill="#c9a46a"/><circle cx="36" cy="76" r="0.9" fill="#c9a46a"/>',
+  },
+};
+Object.assign(FACES, HERO_FACES);
+
 /** Which portrait to show for a speaker name used in the story. */
 const SPEAKER_FACE: Record<string, string> = {
   '보리 할머니': 'bori', '아다 오세이 학장': 'osei', '화성 성간학회 서신': 'osei', '류 중령': 'ryu', '진 카스텔': 'jin',

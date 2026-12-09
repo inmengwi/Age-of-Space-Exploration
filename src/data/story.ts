@@ -7,6 +7,7 @@ export const STORY: Scene[] = [
   // ───────────────────────────── 프롤로그 (루나 정거장)
   {
     id: 'prologue', title: '프롤로그: 여명호', trigger: 'dock', at: 'luna', priority: 100,
+    cond: { hero: 'voyager' },
     start: 'a',
     nodes: {
       a: {
@@ -500,7 +501,7 @@ export const STORY: Scene[] = [
       },
       b: {
         speaker: '강도현 (기록)',
-        text: '고리 가장자리에 여명호의 탐사정이 붙어 있다. 기록 장치에서 스승의 목소리가 흘러나온다.\n"이 고리는 문이다. 별과 별을 잇는. 우리는 문을 지나 다음 별로 간다. 여명호의 부호를 신호에 실어 두마. 언젠가 다음 항해자가 오도록."',
+        text: '고리 가장자리에 여명호의 탐사정이 붙어 있다. 기록 장치에서 강도현 함장의 목소리가 흘러나온다.\n"이 고리는 문이다. 별과 별을 잇는. 우리는 문을 지나 다음 별로 간다. 여명호의 부호를 신호에 실어 두마. 언젠가 다음 항해자가 오도록."',
         next: 'c',
       },
       c: {
@@ -540,7 +541,13 @@ export const STORY: Scene[] = [
       },
       partial_end: { text: '고리는 열리지 않았다. 하지만 대답은 있었다. 누군가 저 너머에서 듣고 있다.\n노래와 문법, 모든 열쇠를 모은 다음 다시 오기로 한다.', next: 'epilogue' },
       silent: { text: '당신은 고리를 오래 바라본다. 대답할 말을 아직 모른다. 하지만 이것이 시작이라는 건 안다.', effect: { set: ['echo_partial'] }, next: 'epilogue' },
-      epilogue: { text: '함교에 승무원들이 모여 있다.', next: 'ep_seoyun' },
+      epilogue: { text: '함교에 승무원들이 모여 있다.', next: 'ep_voyager' },
+      ep_voyager: { speaker: 'voyager', cond: { hero: 'voyager' }, elseNext: 'ep_empire', text: '"스승님. 다음 항해자, 여기 왔어요." 당신은 탐사정의 녹음기를 가만히 쥔다. 문 너머 어딘가에서 그가 웃고 있을 것 같다.', next: 'ep_seoyun' },
+      ep_empire: { speaker: 'empire', cond: { hero: 'empire' }, elseNext: 'ep_union', text: '"에코에 대답한 배." 세라핀이 장부에 한 줄을 적는다. "이 문이 누구 것인지는 아직 적지 않겠어. 하지만 처음 본 건 화성이야."', next: 'ep_seoyun' },
+      ep_union: { speaker: 'union', cond: { hero: 'union' }, elseNext: 'ep_android', text: '레안이 렌즈를 벗고 고리를 맨눈으로 본다. "이건 어느 한 나라 것이 될 수 없어요. 조약에 한 줄 더 넣어야겠네요. 문은 모두의 것이다."', next: 'ep_seoyun' },
+      ep_android: { speaker: 'android', cond: { hero: 'android' }, elseNext: 'ep_nomad', text: '"함장님의 목소리 지문과 일치합니다." 이음이 탐사정에 손을 얹는다. "다음 항해자가 왔습니다. …저였습니다. 이것도 농담이 됩니까?"', next: 'ep_seoyun' },
+      ep_nomad: { speaker: 'nomad', cond: { hero: 'nomad' }, elseNext: 'ep_freeport', text: '아라가 손목의 매듭을 고리 쪽으로 들어 올린다. "메아리호도 이 노래를 따라왔을까요? 그렇다면 문 너머에도 우리 줄이 있겠네요."', next: 'ep_seoyun' },
+      ep_freeport: { speaker: 'freeport', cond: { hero: 'freeport' }, elseNext: 'ep_seoyun', text: '바루가 휘파람을 분다. "지구도 화성도 아직 모르는 항로라. 밀수꾼한테 이보다 좋은 소식이 있나. …농담이야. 반쯤은."', next: 'ep_seoyun' },
       ep_seoyun: { speaker: 'seoyun', cond: { crew: 'seoyun' }, text: '"돌아가면 류 중령님께 제7함대 이야기를 할 거예요. 그다음엔… 함장 배에서 계속 별을 읽어도 되죠?"', next: 'ep_miro' },
       ep_miro: { speaker: 'miro', cond: { crew: 'miro' }, text: '미로가 고리를 넋 놓고 본다. "저 문, 엔진으로 치면 엄청난 물건이에요. 다음 항해 전에 여명호 좀 제대로 뜯어고쳐도 돼요?"', next: 'ep_elias' },
       ep_elias: { speaker: 'elias', cond: { crew: 'elias' }, text: '"학회 사람들 얼굴이 벌써 보이네요. 아니, 그보다… 이제 겨우 첫 단어를 읽었을 뿐이에요."', next: 'ep_noa' },
