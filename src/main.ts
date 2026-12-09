@@ -269,7 +269,7 @@ function refresh() {
   renderContracts();
   renderCrew();
   if (view === 'station') renderStation();
-  const news = loreNews(S);
+  const news = $('#title').hidden === false ? [] : loreNews(S);
   if (news.length) {
     save(S);
     toast(news.length > 3 ? [...news.slice(0, 2), `세계관 기록 ${news.length - 2}건 더 (기록 > 세계관)`] : news);
@@ -1037,7 +1037,7 @@ function showHeroSelect(pick: HeroId = 'voyager') {
     <h2>주인공 선택</h2>
     <div class="hero-grid">${HERO_ORDER.map((id) => {
       const h = HEROES[id];
-      return `<button class="hero-card${id === pick ? ' on' : ''}" data-hero="${id}" style="--c:${h.color}">${face(id, h.name[0])}<b>${esc(h.name)}</b><small>${esc(h.race)}</small><em>${esc(h.goal.split(':')[0])}</em></button>`;
+      return `<button class="hero-card${id === pick ? ' on' : ''}" data-hero="${id}" style="--c:${h.color}">${face(id, h.name[0])}<b>${esc(h.name)}</b><small>${esc(h.race)}${h.alien ? ' · 다른 별 출신' : ''}</small><em>${esc(h.goal.split(':')[0])}</em></button>`;
     }).join('')}</div>
     <div class="hero-detail" style="--c:${H.color}">
       ${face(H.id, H.name[0], 'big')}

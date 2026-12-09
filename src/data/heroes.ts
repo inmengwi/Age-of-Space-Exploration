@@ -41,6 +41,8 @@ export interface HeroDef {
   /** Shown on the selection card. */
   startText: string;
   perks: Perk[];
+  /** Born under another sun: the voyage starts outside humanity's worlds. */
+  alien?: boolean;
   /** The captain eats no rations (androids). */
   noFood?: boolean;
   arc: HeroStep[];
@@ -216,7 +218,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     role: '오르 씨족의 무역선장 · 가장 무거운 자가 되려는 자', age: '38세 (지구 나이)', personality: '느리고 묵직하다. 쉽게 약속하지 않지만, 한번 "지겠다"고 하면 끝까지 진다. 인류의 농담을 좋아하는데 늘 한 박자 늦게 웃는다.',
     goal: '씨족의 길: 인류 구역과 무역로를 열어 말라 가는 우물을 살린다', arcTitle: '무거운 약속',
     bio: '아홉 씨족 중 가장 가난한 오르 씨족. 우물 바닥의 지하수가 해마다 줄고, 1.5G의 우물에서 배를 띄우는 값은 너무 비싸다. 살 길은 41광년 구역과의 무역뿐인데, 지구연합은 경계 전쟁 때 누마가 양쪽에 강철을 판 일을 잊지 않았다.\n10년 전 강도현이라는 인류 함장이 깊은 우물에서 연료를 빌리며 여명호의 담보 증서를 남겼다. 빚은 끝내 갚아지지 않았고, 씨족은 증서를 들고 루나 법원에서 배를 찾아왔다. 이제 그 배로 씨족의 짐을 진다.',
-    color: '#d9945a', startBody: 'wolf1061_c',
+    color: '#d9945a', startBody: 'wolf1061_c', alien: true,
     start: { res: { credits: 1300, fuel: 40 }, up: { drive: 1, cargo: 1 }, rep: { numa: 8, mars: 2, earth: -2 } },
     startText: '울프 1061 c 깊은 우물 항(누마 씨족)에서 출발 · 크레딧 1,300 · 도약 엔진 Mk2·화물칸 개조 · 누마 평판 높음, 지구 평판 낮음',
     perks: [{ kind: 'cargo', value: 6 }, { kind: 'repair', value: 0.2 }],
@@ -243,7 +245,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     role: '세 해 성국의 젊은 관측사제 · 첫 거울을 의심하는 자', age: '27세 (지구 나이)', personality: '조용하고 집요하다. 질문을 멈추지 못한다. 기도와 계산이 같은 일이라고 믿었는데, 요즘은 확신이 없다.',
     goal: '신의 증명: 첫 거울을 남긴 이가 신인지, 우리보다 앞서 건넌 이웃인지 확인한다', arcTitle: '세 해 밖으로',
     bio: '600년 전 바다 밑에서 떠오른 결정 "첫 거울"은 아르셀을 하늘로 이끌었다. 경전은 거울을 신의 선물이라 하고, "세 해의 바다 밖으로 나가지 말라"고 가르친다. 그런데 에코가 울리고, 인류가 "여울인"이라는 이름을 붙인 결정들의 소식이 들려온다. 첫 거울과 똑같은 결정이 다른 별에도 있다면?\n관측사제 의회는 둘로 갈라졌고, 가장 젊은 사제가 증거를 찾아오라는 명을 받았다. 의회는 인류의 배가 필요했다. 10년 전 강도현이 세 해의 성소에 기증한 탐사선, 여명호가 그 배다.',
-    color: '#7fe0a0', startBody: 'gj667_cc',
+    color: '#7fe0a0', startBody: 'gj667_cc', alien: true,
     start: { res: { credits: 1100, fuel: 45, food: 70 }, up: { drive: 2, sensor: 1 }, rep: { arsel: 8, numa: 2, pirate: -2 } },
     startText: '글리제 667 Cc 세 해의 성소(아르셀)에서 출발 · 크레딧 1,100 · 도약 엔진 Mk3·탐사 센서 개조 · 아르셀 평판 높음',
     perks: [{ kind: 'survey', value: 0.2 }, { kind: 'fame', value: 1 }],
@@ -270,7 +272,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     role: '서른여섯 원통의 견습 기억자 · 고향을 모르는 망명자', age: '19세 (지구 나이)', personality: '호기심이 많고 겁도 많다. 2천 년 동안 숨어 산 사람들 사이에서 처음으로 "왜 숨어야 하지?"라고 물은 아이.',
     goal: '귀향: 2천 년 전 떠나온 고향 은하로 가는 길을 찾거나, 이 은하에 머물 이유를 찾는다', arcTitle: '물러난 바다',
     bio: '실렌은 16만 광년 떨어진 대마젤란운의 "물러난 바다"에서 왔다. 2천 년 전 고리를 지나 이 은하로 건너온 뒤, 그 고리를 스스로 침묵시키고 포말하우트 얼음 고리의 그늘에 숨었다. 이유를 물으면 기억자들은 한 줄만 답한다. "노래를 너무 크게 불렀다."\n에코가 울리자 기억자 회의는 처음으로 바깥에 사람을 보내기로 했다. 가장 어린 견습 기억자에게 맡겨진 배는 10년 전 강도현이 고리 그늘에 불시착했을 때 원통 사람들이 고쳐 주고, 대가로 받아 둔 여명호다.',
-    color: '#c9b8ff', startBody: 'fomalhaut_ring',
+    color: '#c9b8ff', startBody: 'fomalhaut_ring', alien: true,
     start: { res: { credits: 1000, fuel: 50 }, up: { drive: 2, tank: 1 }, rep: { silen: 8, deep: 2, earth: -1 } },
     startText: '포말하우트 고리 그늘 정거장(실렌)에서 출발 · 크레딧 1,000 · 도약 엔진 Mk3·연료 탱크 개조 · 실렌 평판 높음',
     perks: [{ kind: 'range', value: 1 }, { kind: 'skim', value: 0.25 }],

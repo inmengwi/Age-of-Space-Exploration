@@ -59,6 +59,8 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
   for (const [k, v] of Object.entries(h.start.up ?? {}) as [UpgradeId, number][]) s.up[k] = v;
   for (const [k, v] of Object.entries(h.start.rep ?? {}) as [FactionId, number][]) s.rep[k] = v;
   if (s.system !== 'sol') s.visited.push(s.system);
+  // captains of the other civilizations have never been to the Sun
+  if (h.alien) s.visited = [s.system];
   return s;
 }
 
