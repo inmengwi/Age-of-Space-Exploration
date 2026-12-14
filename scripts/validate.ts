@@ -30,11 +30,14 @@ import { loreKnown } from '../src/state';
 import { FACTIONS } from '../src/data/economy';
 import { HEROES, HERO_ORDER, isHero } from '../src/data/heroes';
 import { heroEnding, heroProgress } from '../src/state';
+import { EVENT_ART_IDS, eventLook } from '../src/art/eventart';
 
 const errors: string[] = [];
 const err = (m: string) => errors.push(m);
 
 // ───── static checks
+for (const id of EVENT_ART_IDS) if (!ALL_SCENES.some((sc) => sc.id === id)) err(`event art for unknown scene ${id}`);
+for (const h of HERO_ORDER) for (let i = 1; i <= 5; i++) if (ALL_SCENES.some((sc) => sc.id === `he_${h}_${i}`) && !eventLook(`he_${h}_${i}`)) err(`hero scene he_${h}_${i} has no event art`);
 const ids = new Set<string>();
 for (const sc of ALL_SCENES) {
   if (ids.has(sc.id)) err(`duplicate scene id ${sc.id}`);
