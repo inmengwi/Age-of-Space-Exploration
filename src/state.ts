@@ -17,7 +17,117 @@ import { HERO_SCENES } from './data/herostory';
 export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
 
-const SAVE_KEY = 'aose-save-v2';
+/** The single save of earlier versions; moved into slot 1 on first boot. */
+const LEGACY_KEY = 'aose-save-v2';
+const SLOT_KEY = (n: number) => `aose-slot-v2-${n}`;
+const ACTIVE_KEY = 'aose-active-slot';
+export const SLOT_COUNT = 6;
+
+/** What a save slot holds beside the game itself. */
+interface SlotFile {
+  savedAt: number; // wall-clock ms
+  playMs: number; // time spent playing this voyage
+  state: GameState;
+}
+
+/** Summary of a filled slot for the save/load screens. */
+export interface SlotInfo {
+  slot: number;
+  savedAt: number;
+  playMs: number;
+  hero: HeroId;
+  day: number;
+  system: string;
+  body: string | null;
+  fame: number;
+}
+
+let activeSlot = 1;
+let playMs = 0;
+let clockFrom = Date.now();
+/** Longest stretch counted as play between two saves: an idle tab is not play. */
+const MAX_TICK = 10 * 60_000;
+
+function store(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Move the old single save into slot 1 so nobody loses a voyage. */
+function migrateLegacy(ls: Storage) {
+  const old = ls.getItem(LEGACY_KEY);
+  if (!old) return;
+  if (!ls.getItem(SLOT_KEY(1))) {
+    try {
+      JSON.parse(old);
+    } catch {
+      return; // unreadable: leave it alone
+    }
+    ls.setItem(SLOT_KEY(1), `{"savedAt":${Date.now()},"playMs":0,"state":${old}}`);
+    ls.setItem(ACTIVE_KEY, '1');
+  }
+  ls.removeItem(LEGACY_KEY);
+}
+
+function readSlot(n: number): SlotFile | null {
+  const ls = store();
+  if (!ls) return null;
+  try {
+    migrateLegacy(ls);
+    const raw = ls.getItem(SLOT_KEY(n));
+    if (!raw) return null;
+    const f = JSON.parse(raw) as SlotFile;
+    if (!f || !f.state || f.state.version !== 2) return null;
+    return f;
+  } catch {
+    return null;
+  }
+}
+
+/** Every slot, filled or empty, in order. */
+export function listSlots(): (SlotInfo | null)[] {
+  const out: (SlotInfo | null)[] = [];
+  for (let n = 1; n <= SLOT_COUNT; n++) {
+    const f = readSlot(n);
+    out.push(
+      f ? { slot: n, savedAt: f.savedAt ?? 0, playMs: f.playMs ?? 0, hero: f.state.hero ?? 'voyager', day: f.state.day, system: f.state.system, body: f.state.body, fame: f.state.fame ?? 0 } : null,
+    );
+  }
+  return out;
+}
+
+/** The slot saved most recently, for "continue". */
+export function latestSlot(): number | null {
+  let best: SlotInfo | null = null;
+  for (const s of listSlots()) if (s && (!best || s.savedAt > best.savedAt)) best = s;
+  return best?.slot ?? null;
+}
+
+export const currentSlot = () => activeSlot;
+/** Play time of the running voyage, including the stretch since the last save. */
+export const playTime = () => playMs + Math.min(Date.now() - clockFrom, MAX_TICK);
+
+/** Point autosave at a slot and start its play clock (new voyage or after load). */
+export function useSlot(n: number, startMs = 0): void {
+  activeSlot = n;
+  playMs = startMs;
+  clockFrom = Date.now();
+  try {
+    store()?.setItem(ACTIVE_KEY, String(n));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** A slot nobody uses, or null when all are full. */
+export function freeSlot(): number | null {
+  const all = listSlots();
+  const i = all.findIndex((s) => !s);
+  return i < 0 ? null : i + 1;
+}
 
 export function newGame(hero: HeroId = 'voyager'): GameState {
   const h = HEROES[hero];
@@ -64,19 +174,30 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
   return s;
 }
 
-export function save(s: GameState): void {
+/** Autosave into the active slot, or into slot n (which then becomes active). */
+export function save(s: GameState, n = activeSlot): void {
+  const now = Date.now();
+  playMs += Math.min(now - clockFrom, MAX_TICK);
+  clockFrom = now;
+  if (n !== activeSlot) useSlot(n, playMs);
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    store()?.setItem(SLOT_KEY(n), JSON.stringify({ savedAt: now, playMs, state: s } satisfies SlotFile));
   } catch {
     /* storage may be unavailable; the game still plays */
   }
 }
 
-export function load(): GameState | null {
+/** Read slot n and make it the active slot. */
+export function load(n: number): GameState | null {
+  const f = readSlot(n);
+  if (!f) return null;
+  const s = upgradeSave(f.state);
+  if (s) useSlot(n, f.playMs ?? 0);
+  return s;
+}
+
+function upgradeSave(s: GameState): GameState | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const s = JSON.parse(raw) as GameState;
     if (s.version !== 2) return null;
     // saves from before battles existed
     const fresh = newGame();
@@ -109,9 +230,9 @@ export function load(): GameState | null {
   }
 }
 
-export function clearSave(): void {
+export function deleteSlot(n: number): void {
   try {
-    localStorage.removeItem(SAVE_KEY);
+    store()?.removeItem(SLOT_KEY(n));
   } catch {
     /* ignore */
   }

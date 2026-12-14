@@ -9,9 +9,9 @@ import { REGIONS, type RegionId } from './data/galaxy';
 import { MATES } from './data/mates';
 import { FACTION_LORE, GOOD_LORE, LORE, LORE_CATS, MATE_ORIGIN, STATION_LORE, type LoreCat } from './data/lore';
 import {
-  aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canJump, caps, cargoFree, cargoUsed, check, clearSave,
+  aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canJump, caps, cargoFree, cargoUsed, check, deleteSlot, freeSlot, latestSlot, listSlots, currentSlot, playTime, useSlot, SLOT_COUNT, type SlotInfo,
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
-  moveTo, newGame, pickTravelEvent, price, rank, rescue, save, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
+  moveTo, newGame, pickTravelEvent, price, rank, rescue, save as saveState, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
   convoyAmbush, convoyLost, SCENE_BY_ID, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE,
@@ -32,6 +32,12 @@ import { portrait } from './art/portraits';
 import { academyScene, brokerScene, contractsScene, dockScene, marketScene, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
 
 let S: GameState = newGame();
+/** True once a voyage is running (not on the title screens). */
+let inGame = false;
+/** Autosave, never while the title screens show a placeholder voyage. */
+function save(s: GameState, slot?: number) {
+  if (inGame) saveState(s, slot);
+}
 let view: 'map' | 'station' = 'map';
 let busy = false;
 
@@ -901,21 +907,125 @@ function openJournal(tab: JTab = 'log') {
 
 function openMenu() {
   openModal(`<h2>메뉴</h2>
-    <p class="hint">진행 상황은 이 브라우저에 자동으로 저장된다.</p>
-    <div class="menu-btns"><button class="ghost" id="btn-howto">플레이 방법</button><button class="ghost" id="btn-science">지도와 과학에 대해</button><button class="ghost" id="btn-lore">세계관 기록</button><button class="danger" id="btn-new">처음부터 새로 시작</button></div>`);
+    <p class="hint">진행 상황은 이 브라우저의 <b>슬롯 ${currentSlot()}</b>에 자동으로 저장된다. 플레이 시간 ${playLabel(playTime())}.</p>
+    <div class="menu-btns"><button class="primary" id="btn-slots">저장 · 불러오기</button><button class="ghost" id="btn-howto">플레이 방법</button><button class="ghost" id="btn-science">지도와 과학에 대해</button><button class="ghost" id="btn-lore">세계관 기록</button><button class="ghost" id="btn-title">제목 화면으로 <small>새 항해 시작 · 다른 기록 이어하기</small></button></div>`);
+  $('#btn-slots').onclick = () => openSlots('save');
   $('#btn-howto').onclick = openHowTo;
   $('#btn-science').onclick = openScience;
   $('#btn-lore').onclick = () => openJournal('lore');
-  $('#btn-new').onclick = () => {
-    if ($('#btn-new').dataset.confirm) {
-      clearSave();
-      $('#modal').hidden = true;
-      showHeroSelect();
-    } else {
-      $('#btn-new').dataset.confirm = '1';
-      $('#btn-new').textContent = '정말 지울까요? 한 번 더 누르면 새로 시작합니다';
-    }
+  $('#btn-title').onclick = () => {
+    save(S);
+    $('#modal').hidden = true;
+    showTitle();
   };
+}
+
+// ───────────────────────────── save slots
+
+type SlotMode = 'save' | 'load' | 'new';
+
+/** Play time as 시간/분. */
+function playLabel(ms: number) {
+  const m = Math.floor(ms / 60_000);
+  return m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
+}
+
+function savedAtLabel(t: number) {
+  if (!t) return '';
+  const d = new Date(t);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function slotCard(n: number, s: SlotInfo | null, mode: SlotMode) {
+  const live = inGame && n === currentSlot();
+  const btn = (act: string, label: string, cls = 'ghost') => `<button class="${cls}" data-slot="${n}" data-act="${act}">${label}</button>`;
+  const acts: string[] = [];
+  if (mode === 'save') acts.push(live ? btn('save', '지금 저장', 'primary') : btn('save', s ? '덮어쓰기' : '여기에 저장', s ? 'ghost' : 'primary'));
+  if (mode === 'new') acts.push(btn('new', s ? '덮어쓰고 시작' : '여기서 시작', s ? 'ghost' : 'primary'));
+  if (s && mode !== 'new' && !live) acts.push(btn('load', '불러오기', mode === 'load' ? 'primary' : 'ghost'));
+  if (s && !live) acts.push(btn('del', '삭제', 'danger'));
+  if (!s) {
+    return `<div class="slot empty"><div class="slot-no">${String(n).padStart(2, '0')}</div><div class="slot-body"><b>빈 슬롯</b><small>저장된 항해가 없다</small></div><div class="slot-acts">${acts.join('')}</div></div>`;
+  }
+  const H = HEROES[s.hero] ?? HEROES.voyager;
+  const where = s.body ? placeName(s.body) : SYSTEM_BY_ID[s.system]?.name ?? s.system;
+  return `<div class="slot${live ? ' live' : ''}" style="--c:${H.color}">
+    <div class="slot-no">${String(n).padStart(2, '0')}</div>
+    ${face(H.id, H.name[0], 'mini')}
+    <div class="slot-body">
+      <b>${esc(H.name)} <small>${esc(H.race)} · ${esc(H.role)}</small>${live ? ' <em class="slot-tag">진행 중</em>' : ''}</b>
+      <span class="slot-meta"><span>${esc(dateLabel(s.day))}</span><span>항해 ${s.day}일째</span><span>${esc(where)}</span></span>
+      <small>플레이 ${playLabel(live ? playTime() : s.playMs)} · 명성 ${s.fame} · 저장 ${savedAtLabel(s.savedAt)}</small>
+    </div>
+    <div class="slot-acts">${acts.join('')}</div>
+  </div>`;
+}
+
+function slotsHtml(mode: SlotMode) {
+  const head =
+    mode === 'save'
+      ? ['저장 · 불러오기', `지금 항해는 슬롯 ${currentSlot()}에 자동 저장되고 있다. 다른 슬롯에 저장하면 그 슬롯이 이어서 자동 저장된다.`]
+      : mode === 'new'
+        ? ['새 항해를 저장할 슬롯', '빈 슬롯이 없다. 덮어쓸 슬롯을 고르면 그 기록은 지워진다.']
+        : ['항해 기록 불러오기', `슬롯 ${SLOT_COUNT}개 · 원하는 항해를 골라 이어서 하자.`];
+  return `<h2>${head[0]}</h2><p class="hint">${head[1]}</p><div class="slots">${listSlots().map((s, i) => slotCard(i + 1, s, mode)).join('')}</div>`;
+}
+
+/** Wire the slot buttons inside root; rerender redraws the list after a change. */
+function bindSlots(root: HTMLElement, rerender: () => void) {
+  root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => {
+    const n = Number(b.dataset.slot);
+    const taken = !!listSlots()[n - 1];
+    const confirm = (text: string) => {
+      if (b.dataset.confirm) return true;
+      b.dataset.confirm = '1';
+      b.textContent = text;
+      return false;
+    };
+    b.onclick = () => {
+      switch (b.dataset.act) {
+        case 'save':
+          if (taken && n !== currentSlot() && !confirm('정말 덮어쓸까요? 한 번 더')) return;
+          save(S, n);
+          toast([`슬롯 ${n}에 저장했다`]);
+          return rerender();
+        case 'load': {
+          if (inGame && !confirm('지금 항해는 저장됨 · 불러오기')) return;
+          if (inGame) save(S);
+          const s = load(n);
+          if (!s) return rerender();
+          $('#modal').hidden = true;
+          continueGame(s);
+          toast([`슬롯 ${n}의 항해를 불러왔다`]);
+          return;
+        }
+        case 'del':
+          if (!confirm('정말 삭제할까요? 한 번 더')) return;
+          deleteSlot(n);
+          return rerender();
+        case 'new':
+          if (taken && !confirm('기록을 지우고 시작? 한 번 더')) return;
+          return showHeroSelect('voyager', n);
+      }
+    };
+  });
+}
+
+/** In-game save/load window (or load window from the title). */
+function openSlots(mode: 'save' | 'load') {
+  openModal(slotsHtml(mode));
+  $('#modal').querySelector('.modal')!.classList.add('wide');
+  bindSlots($('#modal'), () => openSlots(mode));
+}
+
+/** Slot lists drawn on the title overlay. */
+function showTitleSlots(mode: 'load' | 'new') {
+  const t = $('#title');
+  t.hidden = false;
+  t.innerHTML = `<div class="slot-screen">${slotsHtml(mode)}<div class="title-btns row"><button class="ghost" id="btn-back">돌아가기</button></div></div>`;
+  bindSlots(t, () => showTitleSlots(mode));
+  $('#btn-back').onclick = showTitle;
 }
 
 function openHowTo() {
@@ -983,10 +1093,12 @@ function openHeroEnding() {
 
 // ───────────────────────────── title & boot
 
-function startNew(hero: HeroId = 'voyager') {
+function startNew(hero: HeroId, slot: number) {
   S = newGame(hero);
   view = 'map';
   map.selected = null;
+  inGame = true;
+  useSlot(slot);
   save(S);
   refresh();
   $('#title').hidden = true;
@@ -995,13 +1107,21 @@ function startNew(hero: HeroId = 'voyager') {
 
 function continueGame(saved: GameState) {
   S = saved;
+  view = 'map';
+  map.selected = null;
+  inGame = true;
   $('#title').hidden = true;
   refresh();
   if (S.body && BODY_BY_ID[S.body].station) showStation();
+  else showMap();
 }
 
 function showTitle() {
-  const saved = load();
+  inGame = false;
+  const slots = listSlots();
+  const lastN = latestSlot();
+  const last = lastN ? slots[lastN - 1] : null;
+  const filled = slots.filter(Boolean).length;
   const t = $('#title');
   t.hidden = false;
   t.innerHTML = `<div class="title-card">
@@ -1009,31 +1129,34 @@ function showTitle() {
     <h1>대우주항해시대</h1>
     <p class="subtitle">제1장 · 에코의 항로</p>
     <div class="title-btns">
-      ${saved ? `<button class="primary" id="btn-continue">이어서 항해하기 <small>${dateLabel(saved.day)} · 항해 ${saved.day}일째 · ${esc(SYSTEM_BY_ID[saved.system].name)}</small></button>` : ''}
-      <button class="${saved ? 'ghost' : 'primary'}" id="btn-start">새 항해 시작</button>
+      ${last ? `<button class="primary" id="btn-continue">이어서 항해하기 <small>슬롯 ${last.slot} · ${esc(HEROES[last.hero]?.name ?? '')} · ${dateLabel(last.day)} · 항해 ${last.day}일째 · ${esc(SYSTEM_BY_ID[last.system]?.name ?? '')}</small></button>` : ''}
+      <button class="${last ? 'ghost' : 'primary'}" id="btn-start">새 항해 시작</button>
+      ${filled ? `<button class="ghost" id="btn-load">불러오기 <small>저장된 항해 ${filled}/${SLOT_COUNT}</small></button>` : ''}
       <button class="ghost" id="btn-how">플레이 방법</button>
     </div>
-    <p class="fine">태양 근방부터 은하 중심과 반대편까지 실제 천체 75곳 · 네 문명의 주인공 9명 · 동료 40명 · 오리지널 프로토타입 · 진행 상황은 브라우저에 자동 저장</p>
+    <p class="fine">태양 근방부터 은하 중심과 반대편까지 실제 천체 75곳 · 네 문명의 주인공 9명 · 동료 40명 · 오리지널 프로토타입 · 저장 슬롯 ${SLOT_COUNT}개 (브라우저에 자동 저장)</p>
   </div>`;
   $('#btn-start').onclick = () => {
-    if (saved && !$('#btn-start').dataset.confirm) {
-      $('#btn-start').dataset.confirm = '1';
-      $('#btn-start').textContent = '저장된 항해를 지우고 새로 시작할까요? 한 번 더 누르세요';
-      return;
-    }
-    showHeroSelect();
+    const free = freeSlot();
+    if (free) showHeroSelect('voyager', free);
+    else showTitleSlots('new');
   };
-  $('#btn-continue')?.addEventListener('click', () => continueGame(saved!));
+  $('#btn-continue')?.addEventListener('click', () => {
+    const s = load(lastN!);
+    if (s) continueGame(s);
+    else showTitle();
+  });
+  $('#btn-load')?.addEventListener('click', () => showTitleSlots('load'));
   $('#btn-how').onclick = openHowTo;
 }
 
 /** Start of a new voyage: pick one of the nine protagonists. */
-function showHeroSelect(pick: HeroId = 'voyager') {
+function showHeroSelect(pick: HeroId = 'voyager', slot = freeSlot() ?? 1) {
   const t = $('#title');
   t.hidden = false;
   const H = HEROES[pick];
   t.innerHTML = `<div class="hero-select">
-    <p class="kicker">2341년, 도약력 40년 · 누구의 항해를 시작할까</p>
+    <p class="kicker">2341년, 도약력 40년 · 누구의 항해를 시작할까 · 슬롯 ${slot}에 저장</p>
     <h2>주인공 선택</h2>
     <div class="hero-grid">${HERO_ORDER.map((id) => {
       const h = HEROES[id];
@@ -1054,9 +1177,9 @@ function showHeroSelect(pick: HeroId = 'voyager') {
     </div>
     <div class="title-btns row"><button class="ghost" id="btn-back">돌아가기</button><button class="primary" id="btn-go">${esc(H.name)}${ro(H.name)} 시작</button></div>
   </div>`;
-  t.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((b) => (b.onclick = () => showHeroSelect(b.dataset.hero as HeroId)));
+  t.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((b) => (b.onclick = () => showHeroSelect(b.dataset.hero as HeroId, slot)));
   $('#btn-back').onclick = showTitle;
-  $('#btn-go').onclick = () => startNew(pick);
+  $('#btn-go').onclick = () => startNew(pick, slot);
 }
 
 $('#btn-journal').onclick = () => openJournal();
