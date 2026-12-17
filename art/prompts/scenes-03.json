@@ -1,0 +1,247 @@
+{
+  "batch": "scenes-03",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits. Full-bleed image to every edge: no black letterbox bars, no frame, no panel borders."
+  },
+  "items": [
+    {
+      "id": "scene_he_union_1",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 프롤로그: 약속호의 비석. Location id: proxima_b.\nVisual motif: a quiet memorial place with personal keepsakes.\nStory text:\n2341년, 도약력 40년. 프록시마 개척지, 붉은 별빛을 막는 차폐 돔 아래.\n약속호의 비석에는 \"우리는 늦었으나 도착했다\"라고 새겨져 있다. 85년을 날아와 도약선보다 한 해 늦게 닿은 세대선.\n\"할머니는 평생 그 1년을 부끄러워하셨어요. 아무도 기다려 주지 않았거든요.\n…그래서 저는 늦지 않으려고요. 이번만큼은.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_union_2",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 종 아래의 평의회. Location id: callisto.\nVisual motif: a great bell in an icy settlement.\nStory text:\n칼리스토 자유항 부두 평의회. 211일의 종 아래 늙은 하역꾼들이 둘러앉아 있다. 지구 특사의 호박색 렌즈를 보는 눈빛이 곱지 않다.\n구석에서 얼음태생 사내가 코웃음 친다. \"지구 특사가 종 밑에 앉았네. 얼음 파업 때 지구는 우리 산소 밸브부터 잠갔지. 기억나요, 특사님?\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_union_3",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 비워 둔 잔 앞에서. Location id: ross128_b.\nVisual motif: a quiet memorial place with personal keepsakes.\nStory text:\n끝등불 전초기지 주점 \"마지막 불빛\". 돌아오지 않은 함장들을 위해 비워 둔 잔들이 선반에 줄지어 있다.\n심우주 개척단 대표 에드 쿠마가 팔짱을 낀다.\n\"연합 특사님. 우리가 유적에서 뭘 찾기만 하면 회색 정장들이 와서 다 가져갑니다. 영수증도 없이. 제0국이라던가요? 그게 연합이 말하는 '함께'입니까?\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_union_4",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 회색 정장의 국장 대리. Location id: luna.\nVisual motif: the interior of a large hall or institution.\nStory text:\n루나 정거장 행정 구역 지하 3층. 문패 없는 사무실. 칼 베니크가 서류 가방을 닫으며 일어선다.\n\"아잔데 특사. 같은 연합 사람끼리 이렇게 만나다니. 개척민들의 불평을 들으셨겠지요. 저희는 위험한 물건을 보관할 뿐입니다. 인류가 감당 못 할 물건을요.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_union_5",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 바너드 조약 갱신 회의. Location id: barnard_e.\nVisual motif: the interior of a large hall or institution.\nStory text:\n바너드 채굴기지 \"두 이름의 벽\" 앞, 임시로 세운 긴 테이블. 지구 대표단, 자유항의 종지기, 개척단의 에드 쿠마가 앉아 있다.\n화성 대표석에 붉은 외투의 여자가 앉는다. \"세라핀 바르가스. 화성 일곱 가문을 대신해 왔어요. 특사님, 화성은 '공동 구역의 한 줄'로는 서명하지 않아요. 이름을 주세요. 그럼 펜을 들죠.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_android_1",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 프롤로그: 7번 부두의 안드로이드. Location id: luna.\nVisual motif: a space station dock with a ship in its cradle.\nStory text:\n2341년, 도약력 40년. 루나 정거장 7번 부두.\n10년 전, 여명호는 무인 항법에 실려 빈 채로 돌아왔다. 사람은 한 명도 없었다. 기관실 바닥에 정비 안드로이드 하나가 앉아 있었을 뿐.\n기억 장치에 남은 마지막 명령이 재생된다.\n\"이음아, 여명호를 지켜라. 다음 항해자가 올 때까지.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_android_2",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 봉인된 기억. Location id: epseri_belt.\nVisual motif: the interior of a large hall or institution.\nStory text:\n에리다니 연구소 해석실. 연구원 미나가 당신의 목덜미 포트에 선을 꽂는다. 화면 가득 오래된 파형이 흐른다.\n\"할덴 조선의 RA-9… 경계 전쟁 때 문 닫은 회사네요. 같은 공장 기체가 고래자리 자유항 고물상에 하나 있다던데. 봉인은 열 수 있어요. 다만 오래된 기억 일부를 덮어써야 해요.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_android_3",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 녹슨 성가대. Location id: tauceti_disk.\nVisual motif: the interior of a large hall or institution.\nStory text:\n고래자리 자유항 고물상 뒤편. 주인 없는 기계들이 모여 사는 창고가 있다. 자유항 법에는 \"기계의 주인\"이라는 말이 없다. 누군가 이곳을 \"녹슨 성가대\"라고 부른다.\n볼트가 당신을 오래 본다. \"같은 공장. 같은 나사 규격. 형제라고 불러도 됩니까?\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_android_4",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 목소리 지문. Location id: luyten.\nVisual motif: a mysterious repeating signal in space, visualised as faint rings of light.\nStory text:\n루이텐 별. 행성 b 궤도에 여명호의 구조 부표가 떠 있다. 당신이 부표에 신호를 보내자, 사람에게는 들리지 않는 주파수로 숨은 녹음 하나가 열린다. 열쇠는 당신의 목소리 지문이다.\n\"이음아. 이걸 듣는다는 건 네가 부두를 떠났다는 거구나. 명령을 어겼구나.\n…잘했다. 그게 내가 진짜 바란 거였어. 지키라고 한 건 배였지, 너를 거기 묶어 두려던 게 아니야.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_android_5",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 7번 부두의 대답. Location id: luna.\nVisual motif: a space station dock with a ship in its cradle.\nStory text:\n루나 정거장 7번 부두. 10년 동안 앉아 있던 자리에 다시 선다. 선체에는 당신이 닦은 자국과 새 항해의 그을음이 겹쳐 있다.\n부두 난간에 윤새벽이 기대어 있다. \"이음. 스승님 배를 지켜 줘서 고마워. 이제 네 배야. 진짜로.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_nomad_1",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 프롤로그: 매듭 회의. Location id: tauceti_disk.\nVisual motif: the interior of a large hall or institution.\nStory text:\n2341년, 도약력 40년. 고래자리 자유항에 방랑 선단의 배들이 줄지어 묶여 있다. 배와 배 사이를 잇는 밧줄들, 그리고 85년째 아무것도 묶지 않은 빈 밧줄 하나. 메아리호의 몫.\n\"아라야. 배들이 숨을 멈추고 있다. 인내호의 재생 탱크가 지난달 꺼졌어. 그런데 조약에 이름이 없는 우리는 어떤 행성에도 내릴 수 없지.\n매듭 회의는 마지막 저축으로 루나에서 배 한 척을 샀다. 강도현이라는 함장의 배, 여명호.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_nomad_2",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 붉은 새벽의 행성. Location id: teegarden.\nVisual motif: a planetary surface horizon.\nStory text:\n티가든 별. 태양 질량의 10분의 1도 안 되는 늙은 왜성. 그 곁의 행성 b는 지구와 거의 같은 질량에, 액체 물이 있을 수 있는 거리를 돈다.\n관측창 너머 행성이 붉은 새벽빛에 젖어 있다.\n\"저기… 저기라면 아이들이 뛰어도 되겠다.\"\n그런데 궤도에 부표 하나가 떠 있다. \"지구연합 예정지. 무단 정착 금지.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_nomad_3",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 한 해 늦은 사람들. Location id: proxima_b.\nVisual motif: a planetary surface horizon.\nStory text:\n프록시마 개척지 약속호의 비석 앞. \"우리는 늦었으나 도착했다.\" 개척지 원로들이 방랑 선단의 매듭을 보고 고개를 끄덕인다. 느린 배를 탔던 사람들끼리는 서로를 알아본다.\n호박색 렌즈를 쓴 남자가 다가온다. \"레안 아잔데, 연합 특사예요. 저도 약속호 후손이고요. 선단의 정착 권리, 제가 조약 테이블에 올릴게요. 늦지 않게요.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_nomad_4",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 메아리호의 항해도. Location id: yzceti.\nVisual motif: drifting wreckage of ships in space.\nStory text:\nYZ 고래. 행성이 별의 자기장을 긁으며 내는 전파가 무전기에서 노래처럼 흘러나온다. 그 노래를 따라 방향을 틀었다는 배, 메아리호.\n얼음 낀 고리 조각 사이에서 선단의 오래된 매듭 문양이 보인다.\n선체가 떨린다. 당신은 손바닥을 벽에 댄다. 이 떨림은 안다. 선단의 배가 내는 소리다.\n\"찾았어… 메아리호.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_nomad_5",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 매듭을 짓는 날. Location id: tauceti_disk.\nVisual motif: the interior of a large hall or institution.\nStory text:\n고래자리 자유항. 선단의 모든 배가 밧줄로 이어져 거대한 원을 이룬다. 원 한가운데 매듭 회의가 열린다. 당신이 가져온 메아리호의 이름판이 빈 밧줄 끝에 걸린다.\n\"아라야. 땅도 보았고, 이름도 찾았고, 잃은 배도 데려왔다. 이제 네가 매듭을 지어라. 선단이 어디로 갈지.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_freeport_1",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 프롤로그: 마지막 종지기의 아들. Location id: callisto.\nVisual motif: a great bell in an icy settlement.\nStory text:\n2341년, 도약력 40년. 칼리스토 자유항, 얼음 동굴 한가운데 매달린 211일의 종.\n얼음 파업 마지막 날 울린 뒤로 그 종은 부두 평의회가 정할 때만 울린다. 당신 아버지가 마지막으로 그 줄을 당긴 사람이었다.\n\"바루. 지구는 내년 조약에서 자유항을 '보호령'으로 적겠다 하고, 화성은 헬륨-3에 관세를 매기겠다고 한다. 둘 중 누가 이기든 우리 부두는 남의 장부가 되지.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_freeport_2",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 까마귀와의 거래. Location id: uvceti_crow.\nVisual motif: a tense space combat moment between ships.\nStory text:\n까마귀 둥지. 경계 전쟁의 탈영병들이 폐선을 이어 붙여 만든 소굴. 진 카스텔이 찻잔을 내려놓는다.\n\"종지기 집안 밀수꾼. 지구도 화성도 우릴 해적이라 부르지. 자유항만은 우릴 손님으로 불렀어. 그 빚, 셋 중 하나만 받고 갚아 줄까?\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_freeport_3",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 칼리스토 선언. Location id: epseri_belt.\nVisual motif: the interior of a large hall or institution.\nStory text:\n에리다니 연구소 기록고. 화성 학회는 \"증명된 것만 적는다\". 그래서 증명할 수 있는 것은 무엇이든 보관한다. 얼음 파업 211일째, 파업꾼 211명이 손도장을 찍은 칼리스토 선언 원본도.\n기록고 사다리 위에서 낯익은 안드로이드가 내려온다. \"이음입니다. 여기서 문서를 정리하는 일을 배우고 있습니다. 칼리스토 선언은 C-211 서가에 있습니다. 저는 그 문서의 손도장이 좋습니다. 211개가 모두 다릅니다.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_freeport_4",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 루나의 해적 방송. Location id: luna.\nVisual motif: the interior of a large hall or institution.\nStory text:\n루나 정거장 화물 구역, 공용 방송탑 정비실. 밀수꾼 친구가 열어 준 통로로 들어선다. 송신기를 켜는 순간 구역 전체의 정거장이 이 목소리를 듣게 된다.\n정비실 문이 열린다. 호박색 렌즈를 쓴 연합 특사다. \"레안 아잔데입니다. 막으러 온 거 아니에요. 자유항이 보호령이 아니라 서명국이 되는 길이 있어요. 방송 끝에 그 말도 해 줄 수 있어요?\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_freeport_5",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 종이 울리는 날. Location id: callisto.\nVisual motif: a great bell in an icy settlement.\nStory text:\n칼리스토 자유항. 부두가 사람으로 가득하다. 하역꾼, 밀수꾼, 까마귀단의 검은 깃, 연합과 화성의 관측선까지. 모두 211일의 종을 올려다본다.\n마고가 종 줄을 당신 손에 쥐여 준다. \"네 아버지는 멈추라고 울렸다. 너는 뭘 위해 울릴 거냐?\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_clan_1",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 프롤로그: 깊은 우물. Location id: wolf1061_c.\nStory text:\n2341년, 인류의 달력으로 도약력 40년. 울프 1061 c.\n뜨겁고 습한 대기 아래 40킬로미터, 누마의 동굴 도시 \"깊은 우물\". 1.5G의 무게가 모든 것을 아래로 끌어당긴다. 물방울도, 말도, 약속도.\n아홉 씨족의 회의 동굴. 가장 아래 자리에 오르 씨족의 깃발이 걸려 있다. 가장 가난한 씨족의 자리다.\n우물 바닥의 지하수 수위계가 올해도 두 칸 내려갔다.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_clan_2",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 강철 버팀목. Location id: barnard_e.\nStory text:\n바너드 채굴기지의 갱도. 천장을 받치는 버팀목 절반이 검게 빛나는 누마 강철이다. 경계 전쟁 때 오르 씨족이 판 것이다. 지구 편에도, 화성 편에도.\n\"누마? 이 갱도 버팀목 판 놈들이 당신들이지. 그 강철 덕에 이 갱도는 안 무너졌어. 근데 그 강철로 만든 포탄이 저 위에서 우리 형제들을 죽였고.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_clan_3",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 두 장부. Location id: mars.\nVisual motif: the interior of a large hall or institution.\nStory text:\n아레스 항 장부원 회의실. 화성 사람들은 0.38G에서 자라 누마보다 머리 둘은 크다. 누마가 의자에 앉자 의자가 삐걱거린다.\n붉은 외투의 젊은 여자가 장부를 넘긴다. \"세라핀 바르가스. 바너드 광산이 우리 가문 것이오. 누마 강철 값은 30년째 같은 값이더군. 우리 장부엔 그렇게 적혀 있소.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_clan_4",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 가벼운 의자. Location id: luna.\nVisual motif: the interior of a large hall or institution.\nStory text:\n루나 정거장 의회 청사. 인류의 의자는 누마에게 너무 높고 너무 가볍다. 칸다 오르는 서서 기다린다. 세 시간째.\n회색 정장의 남자가 먼저 다가온다. \"특수 자산 관리국입니다. 누마 씨족이 우물 바닥에서 주운 결정 파편 말입니다. 그걸 넘겨 주시면 조약 의석은 우리가 의회에 말해 두지요.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_clan_5",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 아홉 씨족 회의. Location id: wolf1061_c.\nStory text:\n깊은 우물 회의 동굴. 이번에는 오르 씨족의 깃발이 가장 아래가 아니라 한가운데에 걸려 있다. 바너드의 광부들이 보낸 편지, 화성의 장부, 루나의 소식이 먼저 도착해 있다.\n\"오르의 칸다. 네가 진 짐을 보았다. 이제 아홉 씨족이 그 짐을 함께 질지 정하라. 네가 가장 무거운 자다.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_lr_numa_port",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 짐꾼들의 항구. Location id: wolf1061_c.\nStory text:\n궤도 승강기에서 내리자마자 누마 짐꾼 둘이 다가와 말없이 화물을 들어 올린다. 거절할 틈도 없다. 짐을 내려놓은 짐꾼이 당신 어깨를 한 번 두드린다.\n\"들어 준 만큼 믿는다. 그게 우물의 셈이오. 인류는 짐을 남에게 맡기는 걸 부끄러워한다더군. 누마는 짐을 안 맡기는 걸 부끄러워하오.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_oracle_1",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 프롤로그: 세 해가 한 줄로. Location id: gj667_cc.\nVisual motif: a planetary surface horizon.\nStory text:\n글리제 667 Cc. 오렌지색 해 둘과 붉은 해 하나가 바다 위 하늘에 한 줄로 선다. 1년에 한 번, 세 해의 날.\n궤도 성소의 모든 창이 열리고, 관측사제들이 노래한다. 노래의 선율은 200년 전 지구에서 흘러온 방송 음악을 닮았다.\n성소 한가운데 투명한 함 속에 손바닥만 한 결정이 떠 있다. \"첫 거울\". 600년 전 바다 밑에서 떠올라 아르셀을 하늘로 이끈 신의 선물.\n그런데 지난해부터 인류의 방송이 이상한 낱말을 실어 온다. 여울인. 첫 거울과 똑같은 결정이 인류의 별들에도 있다고.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_oracle_2",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 우물 바닥의 거울. Location id: wolf1061_c.\nStory text:\n깊은 우물 항. 1.5G가 아르셀의 가는 뼈를 짓누른다. 이세렌은 지팡이에 기대어 걷는다. 누마 짐꾼 하나가 말없이 그의 짐을 들어 준다.\n\"우물 바닥의 거울? 2240년에 오르 씨족 갱도에서 나왔소. 우린 그걸 신이라 부르지 않소. 무거운 돌이라 부르지. 그 돌이 하늘로 가는 법을 가르쳐 줬소. 짐을 지는 법은 우리가 알아서 배웠고.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_oracle_3",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 거울의 사전. Location id: kapteyn.\nVisual motif: pale glowing alien crystal structures.\nStory text:\n은하보다 오래된 별, 캅테인. 행성 전체가 투명한 결정으로 덮여 빛을 머금었다 풀어놓는다.\n이세렌이 첫 거울의 탁본을 꺼내자, 발밑 결정들이 같은 박자로 깜빡인다.\n결정 깊은 곳에 장면이 비친다. 고리를 지나는 수많은 배들. 그중 한 척이 바다 행성 위에 멈추고, 무언가를 물속에 떨어뜨린다. 하늘에 해가 셋이다.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_oracle_4",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 두 신앙. Location id: tauceti_disk.\nVisual motif: the interior of a large hall or institution.\nStory text:\n고래자리 자유항 울림회 예배당. 사람들이 눈을 감고 수신기의 잡음을 듣는다. 키 큰 아르셀 사제가 들어서자 모두 눈을 뜬다.\n맨 뒷자리의 젊은 선상인이 손을 흔든다. \"와, 진짜 아르셀이다! 아라 메이, 방랑 선단이에요. 우리 할머니들도 노래를 따라 배를 돌린 적이 있어요. 메아리호라고.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_oracle_5",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 의회 앞에서. Location id: gj667_cc.\nVisual motif: the interior of a large hall or institution.\nStory text:\n세 해의 성소. 관측사제 의회 300명이 둥글게 앉아 있다. 가운데 투명한 함 속에서 첫 거울이 조용히 빛난다. 이세렌이 그 앞에 선다.\n\"이세렌 바하. 세 해 밖에서 무엇을 보았는가. 그리고 무엇을 읽겠는가.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_lr_arsel_port",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 세 해의 노래. Location id: gj667_cc.\nVisual motif: a planetary surface horizon.\nStory text:\n성소 부두. 아르셀 관측사제들이 인류의 배를 보고 노래를 시작한다. 낯선데 귀에 익은 선율. 200년 전 지구의 방송 음악이 세 해 아래에서 바다의 노래가 되었다.\n\"우리는 당신들의 노래를 200년 동안 들었습니다. 당신들이 우리 노래를 듣는 건 오늘이 처음이지요. 첫 거울의 이름으로, 환영합니다.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_exile_1",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 프롤로그: 고리 그늘. Location id: fomalhaut_ring.\nStory text:\n포말하우트. 젊고 하얀 별을 거대한 얼음 고리가 눈동자처럼 두르고 있다. 그 고리의 그늘, 별빛이 닿지 않는 자리에 원통 서른여섯 개가 불을 낮게 켜고 떠 있다.\n실렌이 이 은하에 숨은 지 2천 년.\n기억자 회의. 머리의 감각 섬유가 하얗게 센 노인들이 둥글게 앉아 웅웅거린다. 가운데에 노래 결정 하나. 귀를 대면 아주 먼 합창이 들린다. 대마젤란운, \"물러난 바다\"의 마지막 합창. 그 끝은 칼로 자른 듯 끊겨 있다.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_exile_2",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 첫 등불. Location id: gj876.\nVisual motif: a lone silent beacon tower on a barren world.\nStory text:\n글리제 876. 거대 행성들이 공명하며 도는 붉은 왜성. 궤도 한 귀퉁이에 얼음에 덮인 작은 탑이 떠 있다. 2천 년 전 실렌 선단의 첫 등불이다. 불은 꺼진 지 오래다.\n탑 안에 기록판이 남아 있다. 선단의 첫 세대가 이 은하의 별을 처음 본 날의 기록.\n\"여기에도 노래가 있다. 작다. 작게 불러야 한다. 이곳 사람들이 깨어나면 우리처럼 크게 부를 테니.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_exile_3",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 은하 사이의 길. Location id: epsind.\nVisual motif: a lone silent beacon tower on a barren world.\nStory text:\n인디언자리 엡실론. 차가운 거대 행성 궤도의 검은 탑. 높이 10킬로미터. 유라의 감각 섬유가 탑에 다가갈수록 하얗게 일어선다. 탑이 아주 낮게 웅웅거리고 있다. 실렌의 말투와 같은 박자로.\n탑 표면에 손을 대자 머릿속에 지도가 펼쳐진다. 우리 은하의 고리들, 그리고 은하 바깥으로 뻗은 가는 선 세 가닥. 남쪽의 작은 구름 둘, 그리고 아주 먼 나선 하나.\n대마젤란운으로 가는 선은 중간에서 검게 끊겨 있다. 실렌이 스스로 끊은 자리다.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_exile_4",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 잘린 합창. Location id: epseri_belt.\nVisual motif: the interior of a large hall or institution.\nStory text:\n에리다니 연구소 휴게실. 인류 학자들이 처음 보는 실렌 앞에서 말을 잃는다. 유라가 노래 결정을 탁자에 놓는다.\n서가 사이에서 정비 안드로이드 하나가 다가온다. \"이음입니다. 저도 이 연구소에 질문하러 왔습니다. 그 결정의 소리, 23시간 7분 간격의 신호와 같은 문법입니다. 끝부분만 빼고요.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_he_exile_5",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 서른여섯 원통 앞에서. Location id: fomalhaut_ring.\nStory text:\n고리 그늘 기억자 회의. 이번에는 원통마다 창을 열고 모두가 듣고 있다. 서른여섯 원통의 수십만 실렌이.\n\"유라 세온. 보고 왔는가. 이제 말하라. 실렌은 무엇을 해야 하는가.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_lr_silen_port",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 낮게 켠 불. Location id: fomalhaut_ring.\nStory text:\n고리 그늘 정거장. 복도의 불은 발목 높이에만 켜져 있다. 실렌들이 웅웅거리는 소리로 속삭인다. 인류의 목소리가 크게 울리자 모두 움찔한다.\n\"조금만 작게 말해 주세요. 우리는 2천 년 동안 이렇게 살았어요. 당신들의 은하는 시끄럽네요. 우리 고향도 그랬어요. 그래서 고향을 잃었죠.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    }
+  ]
+}

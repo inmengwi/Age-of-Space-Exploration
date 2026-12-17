@@ -2,6 +2,7 @@
 import json, sys
 d = json.load(open('/tmp/scenes.json'))
 style = json.load(open('art/prompts/crew-01.json'))['style']
+style['scene'] += ' Full-bleed image to every edge: no black letterbox bars, no frame, no panel borders.'
 MOTIF = {
  'dock': 'a space station dock with a ship in its cradle', 'hall': 'the interior of a large hall or institution',
  'wreck': 'drifting wreckage of ships in space', 'memorial': 'a quiet memorial place with personal keepsakes',
