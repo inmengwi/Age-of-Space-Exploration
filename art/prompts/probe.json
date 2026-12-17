@@ -1,0 +1,20 @@
+{
+  "batch": "probe",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Head-and-shoulders character portrait, three-quarter view, eyes toward the viewer, centred so the face sits in the middle third and survives cropping to a small circle or square. Plain softly lit background: dark navy gradient with a faint cyan glow behind one shoulder. Amber light from one side, cyan rim light from the other. Expressive but natural face, adult proportions.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
+  },
+  "items": [
+    {
+      "id": "portrait_hana",
+      "kind": "portrait",
+      "aspect": "1:1",
+      "prompt": "Yoon Hana, ship's doctor in her mid-forties, East Asian woman, dark brown hair in a neat bun with a few loose strands, warm laugh lines, a small smile that looks like she is about to scold you kindly. White medical coat over a pale grey ship jumpsuit, coral-red trim and a coral-red medical badge on the collar, one small earring. She holds a paper cup of coffee near her chest. Tired but kind eyes."
+    }
+  ],
+  "fallback": false
+}

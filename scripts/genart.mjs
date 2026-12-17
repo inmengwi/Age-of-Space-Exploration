@@ -23,7 +23,8 @@ try {
 } catch (e) { console.log('model list failed:', String(e).slice(0, 200)); }
 
 const wanted = [process.env.MODEL, ...(spec.models ?? [])].filter(Boolean);
-const models = [...wanted.filter((m) => available.includes(m)), ...wanted.filter((m) => !available.includes(m)), ...available.filter((m) => !wanted.includes(m))];
+const all = [...wanted.filter((m) => available.includes(m)), ...wanted.filter((m) => !available.includes(m)), ...available.filter((m) => !wanted.includes(m))];
+const models = spec.fallback === false ? all.filter((m) => wanted.includes(m)) : all;
 
 async function gen(model, text, aspect) {
   const body = {
@@ -32,7 +33,7 @@ async function gen(model, text, aspect) {
   };
   const r = await fetch(`${API}/models/${model}:generateContent`, { method: 'POST', headers, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`${r.status} ${(j.error?.message ?? '').slice(0, 300)}`);
+  if (!r.ok) throw new Error(`${r.status} ${(j.error?.message ?? '').slice(0, 1200)} ${JSON.stringify(j.error?.details ?? []).slice(0, 1500)}`);
   const parts = j.candidates?.[0]?.content?.parts ?? [];
   const img = parts.find((p) => p.inlineData ?? p.inline_data);
   if (!img) throw new Error(`no image (finish: ${j.candidates?.[0]?.finishReason ?? j.promptFeedback?.blockReason ?? '?'})`);
