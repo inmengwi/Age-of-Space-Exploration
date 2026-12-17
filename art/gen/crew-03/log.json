@@ -1,0 +1,71 @@
+{
+  "batch": "crew-03",
+  "mode": "batch",
+  "at": "2026-12-17T11:42:41.319Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "portrait_rafael",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_rafael.jpg"
+    },
+    {
+      "id": "portrait_tamsin",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_tamsin.jpg"
+    },
+    {
+      "id": "portrait_juno",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_juno.jpg"
+    },
+    {
+      "id": "portrait_hyeon",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_hyeon.jpg"
+    },
+    {
+      "id": "portrait_nell",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_nell.jpg"
+    },
+    {
+      "id": "portrait_pip",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_pip.jpg"
+    },
+    {
+      "id": "portrait_oren",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_oren.jpg"
+    },
+    {
+      "id": "portrait_sefa",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_sefa.jpg"
+    },
+    {
+      "id": "portrait_quill",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_quill.jpg"
+    },
+    {
+      "id": "portrait_brann",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_brann.jpg"
+    }
+  ],
+  "job": "batches/0md8tnu8gigd97ntyteo0mfoilz4zb56217c",
+  "model": "gemini-3.1-flash-image",
+  "state": "BATCH_STATE_SUCCEEDED"
+}

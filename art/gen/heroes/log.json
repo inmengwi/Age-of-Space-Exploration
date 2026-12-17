@@ -1,0 +1,61 @@
+{
+  "batch": "heroes",
+  "mode": "batch",
+  "at": "2026-12-17T11:47:20.008Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "portrait_empire",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_empire.jpg"
+    },
+    {
+      "id": "portrait_union",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_union.jpg"
+    },
+    {
+      "id": "portrait_android",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_android.jpg"
+    },
+    {
+      "id": "portrait_nomad",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_nomad.jpg"
+    },
+    {
+      "id": "portrait_freeport",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_freeport.jpg"
+    },
+    {
+      "id": "portrait_clan",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_clan.jpg"
+    },
+    {
+      "id": "portrait_oracle",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_oracle.jpg"
+    },
+    {
+      "id": "portrait_exile",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_exile.jpg"
+    }
+  ],
+  "job": "batches/fk32l3rfbg793rna8kims06h7r3he587oghc",
+  "model": "gemini-3.1-flash-image",
+  "state": "BATCH_STATE_SUCCEEDED"
+}
