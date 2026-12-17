@@ -25,4 +25,9 @@
 1. 시험 이미지 4장(초상 3, 장면 1)로 기준 확인 ← 지금 단계
 2. 피드백 반영해 `style` 문구 수정
 3. 40명 동료, 주인공 9명, 이벤트 장면 87개로 일괄 생성
-4. 게임에 넣기: 이미지를 webp로 줄여 번들에 포함하고, 없는 경우 지금의 SVG·캔버스 그림으로 대체
+4. 게임에 넣기: `python3 scripts/packart.py`가 `art/gen/**`을 `public/art/p/<id>.webp`(초상 384×480)과 `public/art/s/<id>.webp`(장면 1200×450)로 줄이고 `src/art/aiart.ts` 목록을 만든다. 목록에 없는 인물·장면은 지금의 SVG·캔버스 그림을 쓴다. 작은 원형 자리는 얼굴로 확대해 잘라 쓰고, 대화창은 그림 전체를 크게 보여 준다.
+
+## 다시 뽑기
+- `art/prompts/`에 프롬프트 파일을 새로 만들거나 고쳐서 `claude/**` 브랜치에 올리면 GitHub Actions가 생성해 `art/gen/<batch>/`에 커밋한다. `"mode": "batch"`는 반값 Batch API, 초상은 `"sizes": {"portrait": "512"}`.
+- 장면 프롬프트는 `scripts/mkscenes.py`가 이야기 본문으로 만든다.
+- 생성 뒤 `python3 scripts/packart.py`를 다시 돌린다.

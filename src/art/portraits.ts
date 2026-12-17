@@ -1,4 +1,5 @@
 import { MATES, type MateSpec } from '../data/mates';
+import { AI_PORTRAITS } from './aiart';
 
 // Hand-built SVG portraits. Each face shares one construction (head, ears, eyes,
 // brows, nose, mouth, shoulders) and differs in hair, outfit and accessories.
@@ -413,6 +414,8 @@ let seq = 0;
 export function portrait(who: string): string | undefined {
   const key = FACES[who] ? who : SPEAKER_FACE[who];
   if (!key) return undefined;
+  // a painted portrait wins over the drawn one; CSS crops it to the face where space is small
+  if (AI_PORTRAITS.has(key)) return `<img class="ai-face" src="./art/p/${key}.webp" alt="" decoding="async">`;
   // ids inside one SVG must be unique on the page, so each call gets a fresh prefix
   const svg = (cache[key] ??= face(`__ID__`, FACES[key]));
   return svg.replaceAll('__ID__', `pf${key}${seq++}`);

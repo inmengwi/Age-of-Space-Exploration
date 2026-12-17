@@ -61,7 +61,7 @@ const hash = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) %
 /** Face image for a crew id or speaker name; falls back to an initial. */
 const face = (who: string, fallback: string, cls = '') => {
   const svg = portrait(who);
-  return svg ? `<span class="portrait img ${cls}">${svg}</span>` : `<span class="portrait ${cls}">${esc(fallback)}</span>`;
+  return svg ? `<span class="portrait img ${svg.startsWith('<img') ? 'ai' : ''} ${cls}">${svg}</span>` : `<span class="portrait ${cls}">${esc(fallback)}</span>`;
 };
 const art = (svg: string, cls = '') => `<div class="card-art ${cls}">${svg}</div>`;
 
