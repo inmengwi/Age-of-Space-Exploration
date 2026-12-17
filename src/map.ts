@@ -117,6 +117,12 @@ export class StarMap {
   private stT = 0;
   private pushIn = 0; // wheel accumulation past the closest local zoom
   private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
+  /** Fingers on the chart (touch screens) and the pinch they make. */
+  private pointers = new Map<number, [number, number]>();
+  private pinch: { d: number; z: number } | null = null;
+  private pinchEnd = 0;
+  /** Touch screens get larger tap targets. */
+  private coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   private levelEls: Partial<Record<Level, HTMLButtonElement>> = {};
   private legend: HTMLElement | null = null;
   private shownLevel: Level | null = null;
@@ -140,13 +146,47 @@ export class StarMap {
     this.buildControls();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') this.coarse = true;
+      this.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (this.pointers.size === 2) {
+        // two fingers: pinch to zoom, no panning
+        const [a, b] = [...this.pointers.values()];
+        this.pinch = { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), z: this.zt };
+        this.drag = null;
+        return;
+      }
       this.drag = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy, moved: false };
       this.dragF = { F: [...this.F], G: [...this.G] };
     });
-    window.addEventListener('pointerup', () => {
+    const release = (e: PointerEvent) => {
+      this.pointers.delete(e.pointerId);
+      if (this.pinch && this.pointers.size < 2) {
+        this.pinch = null;
+        this.pinchEnd = performance.now();
+      }
       setTimeout(() => (this.drag = null), 0);
-    });
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
     canvas.addEventListener('pointermove', (e) => {
+      if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (this.pinch && this.pointers.size >= 2) {
+        if (this.travel) return;
+        const [a, b] = [...this.pointers.values()];
+        const ratio = Math.hypot(a[0] - b[0], a[1] - b[1]) / this.pinch.d;
+        if (this.st > 0.5 || this.stT > 0) {
+          if (ratio < 0.8) this.leaveSystem();
+          return;
+        }
+        this.zt = clamp(this.pinch.z + Math.log10(ratio) * 1.4, ZOOM.galaxy, ZOOM.localMax);
+        const rect = canvas.getBoundingClientRect();
+        const qx = (a[0] + b[0]) / 2 - rect.left, qy = (a[1] + b[1]) / 2 - rect.top;
+        if (this.zt > 0) {
+          const m = Math.pow(10, this.z);
+          this.anchor = { qx, qy, px: this.ox + (qx - this.cx) / m, py: this.oy + (qy - this.cy) / m };
+        } else this.anchor = null;
+        return;
+      }
       if (this.drag && e.buttons) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
         if (Math.hypot(dx, dy) > 4) this.drag.moved = true;
@@ -178,7 +218,7 @@ export class StarMap {
       this.hoverMark = null;
     });
     canvas.addEventListener('click', (e) => {
-      if (this.travel || this.drag?.moved) return;
+      if (this.travel || this.drag?.moved || performance.now() - this.pinchEnd < 350) return;
       const [mx, my] = this.mouse(e);
       if (this.st > 0.5) {
         const b = this.hitList(this.sysHits, mx, my);
@@ -199,7 +239,10 @@ export class StarMap {
         return;
       }
       if (this.level() !== 'local') return;
-      this.selected = this.hitStar(mx, my);
+      const id = this.hitStar(mx, my);
+      // a tap on empty space keeps the target on touch screens (fingers miss), clears it with a mouse
+      if (!id && this.coarse) return;
+      this.selected = id;
       this.onSelect(this.selected);
     });
     canvas.addEventListener('dblclick', (e) => {
@@ -265,6 +308,31 @@ export class StarMap {
   /** Zoom at which a span of `ly` light years fills most of the chart. */
   private fitZoom(ly: number): number {
     return clamp(Math.log10((0.75 * 41) / ly), ZOOM.galaxy, -0.6);
+  }
+
+  /** Picks a star from outside the chart (the destination list) and brings it into view. */
+  select(id: string | null): void {
+    this.selected = id;
+    if (id && !this.travel) {
+      if (isLocal(id) && isLocal(this.getState().system)) {
+        if (this.level() !== 'local') this.goLevel('local');
+        else this.leaveSystem();
+        if (this.zt > 0.05) {
+          const [px, py] = this.chartPos(SYSTEM_BY_ID[id]);
+          this.anchor = { qx: this.cx, qy: this.cy, px, py };
+        }
+      } else {
+        // frame the ship and the target together on the interstellar chart
+        this.leaveSystem();
+        const here = WIDE[this.getState().system] ?? [0, 0];
+        const there = WIDE[id];
+        this.F = [(here[0] + there[0]) / 2, (here[1] + there[1]) / 2];
+        this.G = [...this.F];
+        this.zt = this.fitZoom(Math.max(90, Math.hypot(there[0] - here[0], there[1] - here[1]) * 1.3));
+        this.anchor = null;
+      }
+    }
+    this.onSelect(id);
   }
 
   /** Brings the chart to where the ship is (after a jump, on load). */
@@ -429,7 +497,7 @@ export class StarMap {
   private hitStar(mx: number, my: number): string | null {
     if (this.level() !== 'local' || this.nearSun() < 0.5) return null;
     let best: string | null = null;
-    let bestD = 16;
+    let bestD = this.coarse ? 28 : 16;
     for (const s of SYSTEMS) {
       if (!isLocal(s.id)) continue;
       const [x, y] = this.xy(s);
@@ -447,7 +515,7 @@ export class StarMap {
     let bestD = Infinity;
     for (const h of list) {
       const d = Math.hypot(h.x - mx, h.y - my);
-      if (d < Math.max(12, h.r + 6) && d < bestD) {
+      if (d < Math.max(this.coarse ? 24 : 12, h.r + 6) && d < bestD) {
         bestD = d;
         best = h.id;
       }
@@ -1054,6 +1122,33 @@ export class StarMap {
       ctx.lineTo(x, y);
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+    // the chosen target: its course and distance, amber when the drive can't reach it
+    const tgt = this.selected && this.selected !== st.system && isLocal(this.selected) && shipHere && !this.travel ? SYSTEM_BY_ID[this.selected] : null;
+    if (tgt) {
+      const [x, y] = this.xy(tgt);
+      const d = lightYears(st.system, tgt.id);
+      const ok = d <= range;
+      ctx.strokeStyle = ok ? 'rgba(143,233,255,0.95)' : 'rgba(255,196,107,0.8)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash(ok ? [] : [6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const label = `${d.toFixed(2)}광년${ok ? '' : ` · 한계 ${range}`}`;
+      ctx.font = this.font(11, 700);
+      const tw = ctx.measureText(label).width;
+      // beside the course line, clear of both stars' labels
+      const len = Math.max(1, Math.hypot(x - hx, y - hy));
+      const side = (x - hx) / len >= 0 ? -1 : 1;
+      const mx2 = (hx + x) / 2 + ((y - hy) / len) * 14 * side, my2 = (hy + y) / 2 - ((x - hx) / len) * 14 * side;
+      ctx.fillStyle = 'rgba(3,6,13,0.85)';
+      ctx.fillRect(mx2 - tw / 2 - 5, my2 - 9, tw + 10, 17);
+      ctx.fillStyle = ok ? '#8fe9ff' : '#ffc46b';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, mx2, my2 + 4);
     }
 
     for (const s of LOCAL) {
