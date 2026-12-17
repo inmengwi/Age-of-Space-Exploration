@@ -29,7 +29,7 @@ import { type BattleOpts, runBattle } from './battle/ui';
 import { CLASSES, MAX_LEVEL, SKILLS, XP_PER_LEVEL, statsAt } from './battle/units';
 import { StarMap } from './map';
 import { portrait } from './art/portraits';
-import { academyScene, brokerScene, contractsScene, dockScene, marketScene, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
+import { academyScene, brokerScene, contractsScene, dockScene, eventArt, marketScene, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
 
 let S: GameState = newGame();
 /** True once a voyage is running (not on the title screens). */
@@ -316,6 +316,7 @@ function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts 
   return new Promise((resolve) => {
     busy = true;
     markDone(S, sc);
+    const pic = picture || eventArt(sc.id, sc.title);
     const box = $('#dialogue');
     box.hidden = false;
     const finish = () => {
@@ -341,7 +342,7 @@ function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts 
         : `<button class="choice cont" data-cont="1">${node.next ? '계속' : '닫기'} ▸</button>`;
       box.innerHTML = `<div class="dialogue">
         <div class="scene-title">${esc(prefix)}${esc(sc.title)}</div>
-        ${picture && id === sc.start ? art(picture, 'wide') : ''}
+        ${pic ? `<div class="event-art${id === sc.start ? '' : ' strip'}">${pic}</div>` : ''}
         ${speakerHtml(node)}
         <div class="text">${paras(node.text)}</div>
         ${notes.length ? `<div class="notes">${notes.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
@@ -1061,6 +1062,7 @@ function openScience() {
 function openEnding() {
   const opened = S.flags.includes('echo_open');
   openModal(`<div class="ending">
+    ${art(eventArt('echo_finale', '에코'), 'wide')}
     <p class="kicker">1장 「에코의 항로」 완료</p>
     <h2>${opened ? '문이 열렸다' : '대답은 아직'}</h2>
     <p>${opened ? '당신의 대답에 고리가 응답했고, 은하의 항로도가 열렸다. 대우주항해시대의 첫 페이지에 여명호의 이름이 적혔다.' : '고리는 열리지 않았지만, 저 너머에서 누군가 듣고 있다는 것을 알았다. 노래와 문법을 모두 갖춘다면 다른 결말을 볼 수 있을지도 모른다.'}</p>
@@ -1076,6 +1078,7 @@ function openHeroEnding() {
   if (!end) return;
   const others = HERO_ORDER.filter((id) => id !== S.hero);
   openModal(`<div class="ending" style="--c:${H.color}">
+    ${art(eventArt(`he_${S.hero}_5`, end.title), 'wide')}
     <p class="kicker">${esc(H.name)}의 이야기 「${esc(H.arcTitle)}」 완결</p>
     ${face(H.id, H.name[0], 'big')}
     <h2>${esc(end.title)}</h2>
@@ -1189,7 +1192,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // exposed for automated play-testing
-(window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, map, lightYears, refresh, runBattle: (id: string) => runBattle(S, id), runFleet: (id: string) => runFleet(S, id), art: { supplyScene, dockScene, contractsScene, marketScene, shipyardScene, academyScene, brokerScene, tavernScene, stationExterior, planetArt } };
+(window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, map, lightYears, refresh, runBattle: (id: string) => runBattle(S, id), runFleet: (id: string) => runFleet(S, id), art: { eventArt, supplyScene, dockScene, contractsScene, marketScene, shipyardScene, academyScene, brokerScene, tavernScene, stationExterior, planetArt } };
 
 refresh();
 showTitle();

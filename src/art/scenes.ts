@@ -2,6 +2,8 @@
 import type { BodyKind, Economy } from '../types';
 import { BODY_BY_ID } from '../data/stars';
 import { exterior, planetScene } from './paint/exterior';
+import { eventScene } from './paint/events';
+import { eventLook } from './eventart';
 import { academy, broker, contracts, dock, market, shipyard, supply, tavern } from './paint/interiors';
 
 const cache = new Map<string, string>();
@@ -32,6 +34,12 @@ export function stationExterior(bodyId: string, economy: Economy, accent: string
 }
 
 export const planetArt = (kind: BodyKind, seed: number, id = '') => img(`pl:${id}:${kind}:${seed}`, () => planetScene(kind, seed, id), '천체');
+
+/** Illustration for a key story scene, or '' when the scene has none. */
+export function eventArt(sceneId: string, alt = ''): string {
+  const look = eventLook(sceneId);
+  return look ? img(`ev:${sceneId}`, () => eventScene(look), alt || '이벤트 장면') : '';
+}
 
 /** Paint the facility pictures during idle time so the first dock is instant. */
 export function prewarmArt(): void {

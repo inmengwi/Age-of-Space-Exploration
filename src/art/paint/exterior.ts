@@ -178,7 +178,7 @@ export function exterior(bodyId: string, kind: BodyKind, economy: Economy, accen
 }
 
 /** Deep-sky portraits: nebulae, clusters, black holes, pulsars and giant stars. */
-function deepScene(x: Ctx, W: number, H: number, kind: BodyKind, seed: number): void {
+export function deepScene(x: Ctx, W: number, H: number, kind: BodyKind, seed: number): void {
   const r = rng(seed * 13 + 5);
   const px = 760, py = 225;
   if (kind === 'nebula') {

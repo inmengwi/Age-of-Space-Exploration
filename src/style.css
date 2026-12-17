@@ -961,3 +961,27 @@ button.link, .roster-btn { clip-path: none; }
   .slot { flex-wrap: wrap; }
   .slot-acts { flex-direction: row; width: 100%; justify-content: flex-end; }
 }
+
+/* ── story event illustrations (src/art/paint/events.ts) */
+.event-art {
+  position: relative; margin: 0 0 14px; aspect-ratio: 1200 / 450; overflow: hidden;
+  border: 1px solid var(--line-hi);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.event-art img { width: 100%; height: 100%; display: block; object-fit: cover; animation: eventPan 16s var(--ease) both; }
+.event-art::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, transparent 70%, rgba(5, 10, 22, 0.55)),
+    repeating-linear-gradient(0deg, rgba(94, 231, 255, 0.035) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 0 1px rgba(94, 231, 255, 0.12);
+}
+.event-art::before {
+  content: ''; position: absolute; z-index: 1; left: 8px; top: 8px; width: 18px; height: 18px; pointer-events: none;
+  border-left: 2px solid var(--accent2); border-top: 2px solid var(--accent2); opacity: 0.8;
+}
+.event-art.strip { aspect-ratio: auto; height: 78px; margin-bottom: 12px; }
+.event-art.strip img { animation: none; object-position: center 45%; opacity: 0.8; }
+@keyframes eventPan { from { transform: scale(1.08) translateX(1.5%); opacity: 0; } 12% { opacity: 1; } to { transform: scale(1); } }
+.ending .card-art.wide { margin: 0 0 14px; }
+@media (prefers-reduced-motion: reduce) { .event-art img { animation: none; } }
