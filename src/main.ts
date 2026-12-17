@@ -16,7 +16,7 @@ import {
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE,
   loreKnown, loreMore, loreNews, loreOpen,
-  heroProgress, heroEnding,
+  heroProgress, heroEnding, hopMap, routeTo, type LeadKind,
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
 } from './state';
 import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
@@ -143,15 +143,80 @@ function placeName(where: string) {
   return SYSTEM_BY_ID[where]?.name ?? where;
 }
 
+const sysOfPlace = (where: string) => SYSTEM_OF[where] ?? (SYSTEM_BY_ID[where] ? where : null);
+
+/** Brings a star up on the chart (and the chart into view on phones). */
+function gotoStar(id: string) {
+  if (id === S.system) map.focusSystem(id);
+  else map.select(id);
+  if (window.matchMedia('(max-width: 860px)').matches) $('.view').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** Where a goal waits and how far it is: place, then here / one jump / n jumps / needs a better drive. */
+function goalPlace(at: string | undefined, hops: Record<string, number>) {
+  if (!at) return { sys: null as string | null, html: '', rank: 99 };
+  const sys = sysOfPlace(at);
+  if (!sys) return { sys: null, html: '', rank: 99 };
+  const n = hops[sys];
+  const ly = lightYears(S.system, sys);
+  const chip = n === 0
+    ? '<span class="gchip here">이 항성계</span>'
+    : n === 1
+      ? `<span class="gchip go">바로 도약 · ${ly1(ly)}광년</span>`
+      : n !== undefined
+        ? `<span class="gchip hop">도약 ${n}번 · ${ly1(ly)}광년</span>`
+        : `<span class="gchip far">엔진 개조 필요 · ${ly1(ly)}광년</span>`;
+  return { sys, html: `<span class="gp">${esc(placeName(at))}</span>${chip}`, rank: n ?? 50 };
+}
+
+function goalRow(text: string, at: string | undefined, hops: Record<string, number>, done?: boolean, mark = '') {
+  const p = goalPlace(at, hops);
+  if (done) return `<li class="goal done"><span class="gt">✓ ${esc(text)}</span></li>`;
+  const body = `<span class="gt">${mark}${esc(text)}</span>${p.html ? `<span class="gpl">${p.html}</span>` : ''}`;
+  return p.sys
+    ? `<li class="goal"><button class="goal-hit" data-goto="${p.sys}">${body}<span class="garrow">${p.sys === S.system ? '보기' : '항로'} ›</span></button></li>`
+    : `<li class="goal plain">${body}</li>`;
+}
+
+const GROUPS: { kind: LeadKind; title: string; fold?: number }[] = [
+  { kind: 'main', title: '메인 이야기' },
+  { kind: 'crew', title: '동료 이야기', fold: 3 },
+  { kind: 'world', title: '세계의 수수께끼' },
+  { kind: 'ship', title: '준비할 것' },
+];
+
+/** The voyage goals panel: hero's next step on top, then grouped leads, nearest first, each one tap from the chart. */
 function renderLeads() {
   const H = HEROES[S.hero];
   const pr = heroProgress(S);
   const end = heroEnding(S);
-  const heroBox = `<div class="hero-path" style="--c:${H.color}"><h3>주인공의 길 <small>「${esc(H.arcTitle)}」</small></h3>
+  const hops = hopMap(S);
+  const nextPlace = pr.next ? goalPlace(pr.next.where, hops) : null;
+  const heroBox = `<div class="hero-path" style="--c:${H.color}"><h3>주인공의 길 <small>「${esc(H.arcTitle)}」 ${pr.steps.filter((x) => x.ok).length}/${pr.steps.length}</small></h3>
     <p class="hero-goal">${esc(H.goal)}</p>
-    ${end ? `<p class="hero-next done">✓ 결말: 「${esc(end.title)}」</p>` : pr.next ? `<p class="hero-next">▶ ${esc(pr.next.goal)} <small>${esc(placeName(pr.next.where))}</small></p>` : '<p class="hero-next done">✓ 이야기의 끝에 닿았다</p>'}
-    <div class="hero-steps">${pr.steps.map((st) => `<i class="${st.ok ? 'ok' : st === pr.steps.find((x) => !x.ok) ? 'now' : ''}" title="${esc(st.goal)}"></i>`).join('')}</div></div>`;
-  $('#leads').innerHTML = `${heroBox}<h3>이야기 실마리</h3><ul class="leads">${leads(S).map((l) => `<li class="${l.done === undefined ? '' : l.done ? 'key done' : 'key'}">${l.done === undefined ? '' : l.done ? '✓ ' : '○ '}${esc(l.text)}</li>`).join('')}</ul>`;
+    ${end ? `<p class="hero-next done">✓ 결말: 「${esc(end.title)}」</p>`
+      : pr.next ? (nextPlace?.sys
+        ? `<button class="hero-next goal-hit" data-goto="${nextPlace.sys}"><span class="gt">▶ ${esc(pr.next.goal)}</span><span class="gpl">${nextPlace.html}</span><span class="garrow">${nextPlace.sys === S.system ? '보기' : '항로'} ›</span></button>`
+        : `<p class="hero-next">▶ ${esc(pr.next.goal)} <small>${esc(placeName(pr.next.where))}</small></p>`)
+      : '<p class="hero-next done">✓ 이야기의 끝에 닿았다</p>'}
+    <div class="hero-steps">${pr.steps.map((st) => `<i class="${st.ok ? 'ok' : st === pr.next ? 'now' : ''}" title="${esc(st.goal)}"></i>`).join('')}</div></div>`;
+  const all = leads(S);
+  const notes = all.filter((l) => l.kind === 'note').map((l) => `<p class="goal-note">${esc(l.text)}</p>`).join('');
+  const groups = GROUPS.map((g) => {
+    // the hero's next step already sits on top: don't list the same place twice
+    const list = all.filter((l) => l.kind === g.kind && !(pr.next && !l.done && l.at && l.at === pr.next.where))
+      .map((l) => ({ l, r: l.done ? 999 : goalPlace(l.at, hops).rank }))
+      .sort((a, b) => a.r - b.r);
+    if (!list.length) return '';
+    const open = list.filter((x) => !x.l.done).length;
+    const rows = list.map((x) => goalRow(x.l.text, x.l.at, hops, x.l.done));
+    const shown = g.fold && rows.length > g.fold + 1 ? rows.slice(0, g.fold) : rows;
+    const rest = rows.slice(shown.length);
+    return `<section class="goal-group g-${g.kind}"><h4>${g.title} <b>${open}</b></h4><ul class="goals">${shown.join('')}</ul>
+      ${rest.length ? `<details class="goal-more"><summary>${rest.length}개 더 보기</summary><ul class="goals">${rest.join('')}</ul></details>` : ''}</section>`;
+  }).join('');
+  $('#leads').innerHTML = `${heroBox}<h3>항해 목표</h3>${notes}${groups}`;
+  $('#leads').querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) => (b.onclick = () => gotoStar(b.dataset.goto!)));
 }
 
 function bodyBadges(b: Body) {
@@ -196,21 +261,28 @@ function renderSystem() {
 
 /** Systems worth a jump: the hero's next step, story leads, contract destinations. */
 function goalSystems() {
-  const sysOf = (where: string) => SYSTEM_OF[where] ?? (SYSTEM_BY_ID[where] ? where : null);
   const next = heroEnding(S) ? null : heroProgress(S).next;
-  const goal = next ? sysOf(next.where) : null;
+  const goal = next ? sysOfPlace(next.where) : null;
+  const story = new Map<string, LeadKind>();
+  for (const l of leads(S)) {
+    const id = l.at && !l.done ? sysOfPlace(l.at) : null;
+    if (id && !story.has(id)) story.set(id, l.kind);
+  }
   const contract = new Set<string>();
   for (const c of S.contracts) {
     const id = c.kind === 'survey' ? SYSTEM_OF[c.body!] : c.kind === 'bounty' ? c.system! : SYSTEM_OF[c.to!];
     if (id) contract.add(id);
   }
-  return { goal, contract };
+  return { goal, contract, story };
 }
+const STORY_TAG: Partial<Record<LeadKind, string>> = { main: '메인', crew: '동료', world: '수수께끼' };
 
 function destTags(id: string, g = goalSystems()) {
   const sys = SYSTEM_BY_ID[id];
   const out: string[] = [];
   if (g.goal === id) out.push('<span class="tag goal">▶ 주인공 목표</span>');
+  const k = g.story.get(id);
+  if (k && STORY_TAG[k]) out.push(`<span class="tag lead-${k}">${STORY_TAG[k]}</span>`);
   if (g.contract.has(id)) out.push('<span class="tag contract">의뢰</span>');
   if (map.hint.has(id)) out.push('<span class="tag story">✦</span>');
   if (sys.bodies.some((b) => b.station)) out.push('<span class="tag station">정거장</span>');
@@ -230,19 +302,19 @@ function renderJumpbar() {
   const c = jumpCost(S, id!);
   const can = canJump(S, id!);
   el.classList.toggle('blocked', !can.ok);
-  // out of reach: the reachable star that brings the target closest (a stepping stone)
-  let via: { id: string; ly: number; left: number } | null = null;
+  // out of reach: the first stop of the shortest chain of jumps, or a word on the drive
+  let via: { id: string; ly: number; hops: number } | null = null;
+  let noRoute = false;
   if (!can.ok && !inRange(S, id!)) {
-    for (const x of SYSTEMS) {
-      if (!inRange(S, x.id) || !canJump(S, x.id).ok) continue;
-      const left = lightYears(x.id, id!);
-      if (left < c.ly - 0.5 && (!via || left < via.left)) via = { id: x.id, ly: lightYears(S.system, x.id), left };
-    }
+    const path = routeTo(S, id!);
+    if (path && path.length > 1) via = { id: path[0], ly: lightYears(S.system, path[0]), hops: path.length };
+    else if (!path) noRoute = true;
   }
   el.innerHTML = `<div class="jb-head"><b>${esc(sys.name.replace(/ \(.+\)/, ''))}</b><span class="jb-tags">${destTags(id!)}</span><button class="jb-x" id="jb-close" title="선택 해제">✕</button></div>
     <div class="jb-cost"><span class="jb-ly">${c.ly.toFixed(2)}<small>광년</small></span>${c.deep ? '<span class="tag deep">심우주</span>' : ''}<span>${c.days}<small>일</small></span><span>연료 ${c.fuel}<small>/${S.res.fuel}</small></span><span>식량 ${c.food}</span></div>
     ${can.ok ? '' : `<p class="jb-warn">${esc(can.reason ?? '')}</p>`}
-    ${via ? `<button class="link jb-via" id="jb-via">경유 추천 ▸ ${esc(SYSTEM_BY_ID[via.id].name.replace(/ \(.+\)/, ''))} <small>(${ly1(via.ly)}광년 도약 후 남은 거리 ${ly1(via.left)}광년)</small></button>` : ''}
+    ${via ? `<button class="link jb-via" id="jb-via">경유 항로 ▸ 먼저 ${esc(SYSTEM_BY_ID[via.id].name.replace(/ \(.+\)/, ''))} <small>(${ly1(via.ly)}광년 · 모두 도약 ${via.hops}번)</small></button>` : ''}
+    ${noRoute ? `<p class="jb-hint">지금 엔진으로는 이어지는 항로가 없다. 조선소에서 도약 엔진을 개조하자.</p>` : ''}
     <div class="jb-btns">${can.ok ? '<button class="primary jb-go" id="jb-go">도약 ▶</button>' : ''}<button class="ghost" id="jb-peek">항성계 보기</button></div>`;
   $('#jb-go')?.addEventListener('click', () => doJump(id!));
   $('#jb-peek').onclick = () => map.focusSystem(id!);
@@ -256,10 +328,10 @@ function renderDest() {
   const rows = SYSTEMS.filter((x) => x.id !== S.system)
     .map((x) => {
       const reach = inRange(S, x.id);
-      const special = g.goal === x.id ? 0 : g.contract.has(x.id) || map.hint.has(x.id) ? 1 : 2;
+      const special = g.goal === x.id ? 0 : g.story.get(x.id) === 'main' ? 1 : g.contract.has(x.id) || g.story.has(x.id) || map.hint.has(x.id) ? 2 : 3;
       return { x, reach, special, c: jumpCost(S, x.id), ok: canJump(S, x.id).ok };
     })
-    .filter((r) => r.reach || r.special < 2)
+    .filter((r) => r.reach || r.special < 3)
     .sort((a, b) => a.special - b.special || Number(b.reach) - Number(a.reach) || a.c.ly - b.c.ly);
   const n = rows.filter((r) => r.ok).length;
   $('#dest-n').textContent = String(n);
@@ -315,8 +387,10 @@ function renderContracts() {
     const where = c.kind === 'survey' ? SYSTEM_BY_ID[SYSTEM_OF[c.body!]].name : c.kind === 'bounty' ? SYSTEM_BY_ID[c.system!].name : SYSTEM_BY_ID[SYSTEM_OF[c.to!]].name;
     const warn = c.kind === 'escort' ? (c.ambushed ? ' · 매복 격퇴함' : ' · 도중에 매복 위험') : '';
     const raid = c.kind === 'bounty' && c.system === S.system ? `<button class="danger block" data-raid="${c.id}">은신처 습격</button>` : '';
-    return `<li><b>${esc(c.title)}</b><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span>${warn}</small>${raid}</li>`;
+    const sys = c.kind === 'survey' ? SYSTEM_OF[c.body!] : c.kind === 'bounty' ? c.system! : SYSTEM_OF[c.to!];
+    return `<li><button class="goal-hit contract-hit" data-goto="${sys}"><span class="gt"><b>${esc(c.title)}</b></span><span class="gpl"><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span>${warn}</small></span><span class="garrow">${sys === S.system ? '보기' : '항로'} ›</span></button>${raid}</li>`;
   }).join('')}</ul>`;
+  $('#contracts').querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) => (b.onclick = () => gotoStar(b.dataset.goto!)));
   $('#contracts').querySelectorAll<HTMLButtonElement>('[data-raid]').forEach((b) => (b.onclick = async () => {
     const c = S.contracts.find((x) => x.id === b.dataset.raid);
     if (!c || busy) return;

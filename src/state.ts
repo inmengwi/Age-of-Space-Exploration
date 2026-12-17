@@ -1080,53 +1080,95 @@ export function markDone(s: GameState, sc: Scene): void {
 
 // ───────────────────────────── leads (open threads, in no particular order)
 
-export interface Lead { text: string; done?: boolean }
+/** Kind of lead: main story, shipmates' stories, quests of the setting, things to fit or note. */
+export type LeadKind = 'main' | 'crew' | 'world' | 'ship' | 'note';
+/** An open story lead. `at` is where it waits (a body or a system id), when the story says. */
+export interface Lead { text: string; done?: boolean; kind: LeadKind; at?: string; who?: CrewId }
 
 export function leads(s: GameState): Lead[] {
   const out: Lead[] = [];
   const done = (id: string) => s.scenesDone.includes(id);
-  if (s.chapterEnded) out.push({ text: '1장 완료. 이제 별지도의 빈칸을 마음껏 채워 보자.' });
-  if (!done('mars_academy')) out.push({ text: '화성 아레스 항의 성간학회가 에코 신호에 대해 할 말이 있다고 한다.' });
-  if (!aboard(s, 'miro') && !done('callisto_miro')) out.push({ text: '목성의 칼리스토 자유항에 솜씨 좋은 기관사가 있다는 소문.' });
-  if (has(s, 'seoyun_secret_known') && !done('fleet_wreck')) out.push({ text: '서윤의 함대가 사라진 곳, 궁수자리 방향의 로스 154.' });
-  if (!done('bori_tavern') && done('mars_academy')) out.push({ text: '로스 128의 끝등불 전초기지에 강 함장을 아는 노파가 산다.' });
-  if (has(s, 'heard_luyten') && !s.discoveries.includes('kang_buoy')) out.push({ text: '강 함장의 마지막 항로: 2017년 인류의 메시지가 향했던 행성.' });
+  const add = (kind: LeadKind, text: string, at?: string, isDone?: boolean) => out.push({ kind, text, at, ...(isDone === undefined ? {} : { done: isDone }) });
+  if (s.chapterEnded) add('note', '1장 완료. 이제 별지도의 빈칸을 마음껏 채워 보자.');
+  if (!done('mars_academy')) add('main', '화성 아레스 항의 성간학회가 에코 신호에 대해 할 말이 있다고 한다.', 'mars');
+  if (!aboard(s, 'miro') && !done('callisto_miro')) add('main', '목성의 칼리스토 자유항에 솜씨 좋은 기관사가 있다는 소문.', 'callisto');
+  if (has(s, 'seoyun_secret_known') && !done('fleet_wreck')) add('main', '서윤의 함대가 사라진 곳, 궁수자리 방향의 로스 154.', 'ross154');
+  if (!done('bori_tavern') && done('mars_academy')) add('main', '로스 128의 끝등불 전초기지에 강 함장을 아는 노파가 산다.', 'ross128_b');
+  if (has(s, 'heard_luyten') && !s.discoveries.includes('kang_buoy')) add('main', '강 함장의 마지막 항로: 2017년 인류의 메시지가 향했던 행성.', 'luyten_b');
   if (s.discoveries.includes('kang_buoy') && !s.chapterEnded) {
-    out.push({ text: '고래자리의 노래', done: has(s, 'key_song') });
-    out.push({ text: '가장 늙은 별의 문법', done: has(s, 'key_grammar') });
-    out.push({ text: '인디언자리의 등대', done: has(s, 'key_path') });
+    add('main', '고래자리의 노래', 'yzceti_b', has(s, 'key_song'));
+    add('main', '가장 늙은 별의 문법', 'kapteyn_b', has(s, 'key_grammar'));
+    add('main', '인디언자리의 등대', 'epsind_ab', has(s, 'key_path'));
   }
-  if (has(s, 'resonance_blueprint') && s.up.drive < 4) out.push({ text: '공명 드라이브 설계도: 고급 조선소(Mk3 이상 취급)에서 설치할 수 있다.' });
-  if (s.up.drive >= 4 && !s.chapterEnded) out.push({ text: '물병자리 방향 40.7광년, 트라피스트-1. 포말하우트에서라면 닿는다.' });
+  if (has(s, 'resonance_blueprint') && s.up.drive < 4) add('ship', '공명 드라이브 설계도: 고급 조선소(Mk3 이상 취급)에서 설치할 수 있다.');
+  if (s.up.drive >= 4 && !s.chapterEnded) add('main', '물병자리 방향 40.7광년, 트라피스트-1. 포말하우트에서라면 닿는다.', 'trappist1');
   // the galaxy
-  if (!s.up.deep && (s.chapterEnded || s.fame >= 25)) out.push({ text: '41광년 바깥: 심우주 도약 엔진은 Mk3 이상을 다루는 고급 조선소(루나·프록시마·고래자리 타우)에서 판다.' });
-  if (s.up.deep && !has(s, 'galactic_chart')) out.push({ text: '백조자리 방향 1,470광년, 태비의 별. 별빛을 가리는 먼지 구름을 탐사해 보자.' });
-  if (s.up.deep === 1) out.push({ text: '나선팔 Mk2 엔진은 41광년 바깥 개척 조선소(알데바란 관문항 등)에서 판다.' });
-  if (has(s, 'galactic_chart') && s.up.deep < 3) out.push({ text: '은하 성도가 있으니 은하 횡단 Mk3 엔진을 맞출 수 있다. (용골·이중성단 등 대형 개척 조선소)' });
+  if (!s.up.deep && (s.chapterEnded || s.fame >= 25)) add('ship', '41광년 바깥: 심우주 도약 엔진은 Mk3 이상을 다루는 고급 조선소(루나·프록시마·고래자리 타우)에서 판다.');
+  if (s.up.deep && !has(s, 'galactic_chart')) add('main', '백조자리 방향 1,470광년, 태비의 별. 별빛을 가리는 먼지 구름을 탐사해 보자.', 'tabby_dust');
+  if (s.up.deep === 1) add('ship', '나선팔 Mk2 엔진은 41광년 바깥 개척 조선소(알데바란 관문항 등)에서 판다.');
+  if (has(s, 'galactic_chart') && s.up.deep < 3) add('ship', '은하 성도가 있으니 은하 횡단 Mk3 엔진을 맞출 수 있다. (용골·이중성단 등 대형 개척 조선소)');
   if (has(s, 'galactic_chart') && !has(s, 'galaxy_heart')) {
-    out.push({ text: '게 성운의 필라멘트 속 고리 (페르세우스 팔, 약 6,500광년)', done: has(s, 'key_pulsar') });
-    out.push({ text: '오메가 센타우리 중심의 은둔자 (헤일로, 약 17,700광년)', done: has(s, 'key_hermit') });
-    out.push({ text: '모든 선이 모이는 곳, 은하 중심 궁수자리 A* (약 27,000광년)' });
+    add('main', '게 성운의 필라멘트 속 고리 (페르세우스 팔, 약 6,500광년)', 'crab_web', has(s, 'key_pulsar'));
+    add('main', '오메가 센타우리 중심의 은둔자 (헤일로, 약 17,700광년)', 'omegacen_core', has(s, 'key_hermit'));
+    add('main', '모든 선이 모이는 곳, 은하 중심 궁수자리 A* (약 27,000광년)', 'sgra');
   }
-  if (has(s, 'galaxy_heart')) out.push({ text: '은하의 심장에 대답했다. 이제 은하 전체가 여명호의 바다다.' });
+  if (has(s, 'galaxy_heart')) add('note', '은하의 심장에 대답했다. 이제 은하 전체가 여명호의 바다다.');
   // quests of the setting
-  if (has(s, 'heard_echo_ship') && !has(s, 'echo_ship_found')) out.push({ text: '메아리호: "노래하는 별 쪽으로 방향을 튼다." 고래자리 타우 근처의 노래하는 별.' });
-  if (has(s, 'echo_ship_found') && !has(s, 'echo_ship_returned')) out.push({ text: '메아리호의 항해일지를 고래자리 자유항의 할라 메이에게 가져가자.' });
+  if (has(s, 'heard_echo_ship') && !has(s, 'echo_ship_found')) add('world', '메아리호: "노래하는 별 쪽으로 방향을 튼다." 고래자리 타우 근처의 노래하는 별.', 'yzceti');
+  if (has(s, 'echo_ship_found') && !has(s, 'echo_ship_returned')) add('world', '메아리호의 항해일지를 고래자리 자유항의 할라 메이에게 가져가자.', 'tauceti_disk');
   if (has(s, 'heard_mute') && !has(s, 'mute_done')) {
-    out.push({ text: '울프 359의 침묵석', done: has(s, 'mute_wolf') });
-    out.push({ text: 'GJ 1061의 침묵석', done: has(s, 'mute_gj') });
-    out.push({ text: '티가든 별의 침묵석', done: has(s, 'mute_tee') });
+    add('world', '울프 359의 침묵석', 'wolf359', has(s, 'mute_wolf'));
+    add('world', 'GJ 1061의 침묵석', 'gj1061', has(s, 'mute_gj'));
+    add('world', '티가든 별의 침묵석', 'teegarden', has(s, 'mute_tee'));
   }
-  // shipmates' own stories
-  // at most three, nearest first, so the panel stays short with a big crew
+  // shipmates' own stories, nearest first (the panel folds the rest away)
   const waiting = s.crew
     .map((id) => CREW[id])
     .filter((c) => c.quest && !has(s, `bond_${c.id}`) && !s.scenesDone.includes(`story_${c.id}`))
     .sort((a, b) => lightYears(s.system, a.quest!) - lightYears(s.system, b.quest!));
-  for (const c of waiting.slice(0, 3)) out.push({ text: `${c.name}의 이야기가 ${SYSTEM_BY_ID[c.quest!].name}에서 기다린다.` });
-  if (waiting.length > 3) out.push({ text: `그 밖에도 동료 ${waiting.length - 3}명의 이야기가 남아 있다. (동료 명부)` });
-  if (!out.length) out.push({ text: '의뢰를 맡거나, 아직 아무도 가 보지 않은 천체를 탐사해 보자.' });
+  for (const c of waiting) out.push({ kind: 'crew', text: `${c.name}의 이야기가 ${SYSTEM_BY_ID[c.quest!].name}에서 기다린다.`, at: c.quest!, who: c.id as CrewId });
+  if (!out.length) add('note', '의뢰를 맡거나, 아직 아무도 가 보지 않은 천체를 탐사해 보자.');
   return out;
+}
+
+/** Shortest chain of jumps (fewest jumps, then least distance) to a system, fuel aside; null when the drives can't get there. */
+export function routeTo(s: GameState, to: string): string[] | null {
+  const prev: Record<string, string | null> = { [s.system]: null };
+  let frontier = [s.system];
+  for (let n = 1; frontier.length && n <= 12 && !(to in prev); n++) {
+    const next: string[] = [];
+    // nearest first, so ties go to the shorter hop
+    for (const from of frontier) {
+      for (const x of SYSTEMS) {
+        if (x.id in prev || !inRange(s, x.id, from)) continue;
+        prev[x.id] = from;
+        next.push(x.id);
+      }
+    }
+    frontier = next;
+  }
+  if (!(to in prev)) return null;
+  const path: string[] = [];
+  for (let at: string | null = to; at && at !== s.system; at = prev[at]) path.unshift(at);
+  return path;
+}
+
+/** Fewest jumps from where the ship is to every system it can reach, fuel aside (0 = here). */
+export function hopMap(s: GameState): Record<string, number> {
+  const hops: Record<string, number> = { [s.system]: 0 };
+  let frontier = [s.system];
+  for (let n = 1; frontier.length && n <= 12; n++) {
+    const next: string[] = [];
+    for (const from of frontier) {
+      for (const x of SYSTEMS) {
+        if (hops[x.id] !== undefined || !inRange(s, x.id, from)) continue;
+        hops[x.id] = n;
+        next.push(x.id);
+      }
+    }
+    frontier = next;
+  }
+  return hops;
 }
 
 export const crewSorted = (s: GameState) => CREW_ORDER.filter((id) => aboard(s, id));
