@@ -1059,3 +1059,47 @@ button.link, .roster-btn { clip-path: none; }
 .jb-btns .ghost { border: 1px solid rgba(94, 231, 255, 0.35); color: var(--accent); }
 button.jb-via { display: block; width: 100%; margin-top: 6px; padding: 6px 0; text-align: left; font-size: 13px; color: var(--accent); background: none; border: none; }
 button.jb-via small { font-size: 11px; }
+
+/* ── voyage goals: grouped leads, nearest first, one tap to the chart */
+.goal-note { font-size: 12.5px; color: var(--accent2); margin: 0 0 8px; }
+.goal-group { margin: 0 0 10px; }
+.goal-group h4 {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 11.5px; letter-spacing: 0.12em; color: var(--muted); font-weight: 600;
+}
+.goal-group h4 b { font-family: var(--mono); font-size: 11px; padding: 0 5px; background: rgba(94, 231, 255, 0.12); color: var(--accent); }
+.goal-group.g-main h4 { color: var(--accent2); }
+.goal-group.g-main h4 b { background: rgba(255, 196, 107, 0.15); color: var(--accent2); }
+.goal-group.g-crew h4 b { background: rgba(126, 230, 160, 0.14); color: #7ee6a0; }
+.goal-group.g-world h4 b { background: rgba(201, 182, 255, 0.14); color: #c9b6ff; }
+ul.goals { list-style: none; margin: 0; padding: 0; }
+.goal { border-bottom: 1px dashed var(--line); }
+.goal:last-child { border-bottom: none; }
+.goal.plain, .goal.done { padding: 6px 2px; }
+.goal.done .gt { color: #9be38a; opacity: 0.75; font-size: 12.5px; }
+button.goal-hit {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'gt ga' 'gpl ga'; gap: 3px 10px; align-items: center;
+  width: 100%; min-height: 48px; padding: 7px 4px; text-align: left; background: transparent; border: none; border-radius: 0; clip-path: none; color: var(--text);
+}
+button.goal-hit:hover:not(:disabled) { background: rgba(94, 231, 255, 0.07); }
+.goal-hit .gt { grid-area: gt; font-size: 13px; line-height: 1.45; }
+.goal-hit .gpl, .goal.plain .gpl { grid-area: gpl; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.goal .gt { display: block; font-size: 13px; line-height: 1.45; }
+.gp { font-size: 11.5px; color: var(--muted); }
+.gchip { font-family: var(--mono); font-size: 10.5px; padding: 0 6px; border: 1px solid currentColor; letter-spacing: 0.02em; }
+.gchip.here { color: #7ee6a0; }
+.gchip.go { color: var(--accent); }
+.gchip.hop { color: #9fb6e6; }
+.gchip.far { color: var(--accent2); }
+.garrow { grid-area: ga; font-size: 12px; color: var(--accent); white-space: nowrap; padding: 4px 8px; border: 1px solid rgba(94, 231, 255, 0.35); }
+.hero-path button.hero-next { margin: 4px 0; padding: 7px 6px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 8%, transparent); }
+.hero-path button.hero-next .gt { font-weight: 700; }
+.goal-more summary { cursor: pointer; padding: 8px 4px; font-size: 12px; color: var(--accent); list-style: none; }
+.goal-more summary::-webkit-details-marker { display: none; }
+.goal-more summary::before { content: '▸ '; }
+.goal-more[open] summary::before { content: '▾ '; }
+.contracts li { padding: 0; }
+.contracts .contract-hit .gt b { font-size: 13px; }
+.tag.lead-main { --c: #ffc46b; }
+.tag.lead-crew { --c: #7ee6a0; }
+.tag.lead-world { --c: #c9b6ff; }
+.jb-hint { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
