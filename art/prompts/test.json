@@ -7,35 +7,35 @@
     "gemini-2.5-flash-image"
   ],
   "style": {
-    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
-    "portrait": "Head-and-shoulders character portrait, three-quarter view, eyes toward the viewer, centred so the face sits in the middle third and survives cropping to a small circle or square. Plain softly lit background: dark navy gradient with a faint cyan glow behind one shoulder. Amber light from one side, cyan rim light from the other. Expressive but natural face, adult proportions.",
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
     "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
   },
   "items": [
     {
       "id": "portrait_hana",
       "kind": "portrait",
-      "aspect": "1:1",
-      "prompt": "Yoon Hana, ship's doctor in her mid-forties, East Asian woman, dark brown hair in a neat bun with a few loose strands, warm laugh lines, a small smile that looks like she is about to scold you kindly. White medical coat over a pale grey ship jumpsuit, coral-red trim and a coral-red medical badge on the collar, one small earring. She holds a paper cup of coffee near her chest. Tired but kind eyes."
+      "aspect": "4:5",
+      "prompt": "Yoon Hana, ship's doctor in her mid-forties, East Asian woman, dark brown hair in a neat bun with a few loose strands, warm laugh lines. Pose: leaning one shoulder against the frame of the sick-bay door, arms loosely crossed, a paper cup of coffee in one hand, head tilted, one eyebrow raised with a knowing half-smile, as if she has caught you skipping a check-up. Camera: eye level, slightly off to the side. White medical coat over a pale grey jumpsuit, coral-red trim and a coral-red medical badge, one small earring. Behind her, out of focus: a small sick bay with a cyan diagnostic screen and a bunk."
     },
     {
       "id": "portrait_bolt",
       "kind": "portrait",
-      "aspect": "1:1",
-      "prompt": "Bolt, a second-hand maintenance android. Humanoid head of brushed grey-blue metal plating with visible seams and rivets, a simple faceplate with two round optical eyes glowing soft amber, no mouth, a dented cheek plate patched with a welded strip. Slate-grey work overalls over a mechanical torso, an orange-amber hazard stripe on the shoulder, a coil of cable over one shoulder. Calm, patient, a little melancholy. Old but cared for."
+      "aspect": "4:5",
+      "prompt": "Bolt, a second-hand maintenance robot with a humanoid frame. Head of brushed grey-blue metal plating with seams and rivets, a simple faceplate with two round optical lenses glowing soft amber, no mouth, a dented cheek plate patched with a welded strip. Pose: crouched on one knee mid-repair inside a cramped engine corridor, a welding tool in one hand throwing a small fan of amber sparks, the other hand flat on a hull panel; the head turned up toward the viewer, tilted with quiet curiosity. Camera: slightly high angle looking down at him. Slate-grey work overalls over a mechanical torso, an amber hazard stripe on the shoulder, a coil of cable over one shoulder. Patient, gentle, a little melancholy."
     },
     {
       "id": "portrait_voyager",
       "kind": "portrait",
-      "aspect": "1:1",
-      "prompt": "Yoon Saebyeok, a young ship captain in their mid-twenties, the protagonist. East Asian, messy dark hair, light freckles, eager bright eyes and a hopeful half-smile. Flight goggles pushed up on the forehead. Worn navy-blue flight jacket with a V-shaped amber collar stripe and a round amber expedition patch with a simple diamond emblem on the chest. Optimistic, curious, slightly reckless."
+      "aspect": "4:5",
+      "prompt": "Yoon Saebyeok, a young ship captain in their mid-twenties, the protagonist. East Asian, messy dark hair, light freckles, bright eager eyes. Pose: one boot up on a cargo crate, leaning forward on the knee, one hand pulling flight goggles up onto the forehead, grinning toward something far away beyond the viewer, full of anticipation. Camera: low angle looking up, giving a heroic feel. Worn navy-blue flight jacket with a V-shaped amber collar stripe and a round amber patch with a simple diamond emblem. Behind, out of focus: the white-and-amber flank of their old ship in a dim hangar with cyan work lights."
     },
     {
       "id": "scene_prologue",
       "kind": "scene",
       "aspect": "21:9",
-      "prompt": "Dock 7 of Luna Station, a lunar orbital port. Inside a long pressurised hangar with a huge curved window, an old scout starship named Dawn rests in its docking cradle: a slender, weathered exploration vessel about forty metres long, faded white hull with amber stripes, scorch marks, a long sensor boom, glowing cyan docking clamps. Through the window the grey cratered Moon surface and a thin blue-white Earth crescent on the black horizon. On the catwalk railing in the foreground, the small silhouette of a young captain looking at the ship, and further along a woman leaning on the railing. Quiet, nostalgic, the start of a long voyage."
+      "prompt": "Dock 7 of Luna Station, a lunar orbital port. Interior of a long pressurised hangar: the old scout starship Dawn sits INSIDE the hangar in a docking cradle, filling the middle of the frame, seen in three-quarter view: a slender, weathered exploration vessel about forty metres long, faded white hull with amber stripes, scorch marks, a long sensor boom, glowing cyan cradle clamps, maintenance gantries and hanging cables around it. Behind the ship, a huge curved window shows the grey cratered Moon surface and a thin blue-white Earth crescent low on the black horizon. Foreground: a dark catwalk railing; a young captain stands looking at the ship, and further along a woman leans on the railing watching them. Same painterly brushwork and lighting as a character portrait: visible strokes, soft edges, amber work lights on the hull, cyan glow from the window. Quiet, nostalgic, the start of a long voyage."
     }
   ],
-  "run": 2
+  "run": 3
 }
