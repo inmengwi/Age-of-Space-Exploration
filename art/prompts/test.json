@@ -1,6 +1,11 @@
 {
   "batch": "test",
-  "models": ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-nano-banana-2.1", "gemini-2.5-flash-image"],
+  "models": [
+    "gemini-3.1-flash-image",
+    "gemini-3-pro-image",
+    "gemini-nano-banana-2.1",
+    "gemini-2.5-flash-image"
+  ],
   "style": {
     "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
     "portrait": "Head-and-shoulders character portrait, three-quarter view, eyes toward the viewer, centred so the face sits in the middle third and survives cropping to a small circle or square. Plain softly lit background: dark navy gradient with a faint cyan glow behind one shoulder. Amber light from one side, cyan rim light from the other. Expressive but natural face, adult proportions.",
@@ -31,5 +36,6 @@
       "aspect": "21:9",
       "prompt": "Dock 7 of Luna Station, a lunar orbital port. Inside a long pressurised hangar with a huge curved window, an old scout starship named Dawn rests in its docking cradle: a slender, weathered exploration vessel about forty metres long, faded white hull with amber stripes, scorch marks, a long sensor boom, glowing cyan docking clamps. Through the window the grey cratered Moon surface and a thin blue-white Earth crescent on the black horizon. On the catwalk railing in the foreground, the small silhouette of a young captain looking at the ship, and further along a woman leaning on the railing. Quiet, nostalgic, the start of a long voyage."
     }
-  ]
+  ],
+  "run": 2
 }
