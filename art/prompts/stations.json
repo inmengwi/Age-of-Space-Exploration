@@ -1,0 +1,237 @@
+{
+  "batch": "stations",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K",
+    "exterior": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits. Full-bleed image to every edge: no black letterbox bars, no frame, no panel borders.",
+    "exterior": "Very wide establishing shot of a space station or settlement seen from outside, composed as a long horizontal band: the station stretched across the middle third of the frame so a thin horizontal crop through the centre still shows it, the world or sky around it in the upper and lower thirds. Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits. Full-bleed image to every edge: no black letterbox bars, no frame, no panel borders."
+  },
+  "items": [
+    {
+      "id": "station_luna",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 루나 정거장 (game id luna), located at a moon. Style of the builders: Earth Union: clean white and navy modules, orderly docks, blue navigation lights. It is a large busy hub.\nDescription in Korean (understand it, do not draw any words): 지구연합의 심장부. 가장 큰 조선소가 있다. 수많은 항해가 시작된 조선소 정거장. 부두마다 오래된 선박 번호가 새겨져 있다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_mars",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 아레스 항 (game id mars), located at a rocky planet. Style of the builders: Mars Commerce League: rust-red sandstone and copper plating, merchant banners as light patterns. It is a large busy hub.\nDescription in Korean (understand it, do not draw any words): 화성 상업동맹의 수도. 화성 성간학회 본부가 있다. 붉은 사암으로 지은 학회 본부. 복도마다 미확인 영역의 지도가 걸려 있다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_callisto",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 칼리스토 자유항 (game id callisto), located at a moon. Style of the builders: Jovian free port: patched, improvised, ice-carved, crowded with small ships. It is a mining station with ore haulers.\nDescription in Korean (understand it, do not draw any words): 목성권 자유항. 뒷골목 정비소가 유명하다. 얼음 동굴을 파서 만든 무법의 항구. 돈만 있으면 무엇이든 구할 수 있다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_proxima_b",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 프록시마 개척지 (game id proxima_b), located at a rocky planet. Style of the builders: Earth Union: clean white and navy modules, orderly docks, blue navigation lights. It is a farming colony with greenhouses and fields.\nDescription in Korean (understand it, do not draw any words): 인류 최초의 성간 개척지. 식량이 싸다. 거대한 방사선 차폐 돔 아래 밀밭이 펼쳐져 있다. 인류의 첫 외계 개척지.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_barnard_e",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 바너드 채굴기지 (game id barnard_e), located at a rocky planet. Style of the builders: Mars Commerce League: rust-red sandstone and copper plating, merchant banners as light patterns. It is a mining station with ore haulers.\nDescription in Korean (understand it, do not draw any words): 화성 상업동맹의 광산. 합금이 싸고 물이 비싸다. 광석 운반선이 쉴 새 없이 오가는 채굴기지.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_uvceti_crow",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 까마귀 둥지 (game id uvceti_crow), located at an asteroid or debris belt. Style of the builders: pirate den: hidden in rocks, salvaged hull plates, red warning lamps. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 해적들의 소굴. 무엇이든 팔지만 무엇이든 비싸다. 버려진 채굴 기지를 차지한 해적들의 소굴. 플레어가 연합 순찰선의 센서를 가려 준다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_epseri_belt",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 에리다니 연구소 (game id epseri_belt), located at an asteroid or debris belt. Style of the builders: Mars Commerce League: rust-red sandstone and copper plating, merchant banners as light patterns. It is a research observatory with antennas and telescopes.\nDescription in Korean (understand it, do not draw any words): 화성 성간학회의 원정 연구소. 탐사 자료를 산다. 어린 별의 원반을 관측하는 학회 연구소.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_ross128_b",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 끝등불 전초기지 (game id ross128_b), located at a rocky planet. Style of the builders: Earth Union: clean white and navy modules, orderly docks, blue navigation lights. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 변방의 작은 기지. 주점 \"마지막 불빛\"이 있다. 알려진 우주의 마지막 불빛. 개척자와 몽상가들이 모이는 전초기지.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_tauceti_disk",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 고래자리 자유항 (game id tauceti_disk), located at an asteroid or debris belt. Style of the builders: Jovian free port: patched, improvised, ice-carved, crowded with small ships. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 변방의 자유항. 연합에선 팔지 않는 엔진도 판다. 먼지 원반에 숨은 자유항. 연합 감시가 닿지 않는 곳.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_wolf1061_c",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 깊은 우물 항 (game id wolf1061_c), located at a large super-Earth. Style of the builders: built by the Numa, a heavy-world people: massive squat stone-and-bronze architecture, deep shafts. It is a mining station with ore haulers.\nDescription in Korean (understand it, do not draw any words): 누마 씨족 연합의 수도. 1.5G의 행성 지각 아래 수십 킬로미터를 파 내려간 동굴 도시와 궤도 승강기 끝의 항구. 뜨겁고 습한 대기. 온실 효과가 폭주하는 중인지도 모른다. 그 아래 깊은 동굴에 누마 씨족의 도시들이 있다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_gj667_cc",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 세 해의 성소 (game id gj667_cc), located at a large super-Earth. Style of the builders: built by the Arsel, a sea people under three suns: flowing shell-like towers, teal and violet glow. It is a large busy hub.\nDescription in Korean (understand it, do not draw any words): 아르셀 세 해 성국의 궤도 성소이자 항구. 세 개의 해가 한 줄로 서는 날마다 의회가 열린다. 탐사 자료를 산다. 하늘에 해가 셋. 오렌지색 둘과 붉은 하나. 행성을 덮은 바다에서 아르셀인이 태어났다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_fomalhaut_ring",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 고리 그늘 정거장 (game id fomalhaut_ring), located at an asteroid or debris belt. Style of the builders: built by the Silen: slender cylinders hidden in the shadow of an icy ring, pale lilac light. It is a research observatory with antennas and telescopes.\nDescription in Korean (understand it, do not draw any words): 대마젤란운에서 건너온 실렌 망명 선단의 정거장. 고리의 얼음 그늘에 숨어 2천 년을 살았다. 탐사 자료를 산다. 얼음 고리가 별빛을 받아 거대한 눈동자처럼 빛난다. 그 안쪽 그늘에 실렌의 거주 원통들이 숨어 있다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_lhs1140_b",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 물방울 기지 (game id lhs1140_b), located at a large super-Earth. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a research observatory with antennas and telescopes.\nDescription in Korean (understand it, do not draw any words): 심우주 개척단의 해양 연구 기지. 얼음 밑 바다를 찾고 있다. 탐사 자료를 산다. 두꺼운 얼음 아래로 시추공이 내려간다. 얼음 밑에 바다가 있는지는 아직 아무도 확신하지 못한다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_peg51_b",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 디미디움 기념 정거장 (game id peg51_b), located at a gas giant. Style of the builders: Earth Union: clean white and navy modules, orderly docks, blue navigation lights. It is a large busy hub.\nDescription in Korean (understand it, do not draw any words): 첫 외계행성 발견을 기념해 세운 정거장. 순례객과 수집가가 들른다. 궤도에 작은 기념 정거장이 떠 있다. 관람객보다 고장 난 안내 로봇이 더 많다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_aldebaran_b",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 알데바란 관문항 (game id aldebaran_b), located at a gas giant. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 태양 근방 밖으로 나가는 원정대가 마지막으로 들르는 항구. 심우주 도약 엔진 2식을 판다. 있었다. 거대한 붉은 해 아래 가스 행성 궤도에 관문항이 떠 있다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_merope_port",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 좀생이 정거장 (game id merope_port), located at inside a glowing nebula. Style of the builders: wandering fleet: old slow ships lashed together with cables and ropes, lanterns. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 배 수백 척을 이어 붙인 방랑 선단의 수도. 심우주 도약 엔진 2식을 판다. 방랑 선단이 성단 한가운데 붙들어 맨 거대한 함대 정거장. 일곱 자매 별빛 아래 장이 선다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_betel_star",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 초신성 감시소 (game id betel_star), located at near a huge red supergiant star. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a research observatory with antennas and telescopes.\nDescription in Korean (understand it, do not draw any words): 베텔게우스의 폭발을 가장 먼저 보려는 학자들의 감시소. 대피 연습만 일주일에 세 번이다. 창을 가득 채운 붉은 벽. 감시소 사람들은 매일 아침 이 별이 오늘 터지지 않기를 확인한다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_trapezium",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 트라페지움 관측소 (game id trapezium), located at inside a dense star cluster. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a research observatory with antennas and telescopes.\nDescription in Korean (understand it, do not draw any words): 오리온 대성운 한가운데의 관측소 겸 조선소. 탐사 자료를 사고, 심우주 도약 엔진 2식을 단다. 별이 태어나는 구름 속의 관측소. 성운 가스 덕분에 하늘이 늘 분홍빛이다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_kepler16_b",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 쌍둥이 해 자유항 (game id kepler16_b), located at a gas giant. Style of the builders: wandering fleet: old slow ships lashed together with cables and ropes, lanterns. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 방랑 선단 사람들이 세운 자유항. 법은 느슨하고 시장은 붐빈다. 해가 둘 지는 저녁, 자유항의 불이 켜진다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_kepler452_b",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 사촌 정착지 (game id kepler452_b), located at a large super-Earth. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a farming colony with greenhouses and fields.\nDescription in Korean (understand it, do not draw any words): 은하의 가장 먼 밀밭. 식량이 싸고 사람들이 느긋하다. 있었다. 지구보다 조금 무거운 하늘 아래 밀밭이 흔들린다. 심우주 개척단의 첫 농업 정착지.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_pillars",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 기둥 관측소 (game id pillars), located at inside a glowing nebula. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a research observatory with antennas and telescopes.\nDescription in Korean (understand it, do not draw any words): 창조의 기둥을 바라보는 작은 관측소. 탐사 자료를 산다. 기둥 그늘에 작은 관측소가 매달려 있다. 사진가와 시인이 반반이다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_trumpler14",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 용골 전초기지 (game id trumpler14), located at inside a dense star cluster. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 은하 중심으로 가는 길목의 큰 기지. 항로도만 있다면 은하 횡단 엔진(3식)을 달아 준다. 은하 중심으로 가는 길목의 마지막 큰 기지. 창밖은 별 무리와 성운뿐이다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_crab_pulsar",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 펄서 등대 관측소 (game id crab_pulsar), located at near a spinning pulsar. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a research observatory with antennas and telescopes.\nDescription in Korean (understand it, do not draw any words): 펄서의 박자로 시계를 맞추는 관측소. 탐사 자료를 산다. 30분의 1초마다 섬광이 함교를 훑는다. 관측소 사람들은 이 리듬에 맞춰 잠든다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_ngc884",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 이중성단 선단 (game id ngc884), located at inside a dense star cluster. Style of the builders: wandering fleet: old slow ships lashed together with cables and ropes, lanterns. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 페르세우스 팔의 방랑 선단 조선소. 항로도만 있다면 은하 횡단 엔진(3식)을 단다. 방랑 선단의 두 번째 함대가 닻을 내린 곳. 조선공들의 망치 소리가 끊이지 않는다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_sgrb2_n",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 라즈베리 정거장 (game id sgrb2_n), located at inside a glowing nebula. Style of the builders: wandering fleet: old slow ships lashed together with cables and ropes, lanterns. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 은하 중심 바로 곁의 방랑 선단 정거장. 항로도만 있다면 은하 횡단 엔진(3식)을 단다. 방랑 선단이 구름에서 유기물을 걸러 파는 정거장. 정거장 이름은 구름 냄새에서 따왔다고 한다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_omegacen_rim",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 은둔자의 정거장 (game id omegacen_rim), located at inside a dense star cluster. Style of the builders: wandering fleet: old slow ships lashed together with cables and ropes, lanterns. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 세상을 등진 사람들이 모여 사는 정거장. 은하에서 가장 별이 많은 하늘을 가졌다. 수도원처럼 조용한 정거장. 아무도 서두르지 않는다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_m13_core",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 1974 우체국 (game id m13_core), located at inside a dense star cluster. Style of the builders: Earth Union: clean white and navy modules, orderly docks, blue navigation lights. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 인류의 첫 성간 편지를 기다리는 정거장. 답장도 받아 준다. 아레시보 메시지가 도착하기 2만 년도 더 전에 먼저 와 버린 사람들의 정거장. 우편함엔 늘 아무것도 없다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "station_wd1_core",
+      "kind": "exterior",
+      "aspect": "21:9",
+      "prompt": "Station: 마지막 등불 (game id wd1_core), located at inside a dense star cluster. Style of the builders: remote deep-space outpost: small, rugged, far from everything. It is a small frontier outpost.\nDescription in Korean (understand it, do not draw any words): 심우주 개척단의 최전방 기지. 항로도만 있다면 은하 횡단 엔진(3식)을 단다. 방패-센타우루스 팔 쪽 최전방 기지. 이 너머로는 아무도 등불을 켜지 않았다.\nShow the station from outside with a few ships arriving or docked, small enough to give scale."
+    },
+    {
+      "id": "room_supply",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "The supply depot of a station: racks of fuel cells, food crates and spare parts, a long counter with a quartermaster, a cargo loader, a window onto the docks. Wide interior shot with people as small figures; lived-in and practical."
+    },
+    {
+      "id": "room_dock",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "The cargo dock of a station: an open bay with a freighter alongside, dockworkers and loaders moving containers, cranes, a job list glowing on a wall screen. Wide interior shot with people as small figures; lived-in and practical."
+    },
+    {
+      "id": "room_contracts",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "The contracts hall of a station: a wall-sized board of glowing job notices without readable text, captains and brokers studying it, benches, a window to space. Wide interior shot with people as small figures; lived-in and practical."
+    },
+    {
+      "id": "room_market",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "The trading floor of a station: stalls and cargo crates, holographic price columns without readable text, merchants bargaining, hanging lights. Wide interior shot with people as small figures; lived-in and practical."
+    },
+    {
+      "id": "room_shipyard",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "A station shipyard: a ship in a huge construction cradle under repair, welding sparks, gantries, engineers in harnesses, a big window to space. Wide interior shot with people as small figures; lived-in and practical."
+    },
+    {
+      "id": "room_academy",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "The front desk of a scientific academy on a station: a quiet hall with star charts and planet globes, an archivist at a reception desk, display cases of probe samples. Wide interior shot with people as small figures; lived-in and practical."
+    },
+    {
+      "id": "room_broker",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "A data broker's den on a station: a cramped back room with stacked data drives, glowing monitors, a shady broker in the shadows behind a desk. Wide interior shot with people as small figures; lived-in and practical."
+    },
+    {
+      "id": "room_tavern",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "A station tavern: a warm crowded bar where spacers drink and talk, a bartender, booths, a window onto a planet, amber lamps and cyan screens. Wide interior shot with people as small figures; lived-in and practical."
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "batch": "stations",
+  "mode": "batch",
+  "at": "2026-12-17T12:49:08.678Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "station_luna",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_luna.jpg"
+    },
+    {
+      "id": "station_mars",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_mars.jpg"
+    },
+    {
+      "id": "station_callisto",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_callisto.jpg"
+    },
+    {
+      "id": "station_proxima_b",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_proxima_b.jpg"
+    },
+    {
+      "id": "station_barnard_e",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_barnard_e.jpg"
+    },
+    {
+      "id": "station_uvceti_crow",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_uvceti_crow.jpg"
+    },
+    {
+      "id": "station_epseri_belt",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_epseri_belt.jpg"
+    },
+    {
+      "id": "station_ross128_b",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_ross128_b.jpg"
+    },
+    {
+      "id": "station_tauceti_disk",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_tauceti_disk.jpg"
+    },
+    {
+      "id": "station_wolf1061_c",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_wolf1061_c.jpg"
+    },
+    {
+      "id": "station_gj667_cc",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_gj667_cc.jpg"
+    },
+    {
+      "id": "station_fomalhaut_ring",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_fomalhaut_ring.jpg"
+    },
+    {
+      "id": "station_lhs1140_b",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_lhs1140_b.jpg"
+    },
+    {
+      "id": "station_peg51_b",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_peg51_b.jpg"
+    },
+    {
+      "id": "station_aldebaran_b",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_aldebaran_b.jpg"
+    },
+    {
+      "id": "station_merope_port",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_merope_port.jpg"
+    },
+    {
+      "id": "station_betel_star",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_betel_star.jpg"
+    },
+    {
+      "id": "station_trapezium",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_trapezium.jpg"
+    },
+    {
+      "id": "station_kepler16_b",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_kepler16_b.jpg"
+    },
+    {
+      "id": "station_kepler452_b",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_kepler452_b.jpg"
+    },
+    {
+      "id": "station_pillars",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_pillars.jpg"
+    },
+    {
+      "id": "station_trumpler14",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_trumpler14.jpg"
+    },
+    {
+      "id": "station_crab_pulsar",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_crab_pulsar.jpg"
+    },
+    {
+      "id": "station_ngc884",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_ngc884.jpg"
+    },
+    {
+      "id": "station_sgrb2_n",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_sgrb2_n.jpg"
+    },
+    {
+      "id": "station_omegacen_rim",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_omegacen_rim.jpg"
+    },
+    {
+      "id": "station_m13_core",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_m13_core.jpg"
+    },
+    {
+      "id": "station_wd1_core",
+      "model": "gemini-3.1-flash-image",
+      "file": "station_wd1_core.jpg"
+    },
+    {
+      "id": "room_supply",
+      "model": "gemini-3.1-flash-image",
+      "file": "room_supply.jpg"
+    },
+    {
+      "id": "room_dock",
+      "model": "gemini-3.1-flash-image",
+      "file": "room_dock.jpg"
+    },
+    {
+      "id": "room_contracts",
+      "model": "gemini-3.1-flash-image",
+      "file": "room_contracts.jpg"
+    },
+    {
+      "id": "room_market",
+      "model": "gemini-3.1-flash-image",
+      "file": "room_market.jpg"
+    },
+    {
+      "id": "room_shipyard",
+      "model": "gemini-3.1-flash-image",
+      "file": "room_shipyard.jpg"
+    },
+    {
+      "id": "room_academy",
+      "model": "gemini-3.1-flash-image",
+      "file": "room_academy.jpg"
+    },
+    {
+      "id": "room_broker",
+      "model": "gemini-3.1-flash-image",
+      "file": "room_broker.jpg"
+    },
+    {
+      "id": "room_tavern",
+      "model": "gemini-3.1-flash-image",
+      "file": "room_tavern.jpg"
+    }
+  ],
+  "job": "batches/7b7xcrxl734l3ufjnz7bi9po9m7f7oqu2v0n",
+  "model": "gemini-3.1-flash-image",
+  "state": "BATCH_STATE_SUCCEEDED"
+}
