@@ -1,0 +1,79 @@
+{
+  "batch": "crew-03",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
+  },
+  "items": [
+    {
+      "id": "portrait_rafael",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Rafael Montero, a nebula research student in his early twenties, Latino, tan skin, messy dark hair, freckles, big earnest eyes, mouth slightly open in wonder. Pose: hanging half out of an observatory hatch in a safety harness, adjusting a spectrometer with one hand, looking back at the viewer eagerly. Camera: low angle from inside the hatch. Plum jacket with soft pink accents. Behind: a glowing pink-and-teal nebula with four bright young stars."
+    },
+    {
+      "id": "portrait_tamsin",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Tamsin Li, gas-scoop captain in her thirties, pale skin, peach-blonde side-cut hair, goggles, a scar on her jaw, a narrow defiant smirk. Pose: braced in a pilot seat in a shaking cockpit, both hands on the controls, head turned to grin at the viewer while storm light flashes outside. Camera: tilted dutch angle from the co-pilot seat. Rust-brown flight jacket with salmon-pink accents. Behind: a cockpit window full of swirling orange-and-white gas giant clouds."
+    },
+    {
+      "id": "portrait_juno",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Juno, a smuggler pilot in their late twenties, dark brown skin, a golden-blond mohawk, gold earrings, a small tattoo on the neck, a wide cocky grin. Pose: lounging sideways in a pilot chair with boots up on the console, twirling a dagger in one hand, winking at the viewer. Camera: low angle from the footwell. Black flight jacket with pale gold accents. Behind, out of focus: a smuggler cockpit with a hidden compartment open, two suns in the window."
+    },
+    {
+      "id": "portrait_hyeon",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Cha Hyeon, a wandering archaeologist in her thirties, Korean, light skin, brown ponytail under a battered field cap, a scar on her eyebrow, a narrow skeptical smirk. Pose: crouched on a ledge in a ruin, brushing dust off a glowing pale crystal tablet with a small brush, the other hand resting on a revolver holster, looking up sharply at the viewer. Camera: high angle from above the ledge. Khaki-brown field jacket with sand accents. Behind, out of focus: alien ruins with faint cyan crystal veins."
+    },
+    {
+      "id": "portrait_nell",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Nell Harcourt, a settlement elder in her sixties, pale skin, white hair in a bun, round glasses, eyes closed in a warm smile. Pose: standing in a golden wheat field under an alien sky, one hand running through the wheat heads, the other holding a walking-stick rifle like a cane. Camera: low angle from within the wheat. Ochre farm coat with wheat-yellow accents. Behind: wheat fields, a small settlement and two moons in a dusky sky."
+    },
+    {
+      "id": "portrait_pip",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Pip, a sixteen-year-old mechanic, warm tan skin, spiky orange-blond hair, big goggles, freckles, a huge gap-toothed grin. Pose: sitting on top of a homemade turret built from tractor parts, legs dangling, a wrench in one hand and a sandwich in the other, leaning toward the viewer. Camera: low angle from the ground. Brown overalls with bright amber patches. Behind, out of focus: a farm settlement garage with tools everywhere."
+    },
+    {
+      "id": "portrait_oren",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Oren Barak, an outpost sniper in his thirties, brown skin, black buzz cut, a tactical visor flipped up, calm narrow eyes. Pose: lying prone behind a long laser rifle on a rocky ridge, cheek near the stock, turning only his eyes to the viewer, absolutely still. Camera: very low angle at ground level beside him. Olive camouflage cloak with lime-olive accents. Behind, out of focus: a dark nebula sky and a distant lit outpost."
+    },
+    {
+      "id": "portrait_sefa",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Sefa Tui, astrophotographer in her thirties, Samoan, brown skin, long black hair with a flower tucked behind one ear, earrings, a warm smile. Pose: kneeling beside a big tripod camera, one eye to the viewfinder, the other eye open smiling at the viewer, a remote shutter in her hand. Camera: eye level, close. Dark violet jacket with pink accents. Behind: towering dark gas pillars of a nebula lit pink and gold."
+    },
+    {
+      "id": "portrait_quill",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Quill, a pulsar clockmaker android with a slim elegant frame, pale alloy face with fine engraved seams, large round cyan glowing eyes, a brass monocle lens over one eye, no hair. Pose: seated at a workbench, delicately adjusting a tiny glowing clockwork mechanism with tweezers, head tilted toward the viewer as if counting beats. Camera: eye level across the bench. Dark teal waistcoat-like plating with ice-cyan accents. Behind, out of focus: shelves of ticking clocks and a flashing pulsar in a window."
+    },
+    {
+      "id": "portrait_brann",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Brann, a fleet blacksmith in his forties, dark brown skin, bald head, thick black beard, forge-tattoos on his forearms, a big grin. Pose: mid-swing with a heavy forging hammer over a glowing armour plate on an anvil, sparks flying, looking at the viewer over his shoulder. Camera: low angle from beside the anvil. Scorched leather apron over a dark brown shirt with orange accents. Behind, out of focus: a ship forge with molten orange light."
+    }
+  ]
+}

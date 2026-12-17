@@ -1,0 +1,67 @@
+{
+  "batch": "heroes",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
+  },
+  "items": [
+    {
+      "id": "portrait_empire",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Seraphine Vargas, Martian-blooded heiress in her late twenties, tall with a long narrow face, pale skin, deep blood-red hair in long waves, narrow cold eyes, a confident smirk, a thin gold circlet of crown points. Pose: seated sideways on a high-backed chair, legs crossed, chin resting on her hand, looking down at the viewer like a judge. Camera: low angle, looking up at her. Dark red long coat over a black high-collar suit, a silver bone-like brace across the collar. Behind, out of focus: a dark hall with red banners and a rust-red Mars in a window."
+    },
+    {
+      "id": "portrait_union",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Lean Azande, a Proxima-born envoy in his thirties, dark brown skin, short black buzz cut, wide dark-adapted eyes behind amber-tinted lenses, a gentle smile. Pose: standing at the head of a long negotiation table, one hand open in an offer of welcome, the other holding a sealed treaty tablet against his chest. Camera: eye level from the far end of the table. Formal blue diplomatic uniform with gold braid. Behind, out of focus: a dim red-dwarf-lit chamber and flags of many settlements."
+    },
+    {
+      "id": "portrait_android",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Ieum RA-9, a maintenance android who became acting captain, slim humanoid with pale smooth alloy skin with fine panel seams, softly glowing cyan eye-lights, no hair, a gentle uncertain expression. Pose: standing in an empty ship corridor holding a polishing cloth, the other hand resting lightly on the captain's chair it has never sat in, looking at the viewer. Camera: eye level, slightly from behind the chair. Dark slate work uniform with a captain's armband in cyan. Behind, out of focus: an old ship's bridge in dim amber light."
+    },
+    {
+      "id": "portrait_nomad",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Ara Mei, a young scout of the wandering fleet in her early twenties, fair skin, long dark brown braids threaded with rope beads, small knot tattoos on her fingers, big hopeful eyes, an eager grin. Pose: hanging from a rope line in a zero-gravity hold, one hand on the rope, body floating sideways, reaching her free hand toward the viewer. Camera: tilted, floating angle. Brown patched coat with gravity-harness straps. Behind, out of focus: an old slow ship's inner hull strung with ropes and lanterns."
+    },
+    {
+      "id": "portrait_freeport",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Baru Han, an ice-born smuggler in his late twenties, snow-pale skin, spiky silver-white hair, a small bell earring, an old scar through one eyebrow, narrow eyes, a crooked smirk. Pose: leaning back against a cargo container, flipping a playing card between two fingers, the hood of a fur-lined parka down. Camera: low angle, close. Dark charcoal fur-lined parka with ice-blue accents. Behind, out of focus: a frozen moon port under a huge banded gas giant, and a bell tower."
+    },
+    {
+      "id": "portrait_clan",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Kanda Or, a Numa trade captain: a broad, heavy, non-human being from a 1.5 g world, short and wide, grey-brown skin with stone-like plates on the brow and shoulders, small deep-set slow eyes, a wide closed mouth, no hair. Pose: bracing a huge crate on one shoulder with one hand as if it weighed nothing, the other hand resting on a carved weight-stone hanging at the belt, solemn gaze at the viewer. Camera: low angle, emphasising mass. Heavy dark leather harness and collar with bronze accents. Behind, out of focus: a deep well-shaped city lit by amber lamps."
+    },
+    {
+      "id": "portrait_oracle",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Iseren Baha, a young Arsel observer-priest: a tall slender non-human with teal skin dotted with softly glowing spots, faint gill slits on the neck, large dark eyes, a narrow face, no hair. Pose: holding a palm-sized pale crystal up toward the viewer with both hands as if asking a question, sea-silk hood falling back. Camera: eye level, slightly from below the crystal so its glow lights the face. Flowing blue-and-violet sea-silk robes. Behind, out of focus: a temple under three suns of different colours."
+    },
+    {
+      "id": "portrait_exile",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Yura Seon, a young Silen memory-keeper: a slender non-human with pale violet, faintly translucent skin, long feather-like silver sensory filaments rising from the head instead of hair, large silver eyes, a quiet guarded expression. Pose: half turned away inside a dim cylindrical habitat, one hand touching a curved wall covered in glowing memory-lines, looking back at the viewer over the shoulder. Camera: eye level. Layered indigo robe with pale lilac accents. Behind, out of focus: the shadow of an icy ring and a bright white star."
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "batch": "crew-02",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
+  },
+  "items": [
+    {
+      "id": "portrait_ronan",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Ronan Blackwell, a former pirate helmsman in his fifties, weathered tan skin, wavy brown hair streaked with grey, a short beard, a black eyepatch, a crooked smirk. Pose: one hand on the twin-grip flight control stick of a starship console (no wheel, no sailing gear), the other holding a faded photograph of a girl, body turned away but head turned back to look at the viewer, guarded. Camera: eye level, over-the-shoulder feel. Worn dark leather long coat with moss-green accents. Behind, out of focus: a cramped pirate bridge with red warning lamps and an amber navigation glow."
+    },
+    {
+      "id": "portrait_vera",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Vera Novak, a bodyguard in her thirties, fair skin, red hair in a side-cut with the long side swept over, a scar on her chin, one small earring, narrow watchful eyes, unsmiling. Pose: standing square in a doorway with arms folded over a heavy armoured vest, riot shield propped against her leg, broad-shouldered and immovable, staring straight at the viewer. Camera: strong worm's-eye view from near the floor, looking steeply up at her, so she towers over the viewer like a wall. Gunmetal-grey armour with silver-white accents, dust on it. Behind, out of focus: a mine tunnel with yellow warning lights."
+    },
+    {
+      "id": "portrait_lin",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Lin Wei, astrophysicist in her thirties, Chinese, pale skin, very long straight black hair, rectangular glasses, calm serious expression. Pose: standing in a dark observatory, one hand raised touching a floating cyan hologram of a dusty debris disc around a star, the other hand holding a stylus to her lips, eyes turned to the viewer mid-thought. Camera: eye level, slightly from below the hologram so its glow lights her face. Teal research jacket with pale cyan accents. Behind, out of focus: telescope machinery and a starfield window."
+    },
+    {
+      "id": "portrait_odette",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Odette Leclerc, probe pilot in her late twenties, French, light skin, honey-blonde bob, freckles, big bright eyes, a wide grin, flight goggles on her forehead. Pose: climbing out of a small probe cockpit, one leg over the rim, helmet tucked under one arm, giving a thumbs-up to the viewer. Camera: low angle from the hangar floor. Burnt-orange flight suit with amber accents and scuffed knee pads. Behind, out of focus: a small probe bay with warning lights."
+    },
+    {
+      "id": "portrait_baek",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Baek Jeongsu, old navigator in his seventies, Korean, tan weathered skin, bald head under a worn navigator's cap, long white beard, eyes closed in a peaceful smile. Pose: sitting in a battered armchair at the end of an observation deck, a steaming tin cup in both hands, an old paper star chart across his knees, as if listening to the stars. Camera: eye level, slightly from the side. Faded olive-khaki long coat with sand-beige accents. Behind, out of focus: a big window of deep space and a lonely outpost beacon."
+    },
+    {
+      "id": "portrait_nadia",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Nadia Khan, a job broker in her thirties, South Asian, brown skin, glossy wavy black hair over one shoulder, a beauty mark, gold earring, narrow eyes with a knowing smirk. Pose: leaning on a glowing job-board terminal, one hand fanning out three holographic contract cards like a poker hand, offering one to the viewer. Camera: eye level, close. Plum-purple tailored coat with rose-pink accents and a poison ring on one finger. Behind, out of focus: a busy freeport concourse with screens."
+    },
+    {
+      "id": "portrait_marin",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Marin Soto, oceanographer in her late twenties, Latina, tan skin, wavy dark brown hair tied back loosely, freckles, big excited eyes and a grin. Pose: kneeling at the edge of a hole melted through thick ice, one arm plunged into dark water up to the elbow, laughing up at the viewer, a water sample tube in her other hand. Camera: high angle looking down at her. Deep-teal insulated suit with sea-blue accents. Behind, out of focus: a domed ice base lit blue."
+    },
+    {
+      "id": "portrait_zara",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Zara Hadid, deep-space navigator in her forties, Middle Eastern, brown skin, a dark hood over black hair, fine geometric tattoos at her temple, narrow unreadable eyes. Pose: standing alone at a chart table, hood half drawn, tracing a long jump route by hand on a paper chart with a brass divider, glancing up at the viewer coolly. Camera: slightly high angle over the table. Dusty brown travelling cloak with pale gold accents. Behind, out of focus: a vast window onto an orange giant star."
+    },
+    {
+      "id": "portrait_kofi",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Kofi Mensah, chief mechanic in his forties, Ghanaian, dark brown skin, short black hair, stubble, goggles on his forehead, a big delighted grin. Pose: sliding out from under a battered ship on a mechanic's creeper, lying on his back, wrench raised toward the viewer in greeting, grease on his cheek. Camera: high angle looking down at him on the floor. Dark green coveralls with lime-green accents. Behind, out of focus: the scarred underside of a ship and work lamps."
+    },
+    {
+      "id": "portrait_luma",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Luma, a fleet singer in her twenties, born in space, olive skin, long silver-lavender braids with small beads, a flower behind one ear, eyes closed, singing softly. Pose: sitting on a cargo rail with a harp-like sound instrument in her lap, one hand on the strings, head tilted back mid-song, faint visible sound ripples in the air. Camera: low angle from below the rail. Violet layered robes with orchid-pink accents. Behind, out of focus: a crowded old ship deck with people listening by lantern light."
+    },
+    {
+      "id": "portrait_ivan",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Ivan Kross, fleet guard captain in his forties, pale skin, short dark hair under an open-faced helmet, a scar across the nose, narrow steady eyes, unsmiling. Pose: standing behind a command table, both hands planted on it, leaning in over a tactical hologram of ships in tight formation, eyes lifted to the viewer as if giving an order. Camera: low angle from across the table. Navy blue armour with steel-blue accents, a dented tactical shield on his back. Behind, out of focus: a bridge with many small cyan ship icons."
+    },
+    {
+      "id": "portrait_esther",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Esther Nguyen, supernova watcher in her thirties, Vietnamese, light skin, long dark-auburn hair, glasses, a headset, mouth open mid-laugh. Pose: sitting in a swivel chair spun around toward the viewer, one leg tucked up, holding a half-eaten sandwich, while behind her a huge red star fills the observatory window. Camera: eye level, wide. Dark maroon jumpsuit with orange accents. The red-orange star light paints one side of her face."
+    }
+  ]
+}
