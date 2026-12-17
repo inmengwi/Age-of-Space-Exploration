@@ -4,7 +4,7 @@ import { BODY_BY_ID } from '../data/stars';
 import { exterior, planetScene } from './paint/exterior';
 import { eventScene } from './paint/events';
 import { eventLook } from './eventart';
-import { AI_SCENES } from './aiart';
+import { AI_ROOMS, AI_SCENES, AI_STATIONS } from './aiart';
 import { academy, broker, contracts, dock, market, shipyard, supply, tavern } from './paint/interiors';
 
 const cache = new Map<string, string>();
@@ -19,17 +19,21 @@ function url(key: string, paint: () => HTMLCanvasElement): string {
 }
 
 const img = (key: string, paint: () => HTMLCanvasElement, alt: string) => `<img src="${url(key, paint)}" alt="${alt}" decoding="async">`;
+/** A painted (AI) facility picture when there is one, else the canvas painting. */
+const room = (key: string, paint: () => HTMLCanvasElement, alt: string) =>
+  AI_ROOMS.has(key) ? `<img src="./art/r/${key}.webp" alt="${alt}" decoding="async">` : img(key, paint, alt);
 
-export const supplyScene = () => img('supply', supply, '보급소');
-export const dockScene = () => img('dock', dock, '하역장');
-export const contractsScene = () => img('contracts', contracts, '의뢰 게시판');
-export const marketScene = () => img('market', market, '교역소');
-export const shipyardScene = () => img('shipyard', shipyard, '조선소');
-export const academyScene = () => img('academy', academy, '학회 창구');
-export const brokerScene = () => img('broker', broker, '자료 중개상');
-export const tavernScene = () => img('tavern', tavern, '주점');
+export const supplyScene = () => room('supply', supply, '보급소');
+export const dockScene = () => room('dock', dock, '하역장');
+export const contractsScene = () => room('contracts', contracts, '의뢰 게시판');
+export const marketScene = () => room('market', market, '교역소');
+export const shipyardScene = () => room('shipyard', shipyard, '조선소');
+export const academyScene = () => room('academy', academy, '학회 창구');
+export const brokerScene = () => room('broker', broker, '자료 중개상');
+export const tavernScene = () => room('tavern', tavern, '주점');
 
 export function stationExterior(bodyId: string, economy: Economy, accent: string, seed: number): string {
+  if (AI_STATIONS.has(bodyId)) return `<img src="./art/x/${bodyId}.webp" alt="정거장 외관" decoding="async">`;
   const kind = BODY_BY_ID[bodyId]?.kind ?? 'rocky';
   return img(`ext:${bodyId}`, () => exterior(bodyId, kind, economy, accent, seed), '정거장 외관');
 }
