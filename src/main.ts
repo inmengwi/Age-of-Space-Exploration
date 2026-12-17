@@ -13,7 +13,7 @@ import {
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save as saveState, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
-  convoyAmbush, convoyLost, SCENE_BY_ID, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
+  convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE,
   loreKnown, loreMore, loreNews, loreOpen,
   heroProgress, heroEnding,
@@ -80,6 +80,9 @@ $('#app').innerHTML = `
     <section class="view">
       <div class="map-wrap"><canvas id="map"></canvas></div>
       <div class="map-legend">별의 위치: 실제 방향과 거리 · 점선: 지금 도약할 수 있는 별 · 네모: 정거장 · 멀리 보면 은하 전체, 끌어서 둘러보기</div>
+      <button class="dest-btn" id="btn-dest">도약 목적지 <b id="dest-n"></b></button>
+      <div class="dest-list" id="dest" hidden></div>
+      <div class="jumpbar" id="jumpbar" hidden></div>
       <div class="port" id="station" hidden></div>
     </section>
     <aside class="side">
@@ -97,6 +100,12 @@ $('#app').innerHTML = `
 </div>`;
 
 const map = new StarMap($<HTMLCanvasElement>('#map'), () => S);
+$('#map').addEventListener('pointerdown', () => ($('#dest').hidden = true));
+$('#btn-dest').onclick = () => {
+  const list = $('#dest');
+  list.hidden = !list.hidden;
+  renderDest();
+};
 map.onSelect = () => renderTarget();
 map.onBody = (id) => openBody(id);
 
@@ -185,7 +194,92 @@ function renderSystem() {
   $('#btn-rescue')?.addEventListener('click', () => doRescue());
 }
 
+/** Systems worth a jump: the hero's next step, story leads, contract destinations. */
+function goalSystems() {
+  const sysOf = (where: string) => SYSTEM_OF[where] ?? (SYSTEM_BY_ID[where] ? where : null);
+  const next = heroEnding(S) ? null : heroProgress(S).next;
+  const goal = next ? sysOf(next.where) : null;
+  const contract = new Set<string>();
+  for (const c of S.contracts) {
+    const id = c.kind === 'survey' ? SYSTEM_OF[c.body!] : c.kind === 'bounty' ? c.system! : SYSTEM_OF[c.to!];
+    if (id) contract.add(id);
+  }
+  return { goal, contract };
+}
+
+function destTags(id: string, g = goalSystems()) {
+  const sys = SYSTEM_BY_ID[id];
+  const out: string[] = [];
+  if (g.goal === id) out.push('<span class="tag goal">▶ 주인공 목표</span>');
+  if (g.contract.has(id)) out.push('<span class="tag contract">의뢰</span>');
+  if (map.hint.has(id)) out.push('<span class="tag story">✦</span>');
+  if (sys.bodies.some((b) => b.station)) out.push('<span class="tag station">정거장</span>');
+  if (!S.visited.includes(id)) out.push('<span class="tag unknown">미방문</span>');
+  return out.join('');
+}
+
+/** The floating jump card over the chart: everything needed to jump, one tap away (phones included). */
+function renderJumpbar() {
+  const el = $('#jumpbar');
+  const id = map.selected;
+  const show = !!id && id !== S.system && !busy && !map.traveling;
+  el.hidden = !show;
+  $('.view').classList.toggle('has-jump', show);
+  if (!show) return;
+  const sys = SYSTEM_BY_ID[id!];
+  const c = jumpCost(S, id!);
+  const can = canJump(S, id!);
+  el.classList.toggle('blocked', !can.ok);
+  // out of reach: the reachable star that brings the target closest (a stepping stone)
+  let via: { id: string; ly: number; left: number } | null = null;
+  if (!can.ok && !inRange(S, id!)) {
+    for (const x of SYSTEMS) {
+      if (!inRange(S, x.id) || !canJump(S, x.id).ok) continue;
+      const left = lightYears(x.id, id!);
+      if (left < c.ly - 0.5 && (!via || left < via.left)) via = { id: x.id, ly: lightYears(S.system, x.id), left };
+    }
+  }
+  el.innerHTML = `<div class="jb-head"><b>${esc(sys.name.replace(/ \(.+\)/, ''))}</b><span class="jb-tags">${destTags(id!)}</span><button class="jb-x" id="jb-close" title="선택 해제">✕</button></div>
+    <div class="jb-cost"><span class="jb-ly">${c.ly.toFixed(2)}<small>광년</small></span>${c.deep ? '<span class="tag deep">심우주</span>' : ''}<span>${c.days}<small>일</small></span><span>연료 ${c.fuel}<small>/${S.res.fuel}</small></span><span>식량 ${c.food}</span></div>
+    ${can.ok ? '' : `<p class="jb-warn">${esc(can.reason ?? '')}</p>`}
+    ${via ? `<button class="link jb-via" id="jb-via">경유 추천 ▸ ${esc(SYSTEM_BY_ID[via.id].name.replace(/ \(.+\)/, ''))} <small>(${ly1(via.ly)}광년 도약 후 남은 거리 ${ly1(via.left)}광년)</small></button>` : ''}
+    <div class="jb-btns">${can.ok ? '<button class="primary jb-go" id="jb-go">도약 ▶</button>' : ''}<button class="ghost" id="jb-peek">항성계 보기</button></div>`;
+  $('#jb-go')?.addEventListener('click', () => doJump(id!));
+  $('#jb-peek').onclick = () => map.focusSystem(id!);
+  if (via) $('#jb-via').onclick = () => map.select(via!.id);
+  $('#jb-close').onclick = () => map.select(null);
+}
+
+/** Destination list: reachable stars and the ones the story points to, nearest first. */
+function renderDest() {
+  const g = goalSystems();
+  const rows = SYSTEMS.filter((x) => x.id !== S.system)
+    .map((x) => {
+      const reach = inRange(S, x.id);
+      const special = g.goal === x.id ? 0 : g.contract.has(x.id) || map.hint.has(x.id) ? 1 : 2;
+      return { x, reach, special, c: jumpCost(S, x.id), ok: canJump(S, x.id).ok };
+    })
+    .filter((r) => r.reach || r.special < 2)
+    .sort((a, b) => a.special - b.special || Number(b.reach) - Number(a.reach) || a.c.ly - b.c.ly);
+  const n = rows.filter((r) => r.ok).length;
+  $('#dest-n').textContent = String(n);
+  const list = $('#dest');
+  if (list.hidden) return;
+  list.innerHTML = `<div class="dest-head"><b>도약 목적지</b><small>엔진 한계 ${jumpRange(S)}광년${deepRange(S) ? ` · 심우주 ${ly1(deepRange(S))}` : ''} · 연료 ${S.res.fuel}</small><button class="jb-x" id="dest-close">✕</button></div>
+    <ul>${rows.map((r) => `<li class="${r.ok ? '' : 'off'}${map.selected === r.x.id ? ' on' : ''}"><button data-dest="${r.x.id}">
+      <span class="dn">${esc(r.x.name.replace(/ \(.+\)/, ''))}<span class="jb-tags">${destTags(r.x.id, g)}</span></span>
+      <span class="dc">${ly1(r.c.ly)}광년 · ${r.c.days}일 · 연료 ${r.c.fuel}${r.reach ? (r.ok ? '' : ' · <em>연료 부족</em>') : ' · <em>범위 밖</em>'}</span>
+    </button></li>`).join('') || '<li class="off"><span class="dc">닿을 수 있는 별이 없다. 엔진을 개조하거나 연료를 채우자.</span></li>'}</ul>`;
+  list.querySelectorAll<HTMLButtonElement>('[data-dest]').forEach((b) => (b.onclick = () => {
+    list.hidden = true;
+    map.select(b.dataset.dest!);
+  }));
+  $('#dest-close').onclick = () => (list.hidden = true);
+}
+
 function renderTarget() {
+  renderJumpbar();
+  renderDest();
   const id = map.selected;
   if (!id || id === S.system) {
     $('#target').innerHTML = `<h3>항성도</h3><p class="hint">별을 누르면 정보와 도약 비용이 보입니다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있습니다.${deepRange(S) ? ` 심우주 도약 엔진으로는 41광년 바깥으로 ${ly1(deepRange(S))}광년까지 뛸 수 있습니다.` : ''}</p>
@@ -416,6 +510,8 @@ async function doJump(id: string) {
   const deep = jumpCost(S, id).deep;
   const event = pickTravelEvent(S, Math.random, id);
   map.selected = null;
+  $('#dest').hidden = true;
+  renderJumpbar();
   if (deep) toast(['심우주 도약 · 승무원들이 동면 캡슐에 들어간다']);
   await new Promise<void>((r) => map.animateJump(from, id, r));
   const notes = jump(S, id);
@@ -1188,7 +1284,10 @@ function showHeroSelect(pick: HeroId = 'voyager', slot = freeSlot() ?? 1) {
 $('#btn-journal').onclick = () => openJournal();
 $('#btn-menu').onclick = openMenu;
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') $('#modal').hidden = true;
+  if (e.key === 'Escape') {
+    $('#modal').hidden = true;
+    $('#dest').hidden = true;
+  }
 });
 
 // exposed for automated play-testing
