@@ -1,0 +1,26 @@
+{
+  "batch": "fix-01",
+  "mode": "batch",
+  "at": "2026-12-17T11:51:09.273Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "portrait_mateo",
+      "model": "gemini-3.1-flash-image",
+      "error": "no image (finish: PROHIBITED_CONTENT)"
+    }
+  ],
+  "job": "batches/oy8mt0m6spfsebhf5wcfnyrw5i8wd1s1nfyq",
+  "model": "gemini-3.1-flash-image",
+  "state": "BATCH_STATE_SUCCEEDED"
+}
