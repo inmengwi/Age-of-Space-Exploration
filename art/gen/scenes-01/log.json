@@ -1,0 +1,71 @@
+{
+  "batch": "scenes-01",
+  "mode": "batch",
+  "at": "2026-12-17T11:53:45.241Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "scene_mars_academy",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_mars_academy.jpg"
+    },
+    {
+      "id": "scene_fleet_wreck",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_fleet_wreck.jpg"
+    },
+    {
+      "id": "scene_fleet_salvage_late",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_fleet_salvage_late.jpg"
+    },
+    {
+      "id": "scene_wreck_scavengers",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_wreck_scavengers.jpg"
+    },
+    {
+      "id": "scene_bori_tavern",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_bori_tavern.jpg"
+    },
+    {
+      "id": "scene_kang_buoy",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_kang_buoy.jpg"
+    },
+    {
+      "id": "scene_star_song",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_star_song.jpg"
+    },
+    {
+      "id": "scene_star_song_retry",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_star_song_retry.jpg"
+    },
+    {
+      "id": "scene_glass_archive",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_glass_archive.jpg"
+    },
+    {
+      "id": "scene_glass_archive_retry",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_glass_archive_retry.jpg"
+    }
+  ],
+  "job": "batches/1bp0rmkgtdw59831sh27twx8tclxqshyasb4",
+  "model": "gemini-3.1-flash-image",
+  "state": "BATCH_STATE_SUCCEEDED"
+}

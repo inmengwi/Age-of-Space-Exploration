@@ -1,0 +1,67 @@
+{
+  "batch": "crew-04",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
+  },
+  "items": [
+    {
+      "id": "portrait_ysolde",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Ysolde, a distiller in her thirties, pale skin, wavy crimson hair, a beauty mark, earrings, eyes half-closed with a sly smile. Pose: behind a bar, pouring a glowing amber drink from a copper still tap into a glass, sliding it toward the viewer with one finger. Camera: eye level across the bar. Dark wine-red vest with rose accents. Behind, out of focus: copper stills and shelves of bottles, and a red molecular cloud in a window."
+    },
+    {
+      "id": "portrait_mateo",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Mateo the Silent, a hermit monk in his fifties, tan skin, a long greying beard, a rough hood, eyes closed in deep stillness. Pose: standing at a ship's bridge rail with hands folded in his sleeves, perfectly calm while red alarm light and incoming fire flashes reflect on him. Camera: low angle from below the rail. Undyed sand-beige robe with pale gold accents. Behind, out of focus: a bridge in battle, streaks of fire outside the window."
+    },
+    {
+      "id": "portrait_lou",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Lou Pelletier, a postmaster in her sixties, light skin, a postal cap over brown hair, round glasses, a cheerful smile. Pose: stamping a stack of glowing data letters with a big brass stamp, looking up at the viewer over her glasses as if you are late. Camera: slightly high angle over the counter. Navy postal uniform with mustard-gold accents. Behind, out of focus: walls of tiny mail cubbies and an old radio dish model."
+    },
+    {
+      "id": "portrait_kasia",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Kasia Zwierz, a frontier explorer in her thirties, pale skin, silver-white side-cut hair, a scar across one cheek, a cybernetic line under one eye, a fierce grin. Pose: one foot on the rim of an airlock, gripping a handhold and leaning out toward the void, a machete on her back, looking back at the viewer as if daring them to follow. Camera: wide from inside the airlock. Dark crimson exploration suit with coral-red accents. Behind: the open airlock showing the bright edge of the galaxy."
+    },
+    {
+      "id": "portrait_seoyun",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Han Seoyun, ship's navigator in her early thirties, Korean, light skin, shoulder-length dark navy-black hair, narrow quiet eyes, a small scar under one eye, a neutral, guarded expression. Pose: standing alone at a dark viewport with arms loosely folded, the starlight on her face, head half turned to the viewer as if interrupted. Camera: eye level, profile turning to three-quarter. Dark navy ex-fleet pilot jacket with sky-blue accents and a faded insignia. Behind: a field of stars through the viewport."
+    },
+    {
+      "id": "portrait_miro",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Miro Katan, a young ship engineer in his early twenties, tan skin, spiky ginger-red hair, welding goggles on a headband, a big grin. Pose: sticking his head and one arm out of an open engine access hatch, ear pressed to a pipe, holding up a finger to the viewer as if saying 'listen'. Camera: high angle looking down into the hatch. Burnt-orange coveralls with a grey collar and amber accents. Behind, out of focus: the engine room glowing amber and cyan."
+    },
+    {
+      "id": "portrait_elias",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Elias Ben, a young linguist in his mid-twenties, light skin, sandy brown hair, round glasses, mouth open mid-question. Pose: sitting cross-legged on the floor surrounded by scattered notes, an old notebook open in his lap, holding up a page of strange waveform scribbles toward the viewer excitedly. Camera: high angle from above. Brown tweed-like jacket with leaf-green scarf. Behind, out of focus: a cluttered cabin with a cyan audio waveform on a screen."
+    },
+    {
+      "id": "portrait_noa",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Noa, a fifteen-year-old girl, light skin, long dark plum hair with a small pink star hairclip, big dreamy eyes, a soft smile, a faint blush. Pose: perched on a stack of crates in a cargo hold, hugging her knees, humming with eyes half closed, faint pink-cyan musical light swirling around her. Camera: low angle from the floor. Magenta oversized jacket with pink accents. Behind, out of focus: a dim cargo hold where she has been hiding, a small lamp."
+    }
+  ]
+}

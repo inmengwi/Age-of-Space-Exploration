@@ -1,0 +1,211 @@
+{
+  "batch": "scenes-02",
+  "mode": "batch",
+  "at": "2026-12-17T11:56:48.246Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "scene_silent_beacon",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_silent_beacon.jpg"
+    },
+    {
+      "id": "scene_silent_beacon_retry",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_silent_beacon_retry.jpg"
+    },
+    {
+      "id": "scene_crow_den",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_crow_den.jpg"
+    },
+    {
+      "id": "scene_crow_blockade",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_crow_blockade.jpg"
+    },
+    {
+      "id": "scene_titan_probe",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_titan_probe.jpg"
+    },
+    {
+      "id": "scene_sentinel_first",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_sentinel_first.jpg"
+    },
+    {
+      "id": "scene_sentinel_retry",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_sentinel_retry.jpg"
+    },
+    {
+      "id": "scene_echo_finale",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_echo_finale.jpg"
+    },
+    {
+      "id": "scene_convoy_ambush",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_convoy_ambush.jpg"
+    },
+    {
+      "id": "scene_ev_pirate",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_ev_pirate.jpg"
+    },
+    {
+      "id": "scene_ev_revenge",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_ev_revenge.jpg"
+    },
+    {
+      "id": "scene_ev_pursuit",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_ev_pursuit.jpg"
+    },
+    {
+      "id": "scene_ev_mars_distress",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_ev_mars_distress.jpg"
+    },
+    {
+      "id": "scene_ev_drones",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_ev_drones.jpg"
+    },
+    {
+      "id": "scene_ev_derelict",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_ev_derelict.jpg"
+    },
+    {
+      "id": "scene_gx_tabby",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_gx_tabby.jpg"
+    },
+    {
+      "id": "scene_gx_crab",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_gx_crab.jpg"
+    },
+    {
+      "id": "scene_gx_omega",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_gx_omega.jpg"
+    },
+    {
+      "id": "scene_gx_far",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_gx_far.jpg"
+    },
+    {
+      "id": "scene_gx_heart",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_gx_heart.jpg"
+    },
+    {
+      "id": "scene_gx_heart_retry",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_gx_heart_retry.jpg"
+    },
+    {
+      "id": "scene_lq_echo_ship",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lq_echo_ship.jpg"
+    },
+    {
+      "id": "scene_lq_mute_wolf",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lq_mute_wolf.jpg"
+    },
+    {
+      "id": "scene_lq_mute_gj1061",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lq_mute_gj1061.jpg"
+    },
+    {
+      "id": "scene_lq_mute_teegarden",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lq_mute_teegarden.jpg"
+    },
+    {
+      "id": "scene_lr_proxima_stone",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_proxima_stone.jpg"
+    },
+    {
+      "id": "scene_lr_barnard_wall",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_barnard_wall.jpg"
+    },
+    {
+      "id": "scene_lr_ross_cup",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_ross_cup.jpg"
+    },
+    {
+      "id": "scene_lr_callisto_bell",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_callisto_bell.jpg"
+    },
+    {
+      "id": "scene_lr_merope_rope",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_merope_rope.jpg"
+    },
+    {
+      "id": "scene_lr_omega_cloister",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_omega_cloister.jpg"
+    },
+    {
+      "id": "scene_lr_aldebaran_oath",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_aldebaran_oath.jpg"
+    },
+    {
+      "id": "scene_hero_seoyun",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_hero_seoyun.jpg"
+    },
+    {
+      "id": "scene_he_empire_1",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_empire_1.jpg"
+    },
+    {
+      "id": "scene_he_empire_2",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_empire_2.jpg"
+    },
+    {
+      "id": "scene_he_empire_3",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_empire_3.jpg"
+    },
+    {
+      "id": "scene_he_empire_4",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_empire_4.jpg"
+    },
+    {
+      "id": "scene_he_empire_5",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_empire_5.jpg"
+    }
+  ],
+  "job": "batches/bzglo1wxcj7nyc4hs0ttb9t19t7beco3eq6j",
+  "model": "gemini-3.1-flash-image",
+  "state": "BATCH_STATE_SUCCEEDED"
+}

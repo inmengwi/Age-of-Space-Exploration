@@ -1,0 +1,79 @@
+{
+  "batch": "scenes-01",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
+  },
+  "items": [
+    {
+      "id": "scene_mars_academy",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 화성 성간학회. Location id: mars.\nVisual motif: the interior of a large hall or institution.\nStory text:\n붉은 사암으로 지은 학회 본부. 복도의 별지도는 태양에서 12광년만 벗어나도 거의 빈칸이다.\n학장 아다 오세이가 당신을 맞는다.\n\"에코의 방향은 물병자리, 거리는 약 40광년으로 추정합니다. 그 방향에 일곱 개의 지구형 행성을 거느린 트라피스트-1이 있지요. 우연이라고 보기 어렵습니다.\n문제는 거리예요. 지금 어떤 엔진도 그곳까지 뛰지 못합니다.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_fleet_wreck",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 제7함대의 무덤. Location id: ross154.\nVisual motif: drifting wreckage of ships in space.\nStory text:\n알려진 행성 하나 없는 붉은 플레어 별. 그 곁에 부서진 전함들이 조용히 떠 있다. 지구연합의 문장이 그을린 채 남아 있다.\n서윤이 조종간을 잡은 손을 떨고 있다. \"기함 아스트라예요. 제 함장님이 타고 계셨던 배.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_fleet_salvage_late",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 다시 찾은 잔해. Location id: ross154.\nVisual motif: drifting wreckage of ships in space.\nStory text:\n군용 위상 코일이 아직 잔해 속에 있다.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_wreck_scavengers",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 함대 무덤의 도굴꾼. Location id: ross154.\nVisual motif: drifting wreckage of ships in space.\nStory text:\n\"저것들… 제7함대 잔해를 뜯고 있어요.\" 서윤의 목소리가 낮게 가라앉는다.\n함대 무덤 사이로 도굴꾼들의 작업등이 움직인다.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_bori_tavern",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 끝등불의 주점. Location id: ross128_b.\nVisual motif: a quiet memorial place with personal keepsakes.\nStory text:\n전초기지 유일의 주점 \"마지막 불빛\". 벽에는 돌아오지 않은 함장들의 사진이 빼곡하다. 그중 하나가 강도현이다.\n바 뒤의 노파가 당신 옷깃의 여명호 휘장을 본다. \"…그 배를 몰고 온 사람이 있을 줄 알았지. 도현이는 여기서 마지막 보급을 하고 떠났어. 내 딸 하린이도 그 배의 의사였고.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_kang_buoy",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 2017년의 메시지. Location id: luyten_b.\nVisual motif: a mysterious repeating signal in space, visualised as faint rings of light.\nStory text:\n궤도에 여명호의 구조 신호 부표가 떠 있다. 부표 옆에는 더 오래된 무언가가 함께 돌고 있다. 지구에서 온 전파를 받아 적은 듯한, 손바닥만 한 금속판.\n\"여명호를 타고 온 누군가에게. 2017년 지구가 이 행성에 음악을 보냈다. 답장은 없었다. 대신 그 신호를 엿들은 누군가가, 수백 년 동안 같은 노래를 되돌려 보내고 있었다. 에코는 구조 신호가 아니다. 초대다.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_star_song",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 별의 노래. Location id: yzceti_b.\nVisual motif: a mysterious repeating signal in space, visualised as faint rings of light.\nStory text:\nYZ 고래 b가 별의 자기장을 휘저을 때마다 전파 펄스가 터져 나온다. 21세기 천문학자들이 처음 잡았던 바로 그 신호다.\n그런데 펄스 사이사이에 다른 것이 섞여 있다. 선율이다.\n\"에코랑 같은 어휘예요! 이 행성이 에코를 반사하고 있어요. 아니, 받아 적고 있는 건지도 몰라요.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_star_song_retry",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 다시 듣는 노래. Location id: yzceti.\nVisual motif: a mysterious repeating signal in space, visualised as faint rings of light.\nStory text:\n수신기가 다시 그 펄스를 잡는다.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_glass_archive",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 유리 기록보관소. Location id: kapteyn_b.\nVisual motif: pale glowing alien crystal structures.\nStory text:\n학계가 \"있는지조차 의심스럽다\"던 행성은 있었다. 그리고 행성 전체가 투명한 결정으로 덮여 있다.\n은하보다 오래된 별 곁에서, 발밑의 결정들이 빛을 머금었다가 천천히 풀어놓는다. 기억을 재생하듯이.\n결정 깊은 곳에 장면이 비친다. 별과 별 사이에 걸린 거대한 고리들. 그 고리를 지나가는 수없이 많은 배들. 누군가 이 우주를 항해했다. 아주 오래전에.\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    },
+    {
+      "id": "scene_glass_archive_retry",
+      "kind": "scene",
+      "aspect": "21:9",
+      "prompt": "Illustrate this moment from the game's story. The story text is in Korean: understand it, but do NOT draw any of its words. Scene title: 다시 찾은 유리정원. Location id: kapteyn.\nVisual motif: pale glowing alien crystal structures.\nStory text:\n\"함장님, 그 결정 행성이요. 제가 읽어 볼게요.\"\nShow the setting and mood of this moment; characters appear as small or partly turned figures rather than close-up faces."
+    }
+  ]
+}

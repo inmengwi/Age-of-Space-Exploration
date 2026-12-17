@@ -4,6 +4,7 @@ import { BODY_BY_ID } from '../data/stars';
 import { exterior, planetScene } from './paint/exterior';
 import { eventScene } from './paint/events';
 import { eventLook } from './eventart';
+import { AI_SCENES } from './aiart';
 import { academy, broker, contracts, dock, market, shipyard, supply, tavern } from './paint/interiors';
 
 const cache = new Map<string, string>();
@@ -37,6 +38,7 @@ export const planetArt = (kind: BodyKind, seed: number, id = '') => img(`pl:${id
 
 /** Illustration for a key story scene, or '' when the scene has none. */
 export function eventArt(sceneId: string, alt = ''): string {
+  if (AI_SCENES.has(sceneId)) return `<img src="./art/s/${sceneId}.webp" alt="${alt || '이벤트 장면'}" decoding="async">`;
   const look = eventLook(sceneId);
   return look ? img(`ev:${sceneId}`, () => eventScene(look), alt || '이벤트 장면') : '';
 }
