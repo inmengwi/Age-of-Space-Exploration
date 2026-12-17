@@ -1,0 +1,23 @@
+{
+  "batch": "fix-02",
+  "mode": "direct",
+  "at": "2026-12-17T11:56:36.100Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "portrait_mateo",
+      "model": "gemini-3-pro-image",
+      "error": "no image (finish: PROHIBITED_CONTENT)"
+    }
+  ]
+}

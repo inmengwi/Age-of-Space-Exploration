@@ -1,0 +1,211 @@
+{
+  "batch": "scenes-03",
+  "mode": "batch",
+  "at": "2026-12-17T12:00:04.774Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "scene_he_union_1",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_union_1.jpg"
+    },
+    {
+      "id": "scene_he_union_2",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_union_2.jpg"
+    },
+    {
+      "id": "scene_he_union_3",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_union_3.jpg"
+    },
+    {
+      "id": "scene_he_union_4",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_union_4.jpg"
+    },
+    {
+      "id": "scene_he_union_5",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_union_5.jpg"
+    },
+    {
+      "id": "scene_he_android_1",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_android_1.jpg"
+    },
+    {
+      "id": "scene_he_android_2",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_android_2.jpg"
+    },
+    {
+      "id": "scene_he_android_3",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_android_3.jpg"
+    },
+    {
+      "id": "scene_he_android_4",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_android_4.jpg"
+    },
+    {
+      "id": "scene_he_android_5",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_android_5.jpg"
+    },
+    {
+      "id": "scene_he_nomad_1",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_nomad_1.jpg"
+    },
+    {
+      "id": "scene_he_nomad_2",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_nomad_2.jpg"
+    },
+    {
+      "id": "scene_he_nomad_3",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_nomad_3.jpg"
+    },
+    {
+      "id": "scene_he_nomad_4",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_nomad_4.jpg"
+    },
+    {
+      "id": "scene_he_nomad_5",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_nomad_5.jpg"
+    },
+    {
+      "id": "scene_he_freeport_1",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_freeport_1.jpg"
+    },
+    {
+      "id": "scene_he_freeport_2",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_freeport_2.jpg"
+    },
+    {
+      "id": "scene_he_freeport_3",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_freeport_3.jpg"
+    },
+    {
+      "id": "scene_he_freeport_4",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_freeport_4.jpg"
+    },
+    {
+      "id": "scene_he_freeport_5",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_freeport_5.jpg"
+    },
+    {
+      "id": "scene_he_clan_1",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_clan_1.jpg"
+    },
+    {
+      "id": "scene_he_clan_2",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_clan_2.jpg"
+    },
+    {
+      "id": "scene_he_clan_3",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_clan_3.jpg"
+    },
+    {
+      "id": "scene_he_clan_4",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_clan_4.jpg"
+    },
+    {
+      "id": "scene_he_clan_5",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_clan_5.jpg"
+    },
+    {
+      "id": "scene_lr_numa_port",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_numa_port.jpg"
+    },
+    {
+      "id": "scene_he_oracle_1",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_oracle_1.jpg"
+    },
+    {
+      "id": "scene_he_oracle_2",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_oracle_2.jpg"
+    },
+    {
+      "id": "scene_he_oracle_3",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_oracle_3.jpg"
+    },
+    {
+      "id": "scene_he_oracle_4",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_oracle_4.jpg"
+    },
+    {
+      "id": "scene_he_oracle_5",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_oracle_5.jpg"
+    },
+    {
+      "id": "scene_lr_arsel_port",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_arsel_port.jpg"
+    },
+    {
+      "id": "scene_he_exile_1",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_exile_1.jpg"
+    },
+    {
+      "id": "scene_he_exile_2",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_exile_2.jpg"
+    },
+    {
+      "id": "scene_he_exile_3",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_exile_3.jpg"
+    },
+    {
+      "id": "scene_he_exile_4",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_exile_4.jpg"
+    },
+    {
+      "id": "scene_he_exile_5",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_he_exile_5.jpg"
+    },
+    {
+      "id": "scene_lr_silen_port",
+      "model": "gemini-3.1-flash-image",
+      "file": "scene_lr_silen_port.jpg"
+    }
+  ],
+  "job": "batches/u08c3hnvumv2p3jgvbdrbcols7cpwrhudju6",
+  "model": "gemini-3.1-flash-image",
+  "state": "BATCH_STATE_SUCCEEDED"
+}
