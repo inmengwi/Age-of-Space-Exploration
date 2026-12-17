@@ -1,0 +1,79 @@
+{
+  "batch": "crew-01",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
+  },
+  "items": [
+    {
+      "id": "portrait_gunter",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Gunter Bahr, veteran shipwright in his late sixties, pale weathered skin, white buzz-cut hair, short white beard, narrow stern eyes, welding goggles pushed up on his forehead; two fingers of his left hand are mechanical prosthetics. Pose: standing under the ribs of a half-built hull, one hand resting proudly on a steel frame, the other holding a rolled blueprint, looking back over his shoulder at the viewer with a gruff, testing stare. Camera: eye level, slightly from the side. Brown leather work apron over a dark brown jacket, brass-coloured accents. Behind, out of focus: a shipyard with sparks and a cradle crane."
+    },
+    {
+      "id": "portrait_sora",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Oh Sora, a cargo broker from the Mars markets, Korean woman in her early thirties, light skin, dark auburn hair in a high ponytail, a mustard-yellow bandana as a headband, narrow sly eyes, one eyebrow raised, a smirk. Pose: sitting on a stack of cargo crates, leaning forward with elbows on her knees, flipping a small glowing data chip between her fingers like a coin, as if about to name a price. Camera: slightly low angle, close. Deep red merchant's coat with mustard-yellow trim. Behind, out of focus: a crowded red-lit market hall with hanging lanterns."
+    },
+    {
+      "id": "portrait_dmitri",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Dmitri Volkov, retired naval gunnery chief in his fifties, pale Slavic features, cropped silver-grey hair, heavy grey moustache, a scar across one cheekbone, narrow tired eyes. Pose: standing at a firing range bench, field-stripping a long rifle with precise, steady hands, glancing up at the viewer without lifting his head; a glass of water, not liquor, beside him. Camera: eye level over the bench. Dark navy military jacket with periwinkle-blue piping and faded rank marks. Behind, out of focus: a dim shooting range with target lights."
+    },
+    {
+      "id": "portrait_amara",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Amara Okoye, planetary geologist in her late thirties, dark brown skin, big natural afro, round glasses, a delighted wide grin. Pose: crouched in an ice cave, holding a cracked-open rock up to her eye with a hand lens, the other hand braced on her knee, glancing at the viewer as if inviting them to look too. Camera: low angle from beside her. Brown field jacket covered in pockets, ochre-orange accents, a headlamp around her neck. Behind, out of focus: blue ice walls lit by her headlamp."
+    },
+    {
+      "id": "portrait_teo",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Teo Marquez, a big ice miner in his thirties, warm tan Latino features, short black hair, stubble, a light-blue headband, a gentle shy smile. Pose: sitting on an overturned ore crate, huge shoulders hunched, carefully writing a letter on a small tablet with a stylus that looks tiny in his hands, an ice axe leaning against his leg, looking up at the viewer, a little embarrassed. Camera: slightly high angle. Heavy steel-blue mining suit with ice-blue accents. Behind, out of focus: a mining tunnel with frosted lamps."
+    },
+    {
+      "id": "portrait_yuki",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Saeki Yuki, a frontier cook, Japanese woman in her late twenties, light skin, black bob haircut, a pink headband, eyes closed in a content smile, a slight blush. Pose: tasting soup from a ladle over a steaming pot in a cramped galley, the other hand holding an old worn notebook open, steam curling around her face. Camera: eye level, three-quarter view. White cook's jacket with soft pink accents, sleeves rolled up. Behind, out of focus: a tiny ship galley with hanging pans and warm amber light."
+    },
+    {
+      "id": "portrait_ibrahim",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Ibrahim Saleh, an agronomist in his forties, warm brown skin, neatly parted dark hair, full trimmed beard, round glasses, a kind smile. Pose: in a hydroponic greenhouse, holding a small sealed glass vial of seeds up to the light between two fingers, examining it, then looking toward the viewer with quiet pride. Camera: eye level, slightly from below the vial. Olive-green field shirt with light green accents and a seed-pouch belt. Behind, out of focus: rows of wheat growing under violet-amber grow lights."
+    },
+    {
+      "id": "portrait_vera",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Vera Novak, a bodyguard in her thirties, fair skin, red hair in a side-cut with the long side swept over, a scar on her chin, one small earring, narrow watchful eyes, unsmiling. Pose: standing square in a doorway with arms folded over a heavy armoured vest, riot shield propped against her leg, broad-shouldered and immovable, staring straight at the viewer. Camera: low angle looking up, making her look like a wall. Gunmetal-grey armour with silver-white accents, dust on it. Behind, out of focus: a mine tunnel with yellow warning lights."
+    },
+    {
+      "id": "portrait_kkachi",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Kkachi (Park Jae-in), a young hacker in their early twenties, Korean, light skin, messy dark hair falling over the eyes, a headset around the neck, a small glowing cybernetic port at the temple, a smirk. Pose: hunched in a nest of cables, sitting cross-legged on a chair turned backwards, typing on a holographic keyboard while looking sideways at the viewer with one raised eyebrow. Camera: slightly high angle from the side. Dark purple hoodie with lilac-violet glowing accents. Behind, out of focus: a dark den lit only by violet and cyan screens."
+    },
+    {
+      "id": "portrait_ronan",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Ronan Blackwell, a former pirate helmsman in his fifties, weathered tan skin, wavy brown hair streaked with grey, a short beard, a black eyepatch, a crooked smirk. Pose: one hand on an old ship's control yoke, the other holding a faded photograph of a girl, body turned away but head turned back to look at the viewer, guarded. Camera: eye level, over-the-shoulder feel. Worn dark leather long coat with moss-green accents. Behind, out of focus: a cramped pirate bridge with red warning lamps and an amber navigation glow."
+    }
+  ]
+}
