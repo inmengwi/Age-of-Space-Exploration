@@ -1,7 +1,7 @@
 {
   "batch": "seoyun-v2",
   "mode": "batch",
-  "at": "2026-12-18T03:35:04.230Z",
+  "at": "2026-12-18T04:02:02.196Z",
   "modelsVisible": [
     "gemini-2.5-flash-image",
     "gemini-3-pro-image-preview",
@@ -30,7 +30,7 @@
       "file": "portrait_seoyun_c.jpg"
     }
   ],
-  "job": "batches/rchvvweqqozs0gie4vxfoos62huaohpk49d0",
+  "job": "batches/994tf8kevkhcj5ozq5yage6lehiog54afd1z",
   "model": "gemini-3.1-flash-image",
   "state": "BATCH_STATE_SUCCEEDED"
 }
