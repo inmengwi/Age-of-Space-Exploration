@@ -29,6 +29,8 @@ export interface StepNeed {
   need: Partial<Record<MeterId, number>>;
   /** Why the story waits, in the story's own words. */
   why: string;
+  /** Someone at the place who says it in person when the captain comes too early. */
+  who?: { speaker: string; text: string };
 }
 
 export interface HeroStyle {
@@ -46,7 +48,7 @@ export interface HeroStyle {
   steps: ({ scene: string } & StepNeed | null)[];
 }
 
-const g = (scene: string, need: StepNeed['need'], why: string) => ({ scene, need, why });
+const g = (scene: string, need: StepNeed['need'], why: string, who?: StepNeed['who']) => ({ scene, need, why, who });
 
 export const STYLES: Record<HeroId, HeroStyle> = {
   voyager: {
@@ -61,7 +63,10 @@ export const STYLES: Record<HeroId, HeroStyle> = {
     starter: '루나 정거장에서 서윤이 합류한다. 태양계 안의 천체부터 탐사해 보자.',
     steps: [
       null,
-      g('bori_tavern', { visited: 5, surveys: 6 }, '끝등불의 노파는 "빈칸 하나 못 메운 견습생"에게는 강 함장 얘기를 하지 않는다.'),
+      g('bori_tavern', { visited: 5, surveys: 6 }, '끝등불의 노파는 "빈칸 하나 못 메운 견습생"에게는 강 함장 얘기를 하지 않는다.', {
+        speaker: '보리 할머니',
+        text: '바 뒤의 노파가 당신 옷깃의 [여명호] 휘장을 힐끗 보고는 잔만 닦는다. "도현이 얘기를 들으러 왔나? 그 사람은 빈칸을 메우러 다니던 사람이야. 별지도에 네 손으로 적은 별이 몇 개나 있나? 더 보고 와. 그럼 그때 한 잔 따라 주지."',
+      }),
       null,
       g('echo_finale', { visited: 12, surveys: 16 }, '에코는 지도를 가진 배에만 대답한다. 스승이 그린 만큼은 별지도를 채워야 한다.'),
     ],
