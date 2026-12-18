@@ -83,14 +83,17 @@ $('#app').innerHTML = `
     <section class="view">
       <div class="map-wrap"><canvas id="map"></canvas></div>
       <div class="map-legend">별의 위치: 실제 방향과 거리 · 점선: 지금 도약할 수 있는 별 · 네모: 정거장 · 멀리 보면 은하 전체, 끌어서 둘러보기</div>
-      <button class="dest-btn" id="btn-dest">도약 목적지 <b id="dest-n"></b></button>
-      <button class="dock-back" id="btn-dock-back" hidden></button>
+      <div class="map-left">
+        <button class="map-btn" id="btn-dest" aria-expanded="false" aria-controls="dest"><i class="mb-ic">➤</i><span class="mb-l">도약 목적지</span><span class="mb-v num" id="dest-n"></span></button>
+        <button class="map-btn" id="btn-sys" aria-expanded="false" aria-controls="system"><i class="mb-ic">◎</i><span class="mb-l">현재 항성계</span><span class="mb-v" id="sys-n"></span></button>
+        <button class="map-btn amber" id="btn-dock-back" hidden><i class="mb-ic">◀</i><span class="mb-l">정거장으로</span><span class="mb-v" id="dock-n"></span></button>
+      </div>
       <div class="dest-list" id="dest" hidden></div>
+      <div class="panel sys-pop" id="system" role="dialog" aria-label="현재 항성계" hidden></div>
       <div class="jumpbar" id="jumpbar" hidden></div>
       <div class="port" id="station" hidden></div>
     </section>
     <aside class="side">
-      <div class="panel" id="system"></div>
       <div class="panel" id="target"></div>
       <div class="panel" id="contracts"></div>
       <div class="panel" id="crew"></div>
@@ -108,13 +111,26 @@ $('#app').innerHTML = `
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(e.borderBoxSize[0].blockSize)}px`)).observe($('.topbar'));
 
 const map = new StarMap($<HTMLCanvasElement>('#map'), () => S);
-$('#map').addEventListener('pointerdown', () => ($('#dest').hidden = true));
+/** The chart's left-hand pop-ups (jump destinations, current system): one open at a time. */
+function setPop(which: 'dest' | 'system' | null) {
+  for (const [id, btn] of [['dest', '#btn-dest'], ['system', '#btn-sys']] as const) {
+    const open = which === id;
+    $(`#${id}`).hidden = !open;
+    $(btn).classList.toggle('on', open);
+    $(btn).setAttribute('aria-expanded', String(open));
+  }
+  if (which) {
+    // open just below the column of buttons, however many of them show
+    const v = $('.view').getBoundingClientRect(), col = $('.map-left').getBoundingClientRect();
+    $(`#${which}`).style.top = `${Math.round(col.bottom - v.top + 8)}px`;
+  }
+  if (which === 'dest') renderDest();
+  if (which === 'system') renderSystem();
+}
+$('#map').addEventListener('pointerdown', () => setPop(null));
 $('#btn-dock-back').onclick = () => showStation();
-$('#btn-dest').onclick = () => {
-  const list = $('#dest');
-  list.hidden = !list.hidden;
-  renderDest();
-};
+$('#btn-dest').onclick = () => setPop($('#dest').hidden ? 'dest' : null);
+$('#btn-sys').onclick = () => setPop($('#system').hidden ? 'system' : null);
 map.onSelect = () => renderTarget();
 
 /** The missions panel opens from the top bar and stays out of the way until asked for. */
@@ -136,6 +152,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('#leads').hidden) setMissions(false);
+  if (e.key === 'Escape') setPop(null);
 });
 map.onBody = (id) => openBody(id);
 
@@ -280,13 +297,17 @@ function renderSystem() {
       <div class="btns">${btns.join('')}</div>
     </li>`;
   }).join('');
-  $('#system').innerHTML = `<h3>현재 항성계</h3>
+  const stranded = isStranded(S) && !busy;
+  $('#sys-n').textContent = stranded ? '구조 요청 !' : sys.name.replace(/ \(.+\)/, '');
+  $('#btn-sys').classList.toggle('alert', stranded);
+  $('#system').innerHTML = `<div class="mission-head"><h2>현재 항성계</h2><button class="ghost" data-close aria-label="닫기">✕</button></div>
     <p class="loc">${esc(sys.name)} <small>${esc(sys.nameEn)} · ${esc(sys.spectral)}</small></p>
     <p class="meta"><span class="tag" style="--c:${REGIONS[regionOf(sys.id) as RegionId].color}">${esc(regionName(sys.id))}</span> 태양에서 ${ly1(sys.dist)}광년</p>
     <p class="desc">${esc(sys.facts)}</p>
     <ul class="bodies">${rows}</ul>
     ${isStranded(S) && !busy ? '<p class="warn">연료가 바닥났고 이곳엔 채집할 곳도 없다.</p><button class="danger block" id="btn-rescue">구조 요청</button>' : ''}`;
   const P = $('#system');
+  P.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => setPop(null);
   P.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((b) => (b.onclick = () => doMove(b.dataset.move!)));
   P.querySelectorAll<HTMLButtonElement>('[data-dock]').forEach((b) => (b.onclick = () => showStation()));
   P.querySelectorAll<HTMLButtonElement>('[data-survey]').forEach((b) => (b.onclick = () => doSurvey(b.dataset.survey!)));
@@ -379,10 +400,10 @@ function renderDest() {
       <span class="dc">${ly1(r.c.ly)}광년 · ${r.c.days}일 · 연료 ${r.c.fuel}${r.reach ? (r.ok ? '' : ' · <em>연료 부족</em>') : ' · <em>범위 밖</em>'}</span>
     </button></li>`).join('') || '<li class="off"><span class="dc">닿을 수 있는 별이 없다. 엔진을 개조하거나 연료를 채우자.</span></li>'}</ul>`;
   list.querySelectorAll<HTMLButtonElement>('[data-dest]').forEach((b) => (b.onclick = () => {
-    list.hidden = true;
+    setPop(null);
     map.select(b.dataset.dest!);
   }));
-  $('#dest-close').onclick = () => (list.hidden = true);
+  $('#dest-close').onclick = () => setPop(null);
 }
 
 /** On the chart while docked: a way straight back into the station. */
@@ -390,7 +411,7 @@ function renderDockBack() {
   const st = S.body ? BODY_BY_ID[S.body].station : undefined;
   const el = $<HTMLButtonElement>('#btn-dock-back');
   el.hidden = !st || view !== 'map' || busy;
-  if (st) el.innerHTML = `◀ 정거장으로 <small>${esc(st.name)}</small>`;
+  if (st) $('#dock-n').textContent = st.name;
 }
 
 function renderTarget() {
@@ -663,7 +684,7 @@ async function doJump(id: string) {
   const deep = jumpCost(S, id).deep;
   const event = pickTravelEvent(S, Math.random, id);
   map.selected = null;
-  $('#dest').hidden = true;
+  setPop(null);
   renderJumpbar();
   renderDockBack();
   if (deep) toast(['심우주 도약 · 승무원들이 동면 캡슐에 들어간다']);
@@ -767,7 +788,7 @@ function showStation() {
   if (!S.body || !BODY_BY_ID[S.body].station) return;
   view = 'station';
   $('#station').hidden = false;
-  $('#dest').hidden = true;
+  setPop(null);
   refresh();
   $('#station').scrollTop = 0;
 }
@@ -1466,7 +1487,7 @@ $('#btn-menu').onclick = openMenu;
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     $('#modal').hidden = true;
-    $('#dest').hidden = true;
+    setPop(null);
   }
 });
 

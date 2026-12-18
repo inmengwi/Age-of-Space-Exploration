@@ -1027,11 +1027,6 @@ button.link, .roster-btn { clip-path: none; }
 .jb-btns .jb-go { flex: 2; font-size: 16px; font-weight: 700; }
 .view.has-jump .map-legend { display: none; }
 
-.dest-btn {
-  position: absolute; left: 18px; top: 14px; z-index: 3; min-height: 38px; padding: 6px 12px;
-  font-size: 13px; letter-spacing: 0.06em; background: rgba(4, 8, 18, 0.86); border-color: rgba(94, 231, 255, 0.45); color: var(--accent);
-}
-.dest-btn b { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 5px; font-family: var(--mono); background: var(--accent); color: #021018; }
 .dest-list {
   position: absolute; left: 18px; top: 58px; bottom: 14px; z-index: 4; width: min(360px, calc(100% - 36px));
   display: flex; flex-direction: column; background: rgba(3, 7, 15, 0.96); border: 1px solid rgba(94, 231, 255, 0.35);
@@ -1052,7 +1047,6 @@ button.link, .roster-btn { clip-path: none; }
 .dest-list .dc em { font-style: normal; color: var(--accent2); }
 .dest-list li.off .dn { opacity: 0.6; }
 @media (max-width: 860px) {
-  .dest-btn { left: 10px; top: 10px; }
   .dest-list { left: 8px; top: 54px; bottom: 8px; width: calc(100% - 16px); }
   .jumpbar { bottom: 8px; width: calc(100% - 16px); }
 }
@@ -1130,20 +1124,6 @@ button.goal-hit:hover:not(:disabled) { background: rgba(94, 231, 255, 0.07); }
 .top-actions button { white-space: nowrap; }
 @media (max-width: 860px) { .top-actions { gap: 4px; } .top-actions button { padding: 6px 9px; } }
 
-/* ── back to the station from the chart while docked */
-.dock-back {
-  position: absolute; left: 18px; top: 60px; z-index: 3; min-height: 38px; max-width: calc(100% - 150px); padding: 6px 12px;
-  display: inline-flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: #021018;
-  background: linear-gradient(180deg, #ffd38a, #ffb35c); border: 1px solid #ffd38a; box-shadow: 0 0 16px rgba(255, 196, 107, 0.35);
-  animation: jbIn 0.22s var(--ease) both;
-}
-.dock-back[hidden] { display: none; }
-.dock-back small { font-weight: 600; color: rgba(2, 16, 24, 0.7); overflow: hidden; text-overflow: ellipsis; }
-.dock-back:hover:not(:disabled) { background: linear-gradient(180deg, #ffe0a8, #ffc477); }
-@media (max-width: 860px) {
-  .dock-back { left: 10px; top: 56px; min-height: 44px; }
-}
 
 /* the top bar stays pinned while the page scrolls (phones and narrow windows scroll the whole page) */
 .topbar { position: sticky; top: 0; z-index: 15; }
@@ -1156,3 +1136,45 @@ button.goal-hit:hover:not(:disabled) { background: rgba(94, 231, 255, 0.07); }
 .tip-text { min-height: 3.2em; margin: 8px 0; line-height: 1.55; }
 .tips-nav { display: flex; justify-content: space-between; gap: 8px; }
 .tips-nav button { border: 1px solid var(--line); padding: 4px 12px; font-size: 13px; }
+
+/* ── left of the star chart: one column of identical buttons (icon · label · value) and their pop-ups */
+.map-left {
+  position: absolute; left: 18px; top: 14px; z-index: 3; display: grid; grid-auto-rows: auto; gap: 6px;
+  width: max-content; min-width: 210px; max-width: min(300px, calc(100% - 150px));
+}
+.map-left > button.map-btn {
+  --mb: var(--accent); --mb-rgb: 94, 231, 255;
+  position: static; display: grid; grid-template-columns: 18px auto 1fr; align-items: center; gap: 8px;
+  width: 100%; min-height: 40px; margin: 0; padding: 0 12px; text-align: left; white-space: nowrap; overflow: hidden;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: var(--mb);
+  background: rgba(4, 8, 18, 0.88); border: 1px solid rgba(var(--mb-rgb), 0.45); border-left-width: 3px; border-radius: 0; box-shadow: none;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  animation: none;
+}
+.map-left > button.map-btn[hidden] { display: none; }
+.map-btn .mb-ic { font-style: normal; font-size: 13px; text-align: center; opacity: 0.9; }
+.map-btn .mb-v {
+  justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.02em; color: var(--muted);
+}
+.map-btn .mb-v.num { padding: 0 6px; background: rgba(var(--mb-rgb), 0.16); color: var(--mb); font-weight: 700; }
+.map-left > button.map-btn:not(.on):hover:not(:disabled) { background: rgba(var(--mb-rgb), 0.12); }
+.map-left > button.map-btn.on, .map-left > button.map-btn.on:hover:not(:disabled) { background: var(--mb); color: #021018; border-color: var(--mb); }
+.map-btn.on .mb-v { color: rgba(2, 16, 24, 0.75); }
+.map-btn.on .mb-v.num { background: rgba(2, 16, 24, 0.18); color: #021018; }
+/* the way back into the station: same shape, amber */
+.map-left > button.map-btn.amber { --mb: var(--accent2); --mb-rgb: 255, 196, 107; }
+/* stranded: the current-system button calls for attention */
+.map-left > button.map-btn.alert { --mb: var(--danger); --mb-rgb: 255, 122, 106; animation: pulse 1.4s ease-in-out infinite; }
+.sys-pop {
+  position: absolute; left: 18px; top: 112px; bottom: 14px; z-index: 4; width: min(400px, calc(100% - 36px)); margin: 0;
+  overflow-y: auto; overscroll-behavior: contain; background: #03070f; border-color: rgba(94, 231, 255, 0.35);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.65); animation: jbIn 0.2s var(--ease) both;
+}
+.sys-pop[hidden] { display: none; }
+.dest-list { top: 112px; }
+@media (max-width: 860px) {
+  .map-left { left: 10px; top: 10px; min-width: 196px; }
+  .map-left > button.map-btn { min-height: 44px; }
+  .sys-pop, .dest-list { left: 8px; top: 112px; bottom: 8px; width: calc(100% - 16px); }
+}
