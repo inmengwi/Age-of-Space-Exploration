@@ -84,9 +84,9 @@ $('#app').innerHTML = `
       <div class="map-wrap"><canvas id="map"></canvas></div>
       <div class="map-legend">별의 위치: 실제 방향과 거리 · 점선: 지금 도약할 수 있는 별 · 네모: 정거장 · 멀리 보면 은하 전체, 끌어서 둘러보기</div>
       <div class="map-left">
-        <button class="dest-btn" id="btn-dest" aria-expanded="false" aria-controls="dest">도약 목적지 <b id="dest-n"></b></button>
-        <button class="sys-btn" id="btn-sys" aria-expanded="false" aria-controls="system"></button>
-        <button class="dock-back" id="btn-dock-back" hidden></button>
+        <button class="map-btn" id="btn-dest" aria-expanded="false" aria-controls="dest"><i class="mb-ic">➤</i><span class="mb-l">도약 목적지</span><span class="mb-v num" id="dest-n"></span></button>
+        <button class="map-btn" id="btn-sys" aria-expanded="false" aria-controls="system"><i class="mb-ic">◎</i><span class="mb-l">현재 항성계</span><span class="mb-v" id="sys-n"></span></button>
+        <button class="map-btn amber" id="btn-dock-back" hidden><i class="mb-ic">◀</i><span class="mb-l">정거장으로</span><span class="mb-v" id="dock-n"></span></button>
       </div>
       <div class="dest-list" id="dest" hidden></div>
       <div class="panel sys-pop" id="system" role="dialog" aria-label="현재 항성계" hidden></div>
@@ -298,7 +298,7 @@ function renderSystem() {
     </li>`;
   }).join('');
   const stranded = isStranded(S) && !busy;
-  $('#btn-sys').innerHTML = `현재 항성계 <small>${esc(sys.name.replace(/ \(.+\)/, ''))}</small>${stranded ? '<b class="alert">!</b>' : ''}`;
+  $('#sys-n').textContent = stranded ? '구조 요청 !' : sys.name.replace(/ \(.+\)/, '');
   $('#btn-sys').classList.toggle('alert', stranded);
   $('#system').innerHTML = `<div class="mission-head"><h2>현재 항성계</h2><button class="ghost" data-close aria-label="닫기">✕</button></div>
     <p class="loc">${esc(sys.name)} <small>${esc(sys.nameEn)} · ${esc(sys.spectral)}</small></p>
@@ -411,7 +411,7 @@ function renderDockBack() {
   const st = S.body ? BODY_BY_ID[S.body].station : undefined;
   const el = $<HTMLButtonElement>('#btn-dock-back');
   el.hidden = !st || view !== 'map' || busy;
-  if (st) el.innerHTML = `◀ 정거장으로 <small>${esc(st.name)}</small>`;
+  if (st) $('#dock-n').textContent = st.name;
 }
 
 function renderTarget() {
