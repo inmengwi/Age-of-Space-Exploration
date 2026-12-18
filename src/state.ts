@@ -14,6 +14,7 @@ import { ALIEN_SCENES } from './data/alienstory';
 import { LORE, anyOf, type LoreEntry } from './data/lore';
 import { HEROES, type HeroStep } from './data/heroes';
 import { HERO_SCENES } from './data/herostory';
+import { GATED, METERS, STYLES, type MeterId, type TallyId } from './data/styles';
 
 export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
@@ -166,6 +167,8 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
     wagesOwed: 0,
     market: {},
     jobs: {},
+    tally: {},
+    basis: {},
   };
   for (const [k, v] of Object.entries(h.start.res ?? {}) as [ResourceId, number][]) s.res[k] = v;
   for (const [k, v] of Object.entries(h.start.up ?? {}) as [UpgradeId, number][]) s.up[k] = v;
@@ -221,6 +224,9 @@ function upgradeSave(s: GameState): GameState | null {
     s.wagesOwed ??= 0;
     s.market ??= {};
     s.jobs ??= {};
+    // saves from before the ways of play
+    s.tally ??= {};
+    s.basis ??= {};
     // saves from before the protagonists: the original captain
     s.hero ??= 'voyager';
     // saves from before every captain had a ship of their own: they kept 여명호
@@ -599,6 +605,7 @@ export function jump(s: GameState, to: string, rnd = Math.random): string[] {
   const c = jumpCost(s, to);
   const out: string[] = [];
   s.res.fuel -= c.fuel;
+  count(s, 'ly', Math.round(c.ly * 10) / 10);
   passDays(s, c.days, out, c.deep ? HIBERNATE : 1);
   s.system = to;
   s.body = null;
@@ -675,6 +682,7 @@ export function skim(s: GameState, bodyId: string, rnd = Math.random): string[] 
   s.body = bodyId;
   const before = s.res.fuel;
   s.res.fuel = Math.min(caps(s).fuel, s.res.fuel + skimAmount(s, body));
+  count(s, 'skim', s.res.fuel - before);
   out.push(`연료 +${s.res.fuel - before}`);
   if (body.skim === 'gas' && s.up.hull === 0 && rnd() < 0.25) {
     s.res.hull = Math.max(0, s.res.hull - 5);
@@ -784,6 +792,7 @@ export function trade(s: GameState, station: string, good: GoodId, n: number): s
       const p = price(s, station, good, edge);
       if (p === undefined || !forSale(station, good) || s.res.credits < p || cargoFree(s) < 1) break;
       s.res.credits -= p;
+      s.basis[good] = ((s.basis[good] ?? 0) * s.cargo[good] + p) / (s.cargo[good] + 1);
       s.cargo[good]++;
       money -= p;
       s.market[`${station}:${good}`] = (s.market[`${station}:${good}`] ?? 0) + 1;
@@ -791,7 +800,11 @@ export function trade(s: GameState, station: string, good: GoodId, n: number): s
       const p = sellPrice(s, station, good, edge);
       if (p === undefined || s.cargo[good] < 1) break;
       s.res.credits += p;
+      // the ledger counts what was gained over what was paid (finds and gifts cost nothing)
+      const gain = p - (s.basis[good] ?? 0);
+      if (gain > 0) { count(s, 'profit', Math.round(gain)); count(s, 'haul'); }
       s.cargo[good]--;
+      if (!s.cargo[good]) delete s.basis[good];
       money += p;
       s.market[`${station}:${good}`] = (s.market[`${station}:${good}`] ?? 0) - 1;
     }
@@ -912,7 +925,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
         title: `호송: 화물선 → ${BODY_BY_ID[to].station!.name}`,
         reward: Math.round(220 + ly * 75 + s.fame * 3), deadline: s.day + Math.round(12 + ly * 2.5),
       });
-    } else if (roll > 0.86 && hideouts.length) {
+    } else if (roll > (STYLES[s.hero]?.meters.includes('wins') ? 0.7 : 0.86) && hideouts.length) {
       const sys = hideouts[Math.floor(r() * hideouts.length)];
       const ly = pay(sys);
       const name = BOUNTY_NAMES[Math.floor(r() * BOUNTY_NAMES.length)];
@@ -977,6 +990,7 @@ function payContract(s: GameState, c: Contract): string[] {
   s.res.credits += reward;
   s.rep[c.faction] += 1;
   s.fame += 1;
+  count(s, 'contracts');
   addLog(s, `의뢰 완료: ${c.title} (+${reward})`);
   return [`의뢰 완료 +${reward}`, `${FACTIONS[c.faction].name} 평판 +1`];
 }
@@ -1001,6 +1015,7 @@ export function sellData(s: GameState, broker = false): number {
   s.res.credits += v;
   if (!broker) s.rep.mars += Math.max(1, Math.floor(v / 300));
   s.dataUnsold = 0;
+  count(s, 'data', v);
   spendHours(s, HOURS.data);
   addLog(s, broker ? `자료 중개상에게 탐사 자료를 넘기고 ${v} 크레딧을 받았다.` : `학회에 탐사 자료를 넘기고 ${v} 크레딧을 받았다.`);
   return v;
@@ -1011,12 +1026,13 @@ export const ODD_JOB = { shifts: 3, regen: 2, pay: 55 };
 /** Shifts of dock work open now at a station (one more every `regen` days, up to `shifts`). */
 export function jobsLeft(s: GameState, station: string): number {
   const j = s.jobs[station];
-  if (!j) return ODD_JOB.shifts;
-  return Math.min(ODD_JOB.shifts, j.left + Math.floor((s.day - j.day) / ODD_JOB.regen));
+  const max = ODD_JOB.shifts + perk(s, 'labor');
+  if (!j) return max;
+  return Math.min(max, j.left + Math.floor((s.day - j.day) / ODD_JOB.regen));
 }
 export function jobPay(s: GameState, station: string): number {
   const eco = BODY_BY_ID[station].station!.economy;
-  return Math.round(ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) + Math.min(40, s.fame * 0.2));
+  return Math.round((ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) + Math.min(40, s.fame * 0.2)) * (perk(s, 'labor') ? 1.2 : 1));
 }
 /** A shift of dock work. With no work left the captain waits a day for some. */
 export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[] {
@@ -1028,6 +1044,7 @@ export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[
   }
   const pay = jobPay(s, station);
   s.res.credits += pay;
+  count(s, 'shifts');
   const out = spendHours(s, HOURS.shift);
   out.unshift(`크레딧 +${pay}`, `${HOURS.shift}시간 일했다`);
   // the count restarts from the day the shift ended
@@ -1038,7 +1055,8 @@ export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[
 // ───────────────────────────── scene selection
 
 const isOnce = (sc: Scene) => sc.once ?? sc.trigger !== 'travel';
-export const sceneAvailable = (s: GameState, sc: Scene, ctx?: TravelCtx) => !(isOnce(sc) && s.scenesDone.includes(sc.id)) && check(s, sc.cond, ctx);
+export const sceneAvailable = (s: GameState, sc: Scene, ctx?: TravelCtx) =>
+  !(isOnce(sc) && s.scenesDone.includes(sc.id)) && check(s, sc.cond, ctx) && !heldBack(s, sc.id);
 const byPriority = (a: Scene, b: Scene) => (b.priority ?? 0) - (a.priority ?? 0);
 
 export const arrivalScenes = (s: GameState) =>
@@ -1247,4 +1265,50 @@ export function heroEnding(s: GameState) {
   const h = HEROES[s.hero];
   const id = Object.keys(h.endings).find((k) => has(s, k));
   return id ? { id, ...h.endings[id] } : undefined;
+}
+
+// ───────────────────────────── the protagonist's way of play (data/styles)
+
+/** Adds to a running count of how the captain plays. */
+export function count(s: GameState, id: TallyId, n = 1): void {
+  s.tally[id] = Math.round(((s.tally[id] ?? 0) + n) * 10) / 10;
+}
+
+const ALLY_REP = 5;
+/** Current value of a meter a hero's step can wait on. */
+export function meter(s: GameState, id: MeterId): number {
+  switch (id) {
+    case 'visited': return s.visited.length;
+    case 'surveys': return s.surveyed.length;
+    case 'crew': return CREW_ORDER.filter((c) => !CREW[c].core && hired(s, c)).length;
+    case 'allies': return (Object.keys(s.rep) as FactionId[]).filter((f) => f !== 'pirate' && (s.rep[f] ?? 0) >= ALLY_REP).length;
+    default: return Math.floor(s.tally[id] ?? 0);
+  }
+}
+
+export interface NeedRow { id: MeterId; label: string; unit: string; have: number; want: number; ok: boolean }
+/** What a step of the captain's story still waits on (empty when it waits on nothing). */
+export function stepNeeds(s: GameState, index: number): { rows: NeedRow[]; why: string; ok: boolean } {
+  const st = STYLES[s.hero]?.steps[index];
+  if (!st) return { rows: [], why: '', ok: true };
+  const rows = (Object.entries(st.need) as [MeterId, number][]).map(([id, want]) => {
+    const have = meter(s, id);
+    return { id, label: METERS[id].label, unit: METERS[id].unit, have, want, ok: have >= want };
+  });
+  return { rows, why: st.why, ok: rows.every((r) => r.ok) };
+}
+
+/** A step of the captain's own story whose scene waits until the captain has played their way enough. */
+export function heldBack(s: GameState, sceneId: string): boolean {
+  const g = GATED[sceneId];
+  return !!g && g[0] === s.hero && !stepNeeds(s, g[1]).ok;
+}
+
+/** The open step's index and what it waits on, when it waits on something. */
+export function nextNeeds(s: GameState) {
+  const pr = heroProgress(s);
+  if (!pr.next) return undefined;
+  const i = pr.steps.indexOf(pr.next as (typeof pr.steps)[number]);
+  const n = stepNeeds(s, i);
+  return n.rows.length ? { index: i, ...n } : undefined;
 }

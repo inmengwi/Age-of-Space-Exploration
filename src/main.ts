@@ -2,6 +2,7 @@ import './style.css';
 import type { Body, Contract, CrewId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
 import { CREW, CREW_ORDER, FLAG_PERKS, PERK_TEXT, WHOLE_PERKS } from './data/crew';
 import { HEROES, HERO_ORDER, isHero } from './data/heroes';
+import { METERS, STYLES } from './data/styles';
 import { SHIP_FITS, setShipName, shipText } from './data/ships';
 import type { HeroId } from './types';
 import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
@@ -17,7 +18,7 @@ import {
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE, shipFit,
   loreKnown, loreMore, loreNews, loreOpen,
-  heroProgress, heroEnding, hopMap, routeTo, type LeadKind,
+  heroProgress, heroEnding, hopMap, routeTo, type LeadKind, nextNeeds, stepNeeds, meter, type NeedRow,
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
 } from './state';
 import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
@@ -232,6 +233,18 @@ const GROUPS: { kind: LeadKind; title: string; fold?: number }[] = [
   { kind: 'ship', title: '준비할 것' },
 ];
 
+const num = (n: number) => n.toLocaleString('ko-KR');
+/** Progress bars for what a step of the hero's story waits on. */
+function needBars(rows: NeedRow[]): string {
+  return rows.map((r) => `<div class="need${r.ok ? ' ok' : ''}" title="${esc(METERS[r.id].how)}"><span class="nl">${r.ok ? '✓' : '○'} ${esc(r.label)}</span><span class="nv">${num(Math.min(r.have, r.want))}/${num(r.want)} ${esc(r.unit)}</span><span class="bar"><i style="width:${Math.min(100, Math.round((r.have / r.want) * 100))}%"></i></span></div>`).join('');
+}
+/** The hero's next step waits on their way of play: the bars and why. */
+function needBox(): string {
+  const nn = nextNeeds(S);
+  if (!nn || nn.ok || heroEnding(S)) return '';
+  return `<div class="hero-need"><p class="why">${esc(nn.why)}</p>${needBars(nn.rows)}<p class="how">${esc(nn.rows.filter((r) => !r.ok).map((r) => METERS[r.id].how).join(' · '))}</p></div>`;
+}
+
 /** The voyage goals panel: hero's next step on top, then grouped leads, nearest first, each one tap from the chart. */
 function renderLeads() {
   const H = HEROES[S.hero];
@@ -240,12 +253,14 @@ function renderLeads() {
   const hops = hopMap(S);
   const nextPlace = pr.next ? goalPlace(pr.next.where, hops) : null;
   const heroBox = `<div class="hero-path" style="--c:${H.color}"><h3>주인공의 길 <small>「${esc(H.arcTitle)}」 ${pr.steps.filter((x) => x.ok).length}/${pr.steps.length}</small></h3>
+    <p class="hero-style">플레이 방식 · <b>${esc(STYLES[S.hero].name)}</b></p>
     <p class="hero-goal">${esc(H.goal)}</p>
     ${end ? `<p class="hero-next done">✓ 결말: 「${esc(end.title)}」</p>`
       : pr.next ? (nextPlace?.sys
         ? `<button class="hero-next goal-hit" data-goto="${nextPlace.sys}"><span class="gt">▶ ${esc(pr.next.goal)}</span><span class="gpl">${nextPlace.html}</span><span class="garrow">${nextPlace.sys === S.system ? '보기' : '항로'} ›</span></button>`
         : `<p class="hero-next">▶ ${esc(pr.next.goal)} <small>${esc(placeName(pr.next.where))}</small></p>`)
       : '<p class="hero-next done">✓ 이야기의 끝에 닿았다</p>'}
+    ${needBox()}
     <div class="hero-steps">${pr.steps.map((st) => `<i class="${st.ok ? 'ok' : st === pr.next ? 'now' : ''}" title="${esc(st.goal)}"></i>`).join('')}</div></div>`;
   const all = leads(S);
   const notes = all.filter((l) => l.kind === 'note').map((l) => `<p class="goal-note">${esc(l.text)}</p>`).join('');
@@ -697,6 +712,7 @@ async function doJump(id: string) {
   if (event) await playScene(event, '도약 중 · ');
   if (S.res.hull <= 0) return afterScenes();
   await playAll(arrivalScenes(S));
+  await storyWaits(S.system);
   const bounty = bountyHere(S);
   if (bounty && S.res.hull > 0) await bountyRaid(bounty);
   const convoy = convoyAmbush(S);
@@ -746,8 +762,18 @@ async function doMove(body: string) {
   if (BODY_BY_ID[body].station) await enterStation();
 }
 
+/** At the place where the hero's next step waits, but the captain has not yet played their way enough: say why. */
+async function storyWaits(place: string) {
+  const next = heroProgress(S).next;
+  const nn = nextNeeds(S);
+  if (!next || !nn || nn.ok || next.where !== place) return;
+  const left = nn.rows.filter((r) => !r.ok).map((r) => `${r.label} ${num(r.have)}/${num(r.want)}${r.unit}`).join(', ');
+  await notice(`주인공의 길 · 아직 때가 아니다`, `${nn.why}\n\n${STYLES[S.hero].name}: ${left}\n${nn.rows.filter((r) => !r.ok).map((r) => METERS[r.id].how).join(' · ')}`);
+}
+
 async function enterStation() {
   await playAll(dockAutoScenes(S));
+  if (S.body) await storyWaits(S.body);
   await afterScenes();
   if (S.body && BODY_BY_ID[S.body].station) showStation();
 }
@@ -1119,7 +1145,12 @@ function openCaptain() {
   <p class="hint"><b>타고난 재능</b>: ${esc(H.perks.map((p) => PERK_TEXT[p.kind](p.value)).join(', '))}${H.noFood ? ', 식량을 먹지 않는다' : ''}</p>
   <h3>주인공의 길 · 「${esc(H.arcTitle)}」</h3>
   <p class="hint">${esc(H.goal)}</p>
-  <ol class="hero-arc">${pr.steps.map((st) => `<li class="${st.ok ? 'ok' : ''}">${st.ok ? '✓' : '○'} ${esc(st.goal)} <small>${esc(placeName(st.where))}</small></li>`).join('')}</ol>
+  <p class="hint"><b>플레이 방식 · ${esc(STYLES[S.hero].name)}</b>: ${esc(STYLES[S.hero].desc)}</p>
+  <p class="hint">${STYLES[S.hero].meters.map((m) => `${esc(METERS[m].label)} <b>${num(meter(S, m))}</b>${esc(METERS[m].unit)}`).join(' · ')}</p>
+  <ol class="hero-arc">${pr.steps.map((st, i) => {
+    const nd = stepNeeds(S, i);
+    return `<li class="${st.ok ? 'ok' : ''}">${st.ok ? '✓' : '○'} ${esc(st.goal)} <small>${esc(placeName(st.where))}</small>${!st.ok && nd.rows.length ? `<div class="hero-need small">${needBars(nd.rows)}</div>` : ''}</li>`;
+  }).join('')}</ol>
   <h3>이 시대의 다른 주인공들</h3>
   <ul class="hero-others">${others.map((id) => {
     const o = HEROES[id];
@@ -1459,7 +1490,7 @@ function showHeroSelect(pick: HeroId = 'voyager', slot = freeSlot() ?? 1) {
     <h2>주인공 선택</h2>
     <div class="hero-grid">${HERO_ORDER.map((id) => {
       const h = HEROES[id];
-      return `<button class="hero-card${id === pick ? ' on' : ''}" data-hero="${id}" style="--c:${h.color}">${face(id, h.name[0])}<b>${esc(h.name)}</b><small>${esc(h.race)}${h.alien ? ' · 다른 별 출신' : ''}</small><em>${esc(h.goal.split(':')[0])}</em></button>`;
+      return `<button class="hero-card${id === pick ? ' on' : ''}" data-hero="${id}" style="--c:${h.color}">${face(id, h.name[0])}<b>${esc(h.name)}</b><small>${esc(h.race)}${h.alien ? ' · 다른 별 출신' : ''}</small><em>${esc(h.goal.split(':')[0])}</em><i class="style-tag">${esc(STYLES[id].name)}</i></button>`;
     }).join('')}</div>
     <div class="hero-detail" style="--c:${H.color}">
       ${face(H.id, H.name[0], 'big')}
@@ -1472,6 +1503,7 @@ function showHeroSelect(pick: HeroId = 'voyager', slot = freeSlot() ?? 1) {
         <p class="hint"><b>시작</b>: ${esc(H.startText)}</p>
         <p class="hint"><b>${SHIP_FITS[H.id].ship} · ${esc(SHIP_FITS[H.id].name)}</b> (선실 ${SHIP_FITS[H.id].berths}): ${esc(SHIP_FITS[H.id].desc)}</p>
         <p class="hint"><b>타고난 재능</b>: ${esc(H.perks.map((p) => PERK_TEXT[p.kind](p.value)).join(', '))}</p>
+        <p class="hero-style-pick"><b>플레이 방식 · ${esc(STYLES[H.id].name)}</b> ${esc(STYLES[H.id].desc)} <small>이야기를 열려면: ${esc(STYLES[H.id].meters.map((m) => METERS[m].label).join(', '))}</small></p>
         <p class="hint"><b>메인 이야기</b>: 「${esc(H.arcTitle)}」 · 고르지 않은 ${HERO_ORDER.length - 1}명의 주인공은 항로에서 만나는 인물로 등장한다.</p>
       </div>
     </div>

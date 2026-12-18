@@ -8,7 +8,7 @@ import { MATES } from '../src/data/mates';
 import {
   ALL_SCENES, acceptContract, apply, arrivalScenes, berths, buyUpgrade, caps, check, contractBoard, crewTalk, dockAutoScenes, dockNews,
   inRange, isStranded, oddJob, jump, jumpCost, jumpRange, markDone, moveTo, newGame, perk, pickTravelEvent, rescue, sellData, sellPrice,
-  skim, survey, surveyScenes, swapCrew, tavernScenes, upgradeBlock, upgradePrice, trade,
+  skim, survey, surveyScenes, swapCrew, tavernScenes, upgradeBlock, upgradePrice, trade, cargoFree,
 } from '../src/state';
 import type { Cond, Effect, GameState, Scene, UpgradeId } from '../src/types';
 import { CLASSES } from '../src/battle/units';
@@ -29,7 +29,9 @@ import { FACTION_LORE, GOOD_LORE, LORE, MATE_ORIGIN, STATION_LORE } from '../src
 import { loreKnown } from '../src/state';
 import { FACTIONS } from '../src/data/economy';
 import { HEROES, HERO_ORDER, isHero } from '../src/data/heroes';
-import { heroEnding, heroProgress } from '../src/state';
+import { heroEnding, heroProgress, meter, nextNeeds, jobsLeft, hired } from '../src/state';
+import { GATED, STYLES, type MeterId } from '../src/data/styles';
+import type { GoodId } from '../src/types';
 import { EVENT_ART_IDS, eventLook } from '../src/art/eventart';
 
 const errors: string[] = [];
@@ -94,6 +96,21 @@ for (const id of HERO_ORDER) {
   for (const e of Object.keys(h.endings)) if (!sets.has(e)) err(`hero ${id}: ending ${e} never set`);
   // the other five can be met
   for (const o of HERO_ORDER) if (o !== id && !ALL_SCENES.some((sc) => sc.cond?.notHero === o && Object.values(sc.nodes).some((n) => n.effect?.set?.includes(`met_${o}`)))) err(`hero ${o}: never met as an NPC`);
+// the ways of play: every gated scene is the hero's own arc scene and can be played again later (dock or arrival)
+for (const id of HERO_ORDER) {
+  const st = STYLES[id];
+  if (!st) { err(`hero ${id}: no way of play`); continue; }
+  if (st.steps.length !== HEROES[id].arc.length) err(`hero ${id}: ${st.steps.length} style steps for ${HEROES[id].arc.length} arc steps`);
+  for (const m of st.meters) if (!st.steps.some((x) => x && m in x.need)) err(`hero ${id}: meter ${m} never asked for`);
+}
+for (const [sc, [h, i]] of Object.entries(GATED)) {
+  const scene = ALL_SCENES.find((x) => x.id === sc);
+  if (!scene) { err(`gated scene ${sc} missing`); continue; }
+  if (scene.trigger !== 'dock' && scene.trigger !== 'arrive') err(`gated scene ${sc}: a ${scene.trigger} scene can't wait (it would be lost)`);
+  const step = HEROES[h].arc[i];
+  if (!step.done.some((c) => c.done === sc || (c.flag && Object.values(scene.nodes).some((n) => n.effect?.set?.includes(c.flag!) || n.choices?.some((ch) => ch.effect?.set?.includes(c.flag!))))))
+    err(`gated scene ${sc} does not finish step ${i + 1} of ${h}`);
+}
 }
 // every station has a market of its own; every good is made somewhere and wanted somewhere
 for (const st of STATIONS) {
@@ -305,19 +322,22 @@ function atStation(s: GameState, rnd: () => number) {
   if (st.services.includes('contracts')) {
     for (const c of contractBoard(s, body.id)) if (s.contracts.length < 3 && c.kind !== 'survey' && rnd() < 0.8) acceptContract(s, body.id, c.id);
   }
+  // a trader keeps capital for the hold
+  const trader = STYLES[s.hero].meters.some((m) => m === 'profit' || m === 'haul') && !heroProgress(s).done;
   if (st.services.includes('shipyard')) {
     for (const u of UP_ORDER) {
       const p = upgradePrice(s, u);
-      if (p !== undefined && !upgradeBlock(s, body.id, u) && s.res.credits - p > 350) buyUpgrade(s, body.id, u);
+      if (p !== undefined && !upgradeBlock(s, body.id, u) && s.res.credits - p > (trader && u !== 'cargo' ? 1500 : 350)) buyUpgrade(s, body.id, u);
     }
     for (const e of s.fleet) if (s.res.credits > 600) repairEscort(s, e.id);
     if (s.fleet.length < maxEscorts(s)) {
-      const cls = [...ESCORTS].reverse().find((c) => !escortBlock(s, body.id, c) && s.res.credits > HULLS[c].price! + 500);
+      const cls = [...ESCORTS].reverse().find((c) => !escortBlock(s, body.id, c) && s.res.credits > HULLS[c].price! + (trader ? 1500 : 500));
       if (cls) buyEscort(s, body.id, cls);
     }
   }
   const c = caps(s);
-  const f = Math.min(c.fuel - s.res.fuel, Math.floor(s.res.credits / PRICES.fuel)); s.res.fuel += f; s.res.credits -= f * PRICES.fuel;
+  const skimmer = nextNeeds(s)?.rows.some((r) => r.id === 'skim' && !r.ok) && s.res.fuel >= 14 && SYSTEM_BY_ID[s.system].bodies.some((b) => b.skim);
+  const f = skimmer ? 0 : Math.min(c.fuel - s.res.fuel, Math.floor(s.res.credits / PRICES.fuel)); s.res.fuel += f; s.res.credits -= f * PRICES.fuel;
   const fd = Math.min(c.food - s.res.food, Math.floor(s.res.credits / PRICES.food)); s.res.food += fd; s.res.credits -= fd * PRICES.food;
   const h = Math.min(c.hull - s.res.hull, Math.floor(s.res.credits / PRICES.repair)); s.res.hull += h; s.res.credits -= h * PRICES.repair;
 }
@@ -427,13 +447,116 @@ function travel(s: GameState, hop: string, rnd: () => number): void {
   if (st && rnd() < 0.5) { moveTo(s, st.id); atStation(s, rnd); }
 }
 
+// ───── the protagonist's way of play: what the bot does while the hero's story waits on a meter
+const tradeDest = new WeakMap<GameState, string>();
+const localStations = STATIONS.filter((x) => regionOf(SYSTEM_OF[x]) === 'local');
+/** Sell what pays, then fill the hold with the good that sells best at a station the ship can reach. */
+function botTrade(s: GameState, rnd: () => number): void {
+  const here = s.body!;
+  // at the planned market everything goes, whatever it fetches; elsewhere only what pays
+  const arrived = tradeDest.get(s) === here;
+  for (const g of GOOD_ORDER) if (s.cargo[g] > 0 && g !== 'relic' && sellPrice(s, here, g) !== undefined && (arrived || (sellPrice(s, here, g) ?? 0) > (s.basis[g] ?? 0))) trade(s, here, g, -s.cargo[g]);
+  if (arrived) tradeDest.delete(s);
+  if (Object.values(s.cargo).some((n) => n > 0) && tradeDest.has(s)) return;
+  let best: { g: GoodId; to: string; m: number } | undefined;
+  for (const g of GOOD_ORDER) {
+    if (!forSale(here, g) || GOODS_PERISH.has(g)) continue;
+    const p = price(s, here, g);
+    if (p === undefined) continue;
+    for (const to of localStations) {
+      if (to === here) continue;
+      const sys = SYSTEM_OF[to];
+      if (sys !== s.system && !route(s, sys)) continue;
+      const sp = sellPrice(s, to, g);
+      if (sp === undefined) continue;
+      const m = (sp - p) / (1 + lightYears(s.system, sys) / 8);
+      if (!best || m > best.m) best = { g, to, m };
+    }
+  }
+  if (!best || best.m <= 2) return;
+  const n = Math.min(cargoFree(s) - 2, Math.floor((s.res.credits - 120) / (price(s, here, best.g) ?? 1e9)));
+  if (n < 2) return;
+  trade(s, here, best.g, n);
+  tradeDest.set(s, best.to);
+  void rnd;
+}
+const GOODS_PERISH = new Set<GoodId>(['produce']);
+
+/**
+ * When the hero's next step waits on a meter, play the hero's way: true when a step of play happened here,
+ * a system id to sail for, or undefined.
+ */
+function styleWork(s: GameState, rnd: () => number): true | string | undefined {
+  const nn = nextNeeds(s);
+  const sys = SYSTEM_BY_ID[s.system];
+  const stationHere = sys.bodies.find((b) => b.station);
+  const want = new Set<MeterId>(nn && !nn.ok ? nn.rows.filter((r) => !r.ok).map((r) => r.id) : []);
+  // a trader keeps trading on the way, a hauler keeps hauling
+  const td = tradeDest.get(s);
+  if (td && SYSTEM_OF[td] === s.system && s.body !== td) { moveTo(s, td); atStation(s, rnd); return true; }
+  if (!want.size) return td && rnd() < 0.5 ? SYSTEM_OF[td] : undefined;
+  const atSt = stationHere && s.body === stationHere.id;
+  const nearestWhere = (ok: (sysId: string) => boolean) =>
+    SYSTEMS.filter((x) => x.id !== s.system && regionOf(x.id) === 'local' && x.id !== 'trappist1' && ok(x.id) && route(s, x.id))
+      .sort((a, b) => lightYears(s.system, a.id) - lightYears(s.system, b.id))[0]?.id;
+  const hasStation = (id: string) => SYSTEM_BY_ID[id].bodies.some((b) => b.station);
+  if (want.has('profit') || want.has('haul')) {
+    if (stationHere && !atSt && (!td || td === stationHere.id)) { moveTo(s, stationHere.id); atStation(s, rnd); return true; }
+    if (atSt) { botTrade(s, rnd); const d = tradeDest.get(s); if (d) return SYSTEM_OF[d]; }
+    return td ? SYSTEM_OF[td] : nearestWhere(hasStation);
+  }
+  if (want.has('shifts')) {
+    if (stationHere && jobsLeft(s, stationHere.id) > 0) {
+      if (!atSt) moveTo(s, stationHere.id);
+      while (jobsLeft(s, stationHere.id) > 0) oddJob(s, stationHere.id);
+      atStation(s, rnd);
+      return true;
+    }
+    return nearestWhere((id) => hasStation(id) && jobsLeft(s, SYSTEM_BY_ID[id].bodies.find((b) => b.station)!.id) > 0);
+  }
+  if (want.has('crew')) {
+    if (atSt) for (const sc of tavernScenes(s)) play(s, sc, rnd);
+    return nearestWhere((id) => { const st = SYSTEM_BY_ID[id].bodies.find((b) => b.station); return !!st && CREW_ORDER.some((c) => CREW[c].home === st.id && !hired(s, c)); });
+  }
+  if (want.has('skim')) {
+    const sk = sys.bodies.find((b) => b.skim);
+    if (sk && s.res.fuel <= caps(s).fuel - 8) { skim(s, sk.id, rnd); return true; }
+    if (!sk) return nearestWhere((id) => SYSTEM_BY_ID[id].bodies.some((b) => b.skim));
+  }
+  if (want.has('surveys') || want.has('data')) {
+    const un = sys.bodies.find((b) => !b.station && !s.surveyed.includes(b.id));
+    if (un && want.has('surveys')) { survey(s, un.id); for (const sc of surveyScenes(s, un.id)) play(s, sc, rnd); return true; }
+    if (want.has('data') && s.dataUnsold > 0 && !want.has('surveys')) return nearestWhere((id) => SYSTEM_BY_ID[id].bodies.some((b) => b.station?.services.includes('academy')));
+    return nearestWhere((id) => SYSTEM_BY_ID[id].bodies.some((b) => !b.station && !s.surveyed.includes(b.id)));
+  }
+  if (want.has('visited')) return nearestWhere((id) => !s.visited.includes(id));
+  if (want.has('contracts') || want.has('allies') || want.has('wins')) {
+    if (stationHere && !atSt && stationHere.station!.services.includes('contracts') && s.contracts.length < 4) { moveTo(s, stationHere.id); atStation(s, rnd); return true; }
+    if (atSt && stationHere!.station!.services.includes('contracts'))
+      for (const c of contractBoard(s, stationHere!.id))
+        if (s.contracts.length < 5 && (want.has('wins') ? c.kind === 'bounty' || c.kind === 'escort' : c.kind !== 'survey' || want.has('allies'))) acceptContract(s, stationHere!.id, c.id);
+    const c = s.contracts[0];
+    if (c) return c.to ? SYSTEM_OF[c.to] : c.system ?? (c.body ? SYSTEM_OF[c.body] : undefined);
+    return nearestWhere((id) => hasStation(id) && id !== s.system);
+  }
+  if (want.has('ly')) {
+    const far = SYSTEMS.filter((x) => x.id !== s.system && regionOf(x.id) === 'local' && x.id !== 'trappist1' && jumpCost(s, x.id).ly <= jumpRange(s))
+      .sort((a, b) => lightYears(s.system, b.id) - lightYears(s.system, a.id));
+    return far[Math.floor(rnd() * Math.min(4, far.length))]?.id;
+  }
+  return undefined;
+}
+
 const RUNS = Number(process.env.RUNS ?? 2000);
 const heroRuns: Record<string, [number, number, number, number]> = {}; // runs, arc done, chapter done, NPC protagonists met
 const heroEnds: Record<string, number> = {};
+const heroDays: Record<string, { n: number; days: number; m: Record<string, number> }> = {};
 /** The protagonist's next story stop as [system, station body or ''] */
 function heroStop(s: GameState): [string, string] | undefined {
   const nx = heroProgress(s).next;
   if (!nx || s.hero === 'voyager') return undefined;
+  // the story waits until the captain has played their way enough
+  if (nextNeeds(s)?.ok === false) return undefined;
   return BODY_BY_ID[nx.where] ? [SYSTEM_OF[nx.where], nx.where] : [nx.where, ''];
 }
 declare const process: { env: Record<string, string | undefined> };
@@ -441,10 +564,13 @@ let finished = 0, opened = 0, totalDays = 0, rescues = 0, maxDays = 0;
 const stuckAt: Record<string, number> = {};
 for (let run = 0; run < RUNS; run++) {
   const rnd = rng(run * 7 + 3);
-  const hero = HERO_ORDER[run % HERO_ORDER.length];
+  const pool = process.env.HEROES ? HERO_ORDER.filter((h) => process.env.HEROES!.split(',').includes(h)) : HERO_ORDER;
+  const hero = pool[run % pool.length];
   const s = newGame(hero);
+  let doneDay = 0;
   atStation(s, rnd);
-  for (let step = 0; step < 900 && !(s.chapterEnded && heroProgress(s).done); step++) {
+  for (let step = 0; step < 1500 && !(s.chapterEnded && heroProgress(s).done); step++) {
+    if (!doneDay && heroProgress(s).done) doneDay = s.day;
     for (const cid of s.crew) { const t = crewTalk(s, cid); if (t && rnd() < 0.5) play(s, t, rnd); }
     const sys = SYSTEM_BY_ID[s.system];
     // story target this system?
@@ -458,6 +584,8 @@ for (let run = 0; run < RUNS; run++) {
     }
     const hs = heroStop(s);
     if (hs && hs[0] === s.system && hs[1] && s.body !== hs[1]) { moveTo(s, hs[1]); atStation(s, rnd); continue; }
+    const aim = styleWork(s, rnd);
+    if (aim === true) continue;
     const delivery = s.contracts.find((c) => c.to && SYSTEM_OF[c.to] === s.system);
     if (delivery && s.body !== delivery.to) { moveTo(s, delivery.to!); atStation(s, rnd); continue; }
     const lowFuel = s.res.fuel < 20;
@@ -493,7 +621,8 @@ for (let run = 0; run < RUNS; run++) {
       const reachableStop = rnd() < 0.7 ? pending.find((sy) => route(s, sy)) : undefined;
       const dc = s.contracts.find((c) => c.to || c.system);
       const dest = dc ? (dc.to ? SYSTEM_OF[dc.to] : dc.system!) : undefined;
-      if (reachableStop) target = reachableStop;
+      if (typeof aim === 'string' && rnd() < 0.6) target = aim;
+      else if (reachableStop) target = reachableStop;
       else if (dest && route(s, dest)) target = dest;
       else {
         const opts = SYSTEMS.filter((x) => x.id !== s.system && jumpCost(s, x.id).ly <= jumpRange(s)).map((x) => x.id);
@@ -520,6 +649,11 @@ for (let run = 0; run < RUNS; run++) {
     const convoy = convoyAmbush(s, rnd);
     if (convoy) { if (fleetFight(s, 'convoy_ambush', rnd)) convoy.ambushed = true; else convoyLost(s, convoy); }
     if (s.res.hull <= 0) { rescue(s); rescues++; atStation(s, rnd); }
+  }
+  if (heroProgress(s).done) {
+    const hd = (heroDays[hero] ??= { n: 0, days: 0, m: {} });
+    hd.n++; hd.days += doneDay || s.day;
+    for (const m of STYLES[hero].meters) hd.m[m] = (hd.m[m] ?? 0) + meter(s, m);
   }
   const hr = (heroRuns[hero] ??= [0, 0, 0, 0]);
   hr[0]++;
@@ -550,6 +684,7 @@ console.log(`bot: ${finished}/${RUNS} runs finished chapter 1 (${opened} best en
 if (Object.keys(stuckAt).length) console.log('unfinished:', stuckAt);
 console.log(`shipmates: ${recruits} recruited across all runs`);
 console.log(`protagonists: ${Object.entries(heroRuns).map(([h, [n, a, c, m]]) => `${h} arc ${a}/${n} chapter ${c}/${n} met ${(m / n).toFixed(1)}`).join(' · ')}`);
+console.log(`ways of play (avg at the end): ${Object.entries(heroDays).map(([h, d]) => `${h} day ${Math.round(d.days / d.n)} ${Object.entries(d.m).map(([m, v]) => `${m} ${Math.round(v / d.n)}`).join(' ')}`).join(' · ')}`);
 console.log(`hero endings: ${Object.entries(heroEnds).sort().map(([k, v]) => `${k} ${v}`).join(', ')}`);
 for (const [h, [n, a]] of Object.entries(heroRuns)) if (a < n * 0.9) err(`only ${a}/${n} ${h} runs finished their own story`);
 console.log(`lore: ${LORE.length} codex entries, avg ${(loreSum / Math.max(1, finished)).toFixed(1)} known at the end of chapter 1 (min ${loreMin}) · quests done by then: ${Object.entries(loreQuest).map(([f, n]) => `${f} ${n}`).join(', ')}`);

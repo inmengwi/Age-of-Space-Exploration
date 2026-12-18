@@ -5,7 +5,7 @@ import { FACTIONS, GOODS } from '../data/economy';
 import { BODY_BY_ID } from '../data/stars';
 import { CREW } from '../data/crew';
 import { shipText } from '../data/ships';
-import { addLog, apply, caps, crewSorted, lvOf, perk, repairPrice, shipFit } from '../state';
+import { addLog, apply, count, caps, crewSorted, lvOf, perk, repairPrice, shipFit } from '../state';
 import type { GameState, GoodId } from '../types';
 import { type FleetBattle, type ShipInit, createFleetBattle } from './engine';
 import { type CmdId, ESCORT_NAMES, type EscortId, HULLS, type Weapon } from './ships';
@@ -103,6 +103,7 @@ export function settleFleet(s: GameState, b: FleetBattle): FleetOutcome {
   const result = b.result ?? 'retreat';
   const win = result === 'win';
   const notes: string[] = [];
+  if (win) count(s, 'wins');
   if (win) notes.push(...apply(s, b.spec.reward));
   else {
     const p = b.spec.penalty;
