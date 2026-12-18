@@ -1112,3 +1112,20 @@ button.goal-hit:hover:not(:disabled) { background: rgba(94, 231, 255, 0.07); }
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   backdrop-filter: blur(8px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); white-space: nowrap;
 }
+
+/* missions: a top-bar button that opens the voyage goals as a drop-down panel */
+.mission-btn b:empty { display: none; }
+.mission-btn b { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; font-family: var(--mono); font-size: 11px; background: var(--accent2); color: #1a1000; }
+.mission-btn.on { background: rgba(94, 231, 255, 0.14); border-color: rgba(94, 231, 255, 0.55); color: var(--accent); }
+.mission-pop {
+  position: fixed; right: 12px; z-index: 20; width: min(400px, calc(100vw - 24px)); overflow-y: auto; overscroll-behavior: contain;
+  background: #03070f; border-color: rgba(94, 231, 255, 0.35); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.65);
+  animation: jbIn 0.2s var(--ease) both;
+}
+.mission-pop[hidden] { display: none; }
+.mission-head { display: flex; align-items: center; justify-content: space-between; margin: -4px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.mission-head h2 { margin: 0; font-size: 15px; letter-spacing: 0.12em; color: var(--accent); }
+.mission-head button { min-height: 32px; padding: 2px 10px; }
+@media (max-width: 860px) { .mission-pop { right: 8px; width: calc(100vw - 16px); } }
+.top-actions button { white-space: nowrap; }
+@media (max-width: 860px) { .top-actions { gap: 4px; } .top-actions button { padding: 6px 9px; } }
