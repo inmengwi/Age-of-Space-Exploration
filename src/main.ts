@@ -83,6 +83,7 @@ $('#app').innerHTML = `
       <div class="map-wrap"><canvas id="map"></canvas></div>
       <div class="map-legend">별의 위치: 실제 방향과 거리 · 점선: 지금 도약할 수 있는 별 · 네모: 정거장 · 멀리 보면 은하 전체, 끌어서 둘러보기</div>
       <button class="dest-btn" id="btn-dest">도약 목적지 <b id="dest-n"></b></button>
+      <button class="dock-back" id="btn-dock-back" hidden></button>
       <div class="dest-list" id="dest" hidden></div>
       <div class="jumpbar" id="jumpbar" hidden></div>
       <div class="port" id="station" hidden></div>
@@ -103,6 +104,7 @@ $('#app').innerHTML = `
 
 const map = new StarMap($<HTMLCanvasElement>('#map'), () => S);
 $('#map').addEventListener('pointerdown', () => ($('#dest').hidden = true));
+$('#btn-dock-back').onclick = () => showStation();
 $('#btn-dest').onclick = () => {
   const list = $('#dest');
   list.hidden = !list.hidden;
@@ -378,7 +380,16 @@ function renderDest() {
   $('#dest-close').onclick = () => (list.hidden = true);
 }
 
+/** On the chart while docked: a way straight back into the station. */
+function renderDockBack() {
+  const st = S.body ? BODY_BY_ID[S.body].station : undefined;
+  const el = $<HTMLButtonElement>('#btn-dock-back');
+  el.hidden = !st || view !== 'map' || busy;
+  if (st) el.innerHTML = `◀ 정거장으로 <small>${esc(st.name)}</small>`;
+}
+
 function renderTarget() {
+  renderDockBack();
   renderJumpbar();
   renderDest();
   const id = map.selected;
@@ -615,6 +626,7 @@ async function doJump(id: string) {
   map.selected = null;
   $('#dest').hidden = true;
   renderJumpbar();
+  renderDockBack();
   if (deep) toast(['심우주 도약 · 승무원들이 동면 캡슐에 들어간다']);
   await new Promise<void>((r) => map.animateJump(from, id, r));
   const notes = jump(S, id);
@@ -716,7 +728,9 @@ function showStation() {
   if (!S.body || !BODY_BY_ID[S.body].station) return;
   view = 'station';
   $('#station').hidden = false;
+  $('#dest').hidden = true;
   refresh();
+  $('#station').scrollTop = 0;
 }
 
 function showMap() {
