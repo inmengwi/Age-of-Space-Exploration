@@ -1,6 +1,7 @@
 // The fleet battle screen: a canvas battlefield with momentum previews, gravity, firing arcs
 // and animated exchanges, plus panels for ship status, captain's commands and the log.
 import type { GameState } from '../types';
+import { shipText } from '../data/ships';
 import {
   type FEv, type FleetBattle, type MoveResult, type Ship, H, W, active, activeShips, autoFleet, autoFormation, cmdReady, endPlayerPhase,
   euclid, evadeOf, fire, flagOf, hold, inFormation, jamTargets, lineOfFire, moveOptions, moveShip, objectiveText, shot, speedOf, thrustOf,
@@ -16,7 +17,7 @@ export function runFleet(S: GameState, id: string): Promise<FleetOutcome> {
   });
 }
 
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (t: string) => shipText(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const PAINT_T = 64;
 
@@ -136,7 +137,7 @@ class FleetScreen {
     box.innerHTML = `<div class="bt-result-card">
       <p class="kicker">${esc(this.b.spec.title)} · ${this.b.turn}턴</p>
       <h2>${title}</h2>
-      <p>${line}</p>
+      <p>${esc(line)}</p>
       ${o.notes.length ? `<div class="notes">${o.notes.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
       <ul class="fl-damage">${o.ships.map((s) => `<li class="${s.fate}"><b>${esc(s.name)}</b>
         <span class="bar hull${s.after / s.max <= 0.3 ? ' low' : ''}"><i style="width:${Math.round((s.after / s.max) * 100)}%"></i></span>

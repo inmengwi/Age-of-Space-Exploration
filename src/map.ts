@@ -3,6 +3,7 @@ import { LOCAL_IDS, SYSTEMS, SYSTEM_BY_ID, lightYears } from './data/stars';
 import { COMPANIONS, CONTEXT, DISK_RADIUS_LY, LANDMARKS, LOCAL_BUBBLE_LY, ORBITS, RADCLIFFE, SUN_TO_CENTER_LY, toGalactic, toXY, ARMS } from './data/cosmos';
 import { REGIONS, type RegionId } from './data/galaxy';
 import { deepRange, inRange, jumpRange } from './state';
+import { shipName } from './data/ships';
 import { GALAXY_HALF_LY, galaxyImage } from './art/paint/galaxy';
 import { lookForBody, renderPlanet } from './art/paint/planet';
 
@@ -1618,7 +1619,7 @@ export class StarMap {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      label('여명호', x + size + 10, y - size - 14, '#8fe9ff', 10, 700);
+      label(shipName(), x + size + 10, y - size - 14, '#8fe9ff', 10, 700);
     }
     this.sysHits.push({ id: b.id, x, y, r: size + 4 });
   }

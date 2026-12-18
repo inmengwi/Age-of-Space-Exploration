@@ -4,6 +4,7 @@ import { FLEETS } from '../data/fleets';
 import { FACTIONS, GOODS } from '../data/economy';
 import { BODY_BY_ID } from '../data/stars';
 import { CREW } from '../data/crew';
+import { shipText } from '../data/ships';
 import { addLog, apply, caps, crewSorted, lvOf, perk, repairPrice, shipFit } from '../state';
 import type { GameState, GoodId } from '../types';
 import { type FleetBattle, type ShipInit, createFleetBattle } from './engine';
@@ -64,7 +65,7 @@ export function dawnInit(s: GameState): ShipInit {
   const weapons: Weapon[] = [{ kind: 'beam', name: '함포', range: 5, dmg: [10, 13, 17][g] + (shipFit(s).guns ?? 0), acc: 80 + aim }];
   if (g >= 1) weapons.push({ kind: 'torpedo', name: '어뢰', range: 5, dmg: 24, acc: 72 + Math.floor(aim / 2), ammo: g + 1 });
   return {
-    cls: 'dawn', flag: true, name: '여명호', hull: s.res.hull,
+    cls: 'dawn', flag: true, name: s.ship, hull: s.res.hull,
     mods: { hull: caps(s).hull, shield: 15 + 8 * s.up.hull, regen: 3 + s.up.hull, thrust: 1 + (s.up.drive >= 2 ? 1 : 0), speed: 4 + Math.floor(s.up.drive / 2), evade: HULLS.dawn.evade + (shipFit(s).evade ?? 0) + perk(s, 'evasion'), weapons },
   };
 }
@@ -128,9 +129,9 @@ export function settleFleet(s: GameState, b: FleetBattle): FleetOutcome {
   const before = s.res.hull;
   if (dawn.gone === 'sunk') {
     s.res.hull = Math.max(1, Math.round(caps(s).hull * 0.1));
-    notes.push('여명호 대파! 기관이 겨우 살아났다');
+    notes.push(shipText('여명호 대파! 기관이 겨우 살아났다'));
   } else s.res.hull = Math.max(1, dawn.hull);
-  ships.push({ name: '여명호', before, after: s.res.hull, max: caps(s).hull, fate: dawn.gone === 'sunk' ? 'sunk' : '' });
+  ships.push({ name: s.ship, before, after: s.res.hull, max: caps(s).hull, fate: dawn.gone === 'sunk' ? 'sunk' : '' });
   for (const sh of b.ships.filter((x) => x.escort)) {
     const e = s.fleet.find((x) => x.id === sh.escort);
     if (!e) continue;
