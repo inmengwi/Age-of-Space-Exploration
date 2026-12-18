@@ -101,6 +101,9 @@ $('#app').innerHTML = `
   <div class="overlay title-screen" id="title" hidden></div>
 </div>`;
 
+// keep the pinned top bar's height at hand, so scrolling to the chart lands just below it
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(e.borderBoxSize[0].blockSize)}px`)).observe($('.topbar'));
+
 const map = new StarMap($<HTMLCanvasElement>('#map'), () => S);
 $('#map').addEventListener('pointerdown', () => ($('#dest').hidden = true));
 $('#btn-dest').onclick = () => {
