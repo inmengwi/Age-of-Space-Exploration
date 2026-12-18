@@ -197,6 +197,8 @@ export interface GameState {
   version: 2;
   /** The protagonist the player picked at the start. */
   hero: HeroId;
+  /** The ship's name (data/ships). Saves from before own ships sail 여명호. */
+  ship: string;
   day: number;
   system: string;
   body: string | null; // null = at the edge of the system
