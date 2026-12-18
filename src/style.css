@@ -1144,3 +1144,7 @@ button.goal-hit:hover:not(:disabled) { background: rgba(94, 231, 255, 0.07); }
 @media (max-width: 860px) {
   .dock-back { left: 10px; top: 56px; min-height: 44px; }
 }
+
+/* the top bar stays pinned while the page scrolls (phones and narrow windows scroll the whole page) */
+.topbar { position: sticky; top: 0; z-index: 15; }
+.view { scroll-margin-top: var(--topbar-h, 0px); }
