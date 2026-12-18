@@ -1572,16 +1572,6 @@ export class StarMap {
         drawBody(b, hx + Math.cos(an) * mr, hy + Math.sin(an) * mr);
       });
     }
-    // header
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#e8eeff';
-    ctx.font = this.font(18, 800);
-    ctx.fillText(sys.name, 18, 30);
-    ctx.font = this.font(11);
-    ctx.fillStyle = 'rgba(180,195,230,0.8)';
-    ctx.fillText(`${sys.nameEn} · ${sys.spectral} · 태양에서 ${fmtLy(sys.dist)}광년 · ${sys.constellation}${sys.region ? ` · ${REGIONS[sys.region as RegionId].name}` : ''}`, 18, 48);
-    ctx.fillStyle = 'rgba(120,230,150,0.75)';
-    ctx.fillText(`거주가능영역 약 ${hzIn < 0.1 ? hzIn.toFixed(3) : hzIn.toFixed(2)}~${hzOut < 0.1 ? hzOut.toFixed(3) : hzOut.toFixed(2)} AU`, 18, 64);
     ctx.restore();
   }
 

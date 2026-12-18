@@ -84,9 +84,9 @@ $('#app').innerHTML = `
       <div class="map-wrap"><canvas id="map"></canvas></div>
       <div class="map-legend">별의 위치: 실제 방향과 거리 · 점선: 지금 도약할 수 있는 별 · 네모: 정거장 · 멀리 보면 은하 전체, 끌어서 둘러보기</div>
       <div class="map-left">
+        <button class="map-btn amber" id="btn-dock-back" hidden><i class="mb-ic">◀</i><span class="mb-l">정거장으로</span><span class="mb-v" id="dock-n"></span></button>
         <button class="map-btn" id="btn-dest" aria-expanded="false" aria-controls="dest"><i class="mb-ic">➤</i><span class="mb-l">도약 목적지</span><span class="mb-v num" id="dest-n"></span></button>
         <button class="map-btn" id="btn-sys" aria-expanded="false" aria-controls="system"><i class="mb-ic">◎</i><span class="mb-l">현재 항성계</span><span class="mb-v" id="sys-n"></span></button>
-        <button class="map-btn amber" id="btn-dock-back" hidden><i class="mb-ic">◀</i><span class="mb-l">정거장으로</span><span class="mb-v" id="dock-n"></span></button>
       </div>
       <div class="dest-list" id="dest" hidden></div>
       <div class="panel sys-pop" id="system" role="dialog" aria-label="현재 항성계" hidden></div>
