@@ -2,6 +2,7 @@ import './style.css';
 import type { Body, Contract, CrewId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
 import { CREW, CREW_ORDER, FLAG_PERKS, PERK_TEXT, WHOLE_PERKS } from './data/crew';
 import { HEROES, HERO_ORDER, isHero } from './data/heroes';
+import { SHIP_FITS } from './data/ships';
 import type { HeroId } from './types';
 import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
 import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from './data/stars';
@@ -14,7 +15,7 @@ import {
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save as saveState, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
-  swapCrew, tavernScenes, trust, HIBERNATE,
+  swapCrew, tavernScenes, trust, HIBERNATE, shipFit,
   loreKnown, loreMore, loreNews, loreOpen,
   heroProgress, heroEnding, hopMap, routeTo, type LeadKind,
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
@@ -446,7 +447,7 @@ function renderCrew() {
   const captain = `<button class="crew-card" data-captain="1" style="--c:${H.color}">${face(H.id, H.name[0])}
     <div><b>${esc(H.name)} <small class="inline">(당신 · 함장)</small></b><small>${esc(H.race)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
   const free = berths(S) - S.crew.length;
-  $('#crew').innerHTML = `<h3>여명호 승무원 <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
+  $('#crew').innerHTML = `<h3>여명호 승무원 <small class="inline">${esc(shipFit(S).name)}</small> <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
     <div class="${compact ? 'crew-grid' : ''}">${aboardIds.map((id) => {
       const c = CREW[id];
       return `<button class="crew-card${compact ? ' compact' : ''}" data-crew="${id}" style="--c:${c.color}" title="${esc(`${c.name} · ${c.role} · ${c.perk}`)}">
@@ -775,7 +776,7 @@ function renderStation() {
     const next = UPGRADES[u].levels[nextLevel(S, u)];
     const block = upgradeBlock(S, body.id, u);
     const p = upgradePrice(S, u);
-    return `<div class="row"><span>${UPGRADES[u].name} <small>${cur.label}${next ? ` → ${next.label} (${next.value.toLocaleString('ko-KR')}${UPGRADES[u].unit}) · 설치 ${installDays(S, u)}일` : ''}</small></span>
+    return `<div class="row"><span>${UPGRADES[u].name} <small>${cur.label}${next ? ` → ${next.label} (${(u === 'quarters' ? shipFit(S).berths + next.value : next.value).toLocaleString('ko-KR')}${UPGRADES[u].unit}) · 설치 ${installDays(S, u)}일` : ''}</small></span>
       <span class="btns">${block ? `<small>${block}</small>` : `<button data-up="${u}" ${S.res.credits < p! ? 'disabled' : ''}>${p}</button>`}</span></div>`;
   }).join('') : '';
 
@@ -1397,6 +1398,7 @@ function showHeroSelect(pick: HeroId = 'voyager', slot = freeSlot() ?? 1) {
         <p class="hint"><b>${esc(H.race)}</b>: ${esc(H.raceDesc)}</p>
         <p class="hint"><b>성격</b>: ${esc(H.personality)}</p>
         <p class="hint"><b>시작</b>: ${esc(H.startText)}</p>
+        <p class="hint"><b>여명호 · ${esc(SHIP_FITS[H.id].name)}</b> (선실 ${SHIP_FITS[H.id].berths}): ${esc(SHIP_FITS[H.id].desc)}</p>
         <p class="hint"><b>타고난 재능</b>: ${esc(H.perks.map((p) => PERK_TEXT[p.kind](p.value)).join(', '))}</p>
         <p class="hint"><b>메인 이야기</b>: 「${esc(H.arcTitle)}」 · 고르지 않은 ${HERO_ORDER.length - 1}명의 주인공은 항로에서 만나는 인물로 등장한다.</p>
       </div>
