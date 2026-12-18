@@ -1,0 +1,37 @@
+{
+  "batch": "seoyun-v2",
+  "mode": "batch",
+  "models": [
+    "gemini-3.1-flash-image"
+  ],
+  "fallback": false,
+  "sizes": {
+    "portrait": "512",
+    "scene": "1K"
+  },
+  "style": {
+    "common": "Original concept art for a hard-science-flavoured space exploration game set in the year 2341. Painterly digital illustration, semi-realistic proportions, confident brush strokes with soft edges, cinematic lighting. Colour script: deep navy and indigo shadows (#0b1526, #13233f), cool cyan rim light and screen glow (#5ee7ff), warm amber accent light (#ffc46b) as the single warm note. Restrained saturation, gentle film grain, clean readable silhouettes. Technology is practical and worn: panel seams, stencilled hull numbers without legible words, cables, scuffed paint. No text, no letters, no numbers or digits anywhere, no logos, no watermark, no UI frame, no borders. Not in the style of any specific artist, film, game or franchise.",
+    "portrait": "Character portrait, vertical 4:5 frame, framed from the waist or chest up. Each character gets their own pose and camera angle (given below) chosen to show who they are: body language, a prop from their trade, and a softly blurred glimpse of their working place behind them. The face must stay clearly visible and unobstructed, lit, and placed in the upper-centre of the frame so a square crop around the head still reads at thumbnail size. Keep the background dark navy and low-contrast so the figure separates cleanly; amber light from one side, cyan rim light from the other. Expressive but natural faces, adult proportions, distinctive silhouettes.",
+    "scene": "Wide cinematic establishing shot, very wide panoramic composition, the main subject in the middle band so the top and bottom can be cropped. Strong depth: foreground silhouette, lit middle ground, distant space. Small human figures for scale where it fits."
+  },
+  "items": [
+    {
+      "id": "portrait_seoyun_a",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Han Seoyun, a strikingly beautiful young Korean woman in her early-to-mid twenties (adult), a former fleet pilot, slender, porcelain-pale skin, long straight glossy black hair with a faint navy sheen, sharp elegant almond eyes, a small scar under one eye, lips with the faintest knowing half-smile. Aloof, proud and composed, as if she knows a secret she will never tell; cool and mysterious rather than friendly. Dark navy fitted ex-fleet pilot jacket with sky-blue accents and a faded, torn-off insignia patch. Pose: leaning back against a viewport frame with arms loosely folded, chin slightly raised, looking down at the viewer from the corner of her eyes. Camera: slightly low angle. Behind: deep starfield, cool cyan starlight on one side of her face, amber console glow on the other."
+    },
+    {
+      "id": "portrait_seoyun_b",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Han Seoyun, a strikingly beautiful young Korean woman in her early-to-mid twenties (adult), a former fleet pilot, slender, porcelain-pale skin, long straight glossy black hair with a faint navy sheen, sharp elegant almond eyes, a small scar under one eye, lips with the faintest knowing half-smile. Aloof, proud and composed, as if she knows a secret she will never tell; cool and mysterious rather than friendly. Dark navy fitted ex-fleet pilot jacket with sky-blue accents and a faded, torn-off insignia patch. Pose: seated sideways in a pilot's chair, one gloved hand resting on the flight stick, head turned over her shoulder toward the viewer, a strand of hair across her cheek. Camera: eye level, close. Behind, out of focus: a dark cockpit, a red dwarf star in the window."
+    },
+    {
+      "id": "portrait_seoyun_c",
+      "kind": "portrait",
+      "aspect": "4:5",
+      "prompt": "Han Seoyun, a strikingly beautiful young Korean woman in her early-to-mid twenties (adult), a former fleet pilot, slender, porcelain-pale skin, long straight glossy black hair with a faint navy sheen, sharp elegant almond eyes, a small scar under one eye, lips with the faintest knowing half-smile. Aloof, proud and composed, as if she knows a secret she will never tell; cool and mysterious rather than friendly. Dark navy fitted ex-fleet pilot jacket with sky-blue accents and a faded, torn-off insignia patch. Pose: standing in a dim corridor, one hand holding an old pilot's identification tag on a chain up near her lips, eyes half-lidded toward the viewer. Camera: eye level, three-quarter view. Behind, out of focus: emergency lights and long shadows."
+    }
+  ]
+}

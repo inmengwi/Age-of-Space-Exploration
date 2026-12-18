@@ -1,0 +1,5 @@
+{
+  "_doc": "Which generated image wins for an id (overrides batch order), and draft batches that are never packed.",
+  "pick": { "portrait_seoyun": "art/gen/seoyun-v2/portrait_seoyun_b.jpg" },
+  "drafts": ["seoyun-v2"]
+}

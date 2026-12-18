@@ -9,12 +9,16 @@
 import glob, os
 from PIL import Image
 
+import json
+picks = json.load(open('art/picks.json')) if os.path.exists('art/picks.json') else {}
+drafts = {f'art/gen/{d}/' for d in picks.get('drafts', [])}
 src = {}
-dirs = sorted(d for d in glob.glob('art/gen/*/') if not d.endswith('test/'))
+dirs = sorted(d for d in glob.glob('art/gen/*/') if not d.endswith('test/') and d not in drafts)
 for d in ['art/gen/test/'] + dirs:
     for f in sorted(glob.glob(d + '*.jpg') + glob.glob(d + '*.png')):
         src[os.path.splitext(os.path.basename(f))[0]] = f
 
+src.update(picks.get('pick', {}))
 os.makedirs('public/art/p', exist_ok=True)
 os.makedirs('public/art/s', exist_ok=True)
 os.makedirs('public/art/x', exist_ok=True)

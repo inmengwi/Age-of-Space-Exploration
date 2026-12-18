@@ -1,0 +1,36 @@
+{
+  "batch": "seoyun-v2",
+  "mode": "batch",
+  "at": "2026-12-18T03:35:04.230Z",
+  "modelsVisible": [
+    "gemini-2.5-flash-image",
+    "gemini-3-pro-image-preview",
+    "gemini-3-pro-image",
+    "nano-banana-pro-preview",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-nano-banana-2.1",
+    "gemini-nano-banana-3"
+  ],
+  "items": [
+    {
+      "id": "portrait_seoyun_a",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_seoyun_a.jpg"
+    },
+    {
+      "id": "portrait_seoyun_b",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_seoyun_b.jpg"
+    },
+    {
+      "id": "portrait_seoyun_c",
+      "model": "gemini-3.1-flash-image",
+      "file": "portrait_seoyun_c.jpg"
+    }
+  ],
+  "job": "batches/rchvvweqqozs0gie4vxfoos62huaohpk49d0",
+  "model": "gemini-3.1-flash-image",
+  "state": "BATCH_STATE_SUCCEEDED"
+}
