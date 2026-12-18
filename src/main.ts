@@ -95,7 +95,6 @@ $('#app').innerHTML = `
       <div class="port" id="station" hidden></div>
     </section>
     <aside class="side">
-      <div class="panel" id="contracts"></div>
       <div class="panel" id="crew"></div>
       <div class="panel tips" id="tips" aria-live="polite"></div>
     </aside>
@@ -281,13 +280,20 @@ function renderLeads() {
     return `<section class="goal-group g-${g.kind}"><h4>${g.title} <b>${open}</b></h4><ul class="goals">${shown.join('')}</ul>
       ${rest.length ? `<details class="goal-more"><summary>${rest.length}개 더 보기</summary><ul class="goals">${rest.join('')}</ul></details>` : ''}</section>`;
   }).join('');
-  const nOpen = all.filter((l) => l.kind !== 'note' && !l.done).length + (pr.next && !end ? 1 : 0);
+  const nOpen = all.filter((l) => l.kind !== 'note' && !l.done).length + (pr.next && !end ? 1 : 0) + S.contracts.length;
   $('#mission-n').textContent = nOpen ? String(nOpen) : '';
-  $('#leads').innerHTML = `<div class="mission-head"><h2>미션</h2><button class="ghost" data-close aria-label="닫기">✕</button></div>${heroBox}<h3>항해 목표</h3>${notes}${groups}`;
+  $('#leads').innerHTML = `<div class="mission-head"><h2>미션</h2><button class="ghost" data-close aria-label="닫기">✕</button></div>${heroBox}<section class="mission-contracts">${contractsBox()}</section><h3>항해 목표</h3>${notes}${groups}`;
   $('#leads').querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => setMissions(false);
   $('#leads').querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) => (b.onclick = () => {
     setMissions(false);
     gotoStar(b.dataset.goto!);
+  }));
+  $('#leads').querySelectorAll<HTMLButtonElement>('[data-raid]').forEach((b) => (b.onclick = async () => {
+    const c = S.contracts.find((x) => x.id === b.dataset.raid);
+    if (!c || busy) return;
+    setMissions(false);
+    await bountyRaid(c);
+    await afterScenes();
   }));
 }
 
@@ -441,12 +447,10 @@ function renderTarget() {
   renderDest();
 }
 
-function renderContracts() {
-  if (!S.contracts.length) {
-    $('#contracts').innerHTML = '<h3>맡은 의뢰</h3><p class="meta">맡은 의뢰가 없다.</p>';
-    return;
-  }
-  $('#contracts').innerHTML = `<h3>맡은 의뢰</h3><ul class="contracts">${S.contracts.map((c) => {
+/** Contracts taken at station boards: listed inside the missions pop-up, each one tap from the chart. */
+function contractsBox() {
+  if (!S.contracts.length) return '<h3>맡은 의뢰</h3><p class="meta">맡은 의뢰가 없다. 정거장 의뢰 게시판에서 일을 맡을 수 있다.</p>';
+  return `<h3>맡은 의뢰 <small>${S.contracts.length}건</small></h3><ul class="contracts">${S.contracts.map((c) => {
     const left = c.deadline - S.day;
     const where = c.kind === 'survey' ? SYSTEM_BY_ID[SYSTEM_OF[c.body!]].name : c.kind === 'bounty' ? SYSTEM_BY_ID[c.system!].name : SYSTEM_BY_ID[SYSTEM_OF[c.to!]].name;
     const warn = c.kind === 'escort' ? (c.ambushed ? ' · 매복 격퇴함' : ' · 도중에 매복 위험') : '';
@@ -454,13 +458,6 @@ function renderContracts() {
     const sys = c.kind === 'survey' ? SYSTEM_OF[c.body!] : c.kind === 'bounty' ? c.system! : SYSTEM_OF[c.to!];
     return `<li><button class="goal-hit contract-hit" data-goto="${sys}"><span class="gt"><b>${esc(c.title)}</b></span><span class="gpl"><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span>${warn}</small></span><span class="garrow">${sys === S.system ? '보기' : '항로'} ›</span></button>${raid}</li>`;
   }).join('')}</ul>`;
-  $('#contracts').querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) => (b.onclick = () => gotoStar(b.dataset.goto!)));
-  $('#contracts').querySelectorAll<HTMLButtonElement>('[data-raid]').forEach((b) => (b.onclick = async () => {
-    const c = S.contracts.find((x) => x.id === b.dataset.raid);
-    if (!c || busy) return;
-    await bountyRaid(c);
-    await afterScenes();
-  }));
 }
 
 function trustPips(v: number) {
@@ -505,7 +502,7 @@ function tipList(): string[] {
   const t: string[] = [];
   t.push(`별을 누르면 정보와 도약 비용이 보인다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있다.${deepRange(S) ? ` 심우주 도약 엔진으로는 41광년 바깥으로 ${ly1(deepRange(S))}광년까지 뛸 수 있다.` : ''}`);
   t.push('마우스 휠이나 오른쪽 위 단추로 은하 전체까지 멀리 보거나, 별 하나의 항성계까지 가까이 볼 수 있다.');
-  if (!S.contracts.length) t.push('정거장 의뢰 게시판에서 일을 맡을 수 있다. 맡은 의뢰를 누르면 그 별까지 항로가 잡힌다.');
+  if (!S.contracts.length) t.push('정거장 의뢰 게시판에서 일을 맡을 수 있다. 맡은 의뢰는 위쪽 미션 단추에 모이고, 누르면 그 별까지 항로가 잡힌다.');
   const free = berths(S) - S.crew.length;
   t.push(free > 0 ? `빈 선실이 ${free}칸 있다. 정거장 주점에서 새 동료를 만날 수 있다.` : '선실이 꽉 찼다. 새 동료는 정거장에서 대기한다. 조선소에서 선실을 넓힐 수 있다.');
   if (maxEscorts(S) && !S.fleet.length) t.push('조선소에서 호위함을 들일 수 있다. 호위함은 함대전에서 함께 싸운다.');
@@ -550,7 +547,6 @@ function refresh() {
   renderLeads();
   renderSystem();
   renderTarget();
-  renderContracts();
   renderCrew();
   renderTips();
   if (view === 'station') renderStation();
