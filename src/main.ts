@@ -28,6 +28,7 @@ const COMMAND_NAME: Record<string, string> = Object.fromEntries(Object.entries(C
 import { type BattleOpts, runBattle } from './battle/ui';
 import { CLASSES, MAX_LEVEL, SKILLS, XP_PER_LEVEL, statsAt } from './battle/units';
 import { StarMap } from './map';
+import { initPwa, installOption, onInstallChange, promptInstall } from './pwa';
 import { portrait } from './art/portraits';
 import { academyScene, brokerScene, contractsScene, dockScene, eventArt, marketScene, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
 
@@ -1306,6 +1307,7 @@ function showTitle() {
       <button class="${last ? 'ghost' : 'primary'}" id="btn-start">새 항해 시작</button>
       ${filled ? `<button class="ghost" id="btn-load">불러오기 <small>저장된 항해 ${filled}/${SLOT_COUNT}</small></button>` : ''}
       <button class="ghost" id="btn-how">플레이 방법</button>
+      <span id="install-slot"></span>
     </div>
     <p class="fine">태양 근방부터 은하 중심과 반대편까지 실제 천체 75곳 · 네 문명의 주인공 9명 · 동료 40명 · 오리지널 프로토타입 · 저장 슬롯 ${SLOT_COUNT}개 (브라우저에 자동 저장)</p>
   </div>`;
@@ -1321,7 +1323,27 @@ function showTitle() {
   });
   $('#btn-load')?.addEventListener('click', () => showTitleSlots('load'));
   $('#btn-how').onclick = openHowTo;
+  renderInstall();
 }
+
+/** "앱으로 설치" on the title screen, when the browser allows it or on iOS. */
+function renderInstall() {
+  const slot = document.querySelector<HTMLElement>('#install-slot');
+  if (!slot) return;
+  const opt = installOption();
+  slot.innerHTML = opt ? `<button class="ghost" id="btn-install">앱으로 설치 <small>홈 화면에서 바로 열고, 오프라인에서도 항해</small></button>` : '';
+  slot.querySelector<HTMLButtonElement>('#btn-install')?.addEventListener('click', () => {
+    if (opt === 'prompt') void promptInstall();
+    else openModal(`<h2>앱으로 설치</h2>
+      <ol class="howto">
+        <li>Safari 아래(아이패드는 위)의 <b>공유</b> 버튼을 누른다.</li>
+        <li><b>홈 화면에 추가</b>를 고른다.</li>
+        <li>홈 화면의 <b>대우주항해시대</b> 아이콘으로 열면 전체 화면으로 실행된다.</li>
+      </ol>
+      <p class="hint">저장 기록은 이 기기의 앱 안에 따로 보관된다. 브라우저에서 하던 항해는 이어지지 않을 수 있다.</p>`);
+  });
+}
+onInstallChange(renderInstall);
 
 /** Start of a new voyage: pick one of the nine protagonists. */
 function showHeroSelect(pick: HeroId = 'voyager', slot = freeSlot() ?? 1) {
@@ -1367,6 +1389,7 @@ document.addEventListener('keydown', (e) => {
 // exposed for automated play-testing
 (window as unknown as { __aose: unknown }).__aose = { get state() { return S; }, map, lightYears, refresh, runBattle: (id: string) => runBattle(S, id), runFleet: (id: string) => runFleet(S, id), art: { eventArt, supplyScene, dockScene, contractsScene, marketScene, shipyardScene, academyScene, brokerScene, tavernScene, stationExterior, planetArt } };
 
+initPwa();
 refresh();
 showTitle();
 prewarmArt();
