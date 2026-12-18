@@ -93,6 +93,7 @@ $('#app').innerHTML = `
       <div class="panel" id="target"></div>
       <div class="panel" id="contracts"></div>
       <div class="panel" id="crew"></div>
+      <div class="panel tips" id="tips" aria-live="polite"></div>
     </aside>
   </main>
   <div class="panel mission-pop" id="leads" role="dialog" aria-label="미션" hidden></div>
@@ -397,8 +398,8 @@ function renderTarget() {
   renderDest();
   const id = map.selected;
   if (!id || id === S.system) {
-    $('#target').innerHTML = `<h3>항성도</h3><p class="hint">별을 누르면 정보와 도약 비용이 보입니다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있습니다.${deepRange(S) ? ` 심우주 도약 엔진으로는 41광년 바깥으로 ${ly1(deepRange(S))}광년까지 뛸 수 있습니다.` : ''}</p>
-      <p class="hint">마우스 휠이나 오른쪽 위 단추로 은하 전체까지 멀리 보거나, 별 하나의 항성계까지 가까이 볼 수 있습니다.</p>
+    $('#target').innerHTML = `<h3>항성도</h3>
+      <p class="meta">도약 거리 ${jumpRange(S)}광년${deepRange(S) ? ` · 심우주 ${ly1(deepRange(S))}광년` : ''}</p>
       <button class="ghost block" id="btn-peek">지금 있는 항성계 들여다보기</button>`;
     $('#btn-peek').onclick = () => map.focusSystem(S.system);
     return;
@@ -422,7 +423,7 @@ function renderTarget() {
 
 function renderContracts() {
   if (!S.contracts.length) {
-    $('#contracts').innerHTML = '<h3>맡은 의뢰</h3><p class="hint">정거장 의뢰 게시판에서 일을 맡을 수 있다.</p>';
+    $('#contracts').innerHTML = '<h3>맡은 의뢰</h3><p class="meta">맡은 의뢰가 없다.</p>';
     return;
   }
   $('#contracts').innerHTML = `<h3>맡은 의뢰</h3><ul class="contracts">${S.contracts.map((c) => {
@@ -456,7 +457,6 @@ function renderCrew() {
   const H = HEROES[S.hero];
   const captain = `<button class="crew-card" data-captain="1" style="--c:${H.color}">${face(H.id, H.name[0])}
     <div><b>${esc(H.name)} <small class="inline">(당신 · 함장)</small></b><small>${esc(H.race)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
-  const free = berths(S) - S.crew.length;
   $('#crew').innerHTML = `<h3>여명호 승무원 <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
     <div class="${compact ? 'crew-grid' : ''}">${aboardIds.map((id) => {
       const c = CREW[id];
@@ -466,14 +466,48 @@ function renderCrew() {
         ${crewTalk(S, id) ? '<span class="talk-dot">대화</span>' : ''}${compact ? '' : lvBadge(id)}
       </button>`;
     }).join('')}</div>
-    ${free > 0 ? `<p class="hint">빈 선실 ${free}칸. 정거장 주점에서 동료를 만날 수 있다.</p>` : '<p class="hint">선실이 꽉 찼다. 새 동료는 정거장에서 대기한다. 조선소에서 선실을 넓힐 수 있다.</p>'}
     <button class="ghost block" id="btn-roster">동료 명부 (${CREW_ORDER.filter((id) => hired(S, id)).length}/${CREW_ORDER.length})</button>`;
   $('#crew').querySelectorAll<HTMLButtonElement>('[data-crew]').forEach((b) => (b.onclick = () => openCrew(b.dataset.crew as CrewId)));
   $('#crew').querySelector<HTMLButtonElement>('[data-captain]')!.onclick = openCaptain;
   $('#btn-roster').onclick = () => openJournal('mates');
   if (S.fleet.length || maxEscorts(S)) {
-    $('#crew').insertAdjacentHTML('beforeend', `<h3 class="sub">호위 함대 <small>${S.fleet.length}/${maxEscorts(S)}척</small></h3>${S.fleet.map((e) => `<div class="escort-row"><b>${esc(e.name)}</b><small>${HULLS[e.cls].name}</small>${bar(e.hull, HULLS[e.cls].hull, 'hull')}</div>`).join('') || '<p class="hint">조선소에서 호위함을 들일 수 있다.</p>'}`);
+    $('#crew').insertAdjacentHTML('beforeend', `<h3 class="sub">호위 함대 <small>${S.fleet.length}/${maxEscorts(S)}척</small></h3>${S.fleet.map((e) => `<div class="escort-row"><b>${esc(e.name)}</b><small>${HULLS[e.cls].name}</small>${bar(e.hull, HULLS[e.cls].hull, 'hull')}</div>`).join('') || '<p class="meta">호위함이 없다.</p>'}`);
   }
+}
+
+// ───────────────────────────── tips (one box at the bottom of the side column)
+
+let tipAt = 0;
+let tipKey = '';
+
+/** Game tips for the current situation; shown one at a time with prev/next. */
+function tipList(): string[] {
+  const t: string[] = [];
+  t.push(`별을 누르면 정보와 도약 비용이 보인다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있다.${deepRange(S) ? ` 심우주 도약 엔진으로는 41광년 바깥으로 ${ly1(deepRange(S))}광년까지 뛸 수 있다.` : ''}`);
+  t.push('마우스 휠이나 오른쪽 위 단추로 은하 전체까지 멀리 보거나, 별 하나의 항성계까지 가까이 볼 수 있다.');
+  if (!S.contracts.length) t.push('정거장 의뢰 게시판에서 일을 맡을 수 있다. 맡은 의뢰를 누르면 그 별까지 항로가 잡힌다.');
+  const free = berths(S) - S.crew.length;
+  t.push(free > 0 ? `빈 선실이 ${free}칸 있다. 정거장 주점에서 새 동료를 만날 수 있다.` : '선실이 꽉 찼다. 새 동료는 정거장에서 대기한다. 조선소에서 선실을 넓힐 수 있다.');
+  if (maxEscorts(S) && !S.fleet.length) t.push('조선소에서 호위함을 들일 수 있다. 호위함은 함대전에서 함께 싸운다.');
+  return t;
+}
+
+function renderTips() {
+  const list = tipList();
+  const key = list.join('\n');
+  if (key !== tipKey) {
+    tipKey = key;
+    tipAt = Math.min(tipAt, list.length - 1);
+  }
+  const n = list.length;
+  $('#tips').innerHTML = `<div class="tips-head"><h3>게임 팁</h3><small>${tipAt + 1} / ${n}</small></div>
+    <p class="hint tip-text">${esc(list[tipAt])}</p>
+    <div class="tips-nav">
+      <button class="ghost" id="tip-prev" ${n < 2 ? 'disabled' : ''} aria-label="이전 팁">‹ 이전</button>
+      <button class="ghost" id="tip-next" ${n < 2 ? 'disabled' : ''} aria-label="다음 팁">다음 ›</button>
+    </div>`;
+  $('#tip-prev').onclick = () => { tipAt = (tipAt - 1 + n) % n; renderTips(); };
+  $('#tip-next').onclick = () => { tipAt = (tipAt + 1) % n; renderTips(); };
 }
 
 function refresh() {
@@ -485,6 +519,7 @@ function refresh() {
   renderTarget();
   renderContracts();
   renderCrew();
+  renderTips();
   if (view === 'station') renderStation();
   const news = $('#title').hidden === false ? [] : loreNews(S);
   if (news.length) {
