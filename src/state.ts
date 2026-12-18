@@ -135,6 +135,7 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
   const s: GameState = {
     version: 2,
     hero,
+    ship: SHIP_FITS[hero].ship,
     day: 1,
     system: SYSTEM_OF[h.startBody],
     body: h.startBody,
@@ -222,6 +223,8 @@ function upgradeSave(s: GameState): GameState | null {
     s.jobs ??= {};
     // saves from before the protagonists: the original captain
     s.hero ??= 'voyager';
+    // saves from before every captain had a ship of their own: they kept 여명호
+    s.ship ??= '여명호';
     // saves from before the other civilizations
     s.rep.numa ??= 0;
     s.rep.arsel ??= 0;

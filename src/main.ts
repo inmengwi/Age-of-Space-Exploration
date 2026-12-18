@@ -2,7 +2,7 @@ import './style.css';
 import type { Body, Contract, CrewId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
 import { CREW, CREW_ORDER, FLAG_PERKS, PERK_TEXT, WHOLE_PERKS } from './data/crew';
 import { HEROES, HERO_ORDER, isHero } from './data/heroes';
-import { SHIP_FITS } from './data/ships';
+import { SHIP_FITS, setShipName, shipText } from './data/ships';
 import type { HeroId } from './types';
 import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
 import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from './data/stars';
@@ -44,7 +44,7 @@ let view: 'map' | 'station' = 'map';
 let busy = false;
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (t: string) => shipText(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const paras = (t: string) => t.split('\n').map((l) => `<p>${esc(l) || '&nbsp;'}</p>`).join('');
 const ly1 = (n: number) => (n >= 100 ? Math.round(n).toLocaleString('ko-KR') : n.toFixed(1));
 const regionName = (sys: string) => REGIONS[regionOf(sys) as RegionId]?.name ?? '';
@@ -458,7 +458,7 @@ function renderCrew() {
   const H = HEROES[S.hero];
   const captain = `<button class="crew-card" data-captain="1" style="--c:${H.color}">${face(H.id, H.name[0])}
     <div><b>${esc(H.name)} <small class="inline">(당신 · 함장)</small></b><small>${esc(H.race)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
-  $('#crew').innerHTML = `<h3>여명호 승무원 <small class="inline">${esc(shipFit(S).name)}</small> <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
+  $('#crew').innerHTML = `<h3>${esc(S.ship)} 승무원 <small class="inline">${esc(shipFit(S).name)}</small> <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
     <div class="${compact ? 'crew-grid' : ''}">${aboardIds.map((id) => {
       const c = CREW[id];
       return `<button class="crew-card${compact ? ' compact' : ''}" data-crew="${id}" style="--c:${c.color}" title="${esc(`${c.name} · ${c.role} · ${c.perk}`)}">
@@ -1317,7 +1317,7 @@ function openEnding() {
     ${art(eventArt('echo_finale', '에코'), 'wide')}
     <p class="kicker">1장 「에코의 항로」 완료</p>
     <h2>${opened ? '문이 열렸다' : '대답은 아직'}</h2>
-    <p>${opened ? '당신의 대답에 고리가 응답했고, 은하의 항로도가 열렸다. 대우주항해시대의 첫 페이지에 여명호의 이름이 적혔다.' : '고리는 열리지 않았지만, 저 너머에서 누군가 듣고 있다는 것을 알았다. 노래와 문법을 모두 갖춘다면 다른 결말을 볼 수 있을지도 모른다.'}</p>
+    <p>${opened ? '당신의 대답에 고리가 응답했고, 은하의 항로도가 열렸다. 대우주항해시대의 첫 페이지에 ' + esc(S.ship) + '의 이름이 적혔다.' : '고리는 열리지 않았지만, 저 너머에서 누군가 듣고 있다는 것을 알았다. 노래와 문법을 모두 갖춘다면 다른 결말을 볼 수 있을지도 모른다.'}</p>
     <div class="ending-stats"><div><b>${S.day}</b><small>항해 일수</small></div><div><b>${S.visited.length}</b><small>방문한 별</small></div><div><b>${S.surveyed.length}</b><small>탐사한 천체</small></div><div><b>${S.fame}</b><small>명성</small></div></div>
     <ul class="ending-crew">${CREW_ORDER.filter((id) => aboard(S, id)).map((id) => `<li style="--c:${CREW[id].color}">${face(id, CREW[id].portrait)}${CREW[id].name} ${trustPips(trust(S, id))}</li>`).join('')}</ul>
     <p class="hint">항해는 계속된다. 고급 조선소에서 심우주 도약 엔진을 달면 41광년 바깥, 은하 전체로 나갈 수 있다. 은하 곳곳에서 새 동료들이 기다린다.</p>
@@ -1350,6 +1350,7 @@ function openHeroEnding() {
 
 function startNew(hero: HeroId, slot: number) {
   S = newGame(hero);
+  setShipName(S.ship);
   view = 'map';
   map.selected = null;
   inGame = true;
@@ -1362,6 +1363,7 @@ function startNew(hero: HeroId, slot: number) {
 
 function continueGame(saved: GameState) {
   S = saved;
+  setShipName(S.ship);
   view = 'map';
   map.selected = null;
   inGame = true;
@@ -1447,7 +1449,7 @@ function showHeroSelect(pick: HeroId = 'voyager', slot = freeSlot() ?? 1) {
         <p class="hint"><b>${esc(H.race)}</b>: ${esc(H.raceDesc)}</p>
         <p class="hint"><b>성격</b>: ${esc(H.personality)}</p>
         <p class="hint"><b>시작</b>: ${esc(H.startText)}</p>
-        <p class="hint"><b>여명호 · ${esc(SHIP_FITS[H.id].name)}</b> (선실 ${SHIP_FITS[H.id].berths}): ${esc(SHIP_FITS[H.id].desc)}</p>
+        <p class="hint"><b>${SHIP_FITS[H.id].ship} · ${esc(SHIP_FITS[H.id].name)}</b> (선실 ${SHIP_FITS[H.id].berths}): ${esc(SHIP_FITS[H.id].desc)}</p>
         <p class="hint"><b>타고난 재능</b>: ${esc(H.perks.map((p) => PERK_TEXT[p.kind](p.value)).join(', '))}</p>
         <p class="hint"><b>메인 이야기</b>: 「${esc(H.arcTitle)}」 · 고르지 않은 ${HERO_ORDER.length - 1}명의 주인공은 항로에서 만나는 인물로 등장한다.</p>
       </div>

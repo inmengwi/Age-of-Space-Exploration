@@ -1,5 +1,6 @@
 // The battle screen: draws the grid, takes the player's orders and animates what the engine reports.
 import type { GameState } from '../types';
+import { shipText } from '../data/ships';
 import {
   type Battle, type Ev, type Unit, aiAct, alive, attack, autoBattle, canEscape, dist, endAllyPhase, escape, foesInRange, forecast,
   isCover, moveRange, moveUnit, objectiveText, skillTargets, tile, undoMove, unitAt, useSkill, wait,
@@ -22,7 +23,7 @@ export function runBattle(S: GameState, id: string, opts: BattleOpts = {}): Prom
   });
 }
 
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (t: string) => shipText(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const key = (x: number, y: number) => `${x},${y}`;
 
@@ -100,7 +101,7 @@ class BattleScreen {
       <h2>${esc(s.title)}</h2>
       <p>${esc(s.intro)}</p>
       <p class="bt-obj">${esc(objectiveText(this.b))}</p>
-      <div class="bt-sides"><div><h3>여명호</h3><ul class="bt-roster">${this.roster('ally')}</ul></div>
+      <div class="bt-sides"><div><h3>${esc('여명호')}</h3><ul class="bt-roster">${this.roster('ally')}</ul></div>
         <div><h3>적</h3><ul class="bt-roster">${this.roster('enemy')}</ul></div></div>
       <div class="bt-intro-btns">
         <button class="primary" id="bt-go">직접 지휘하기</button>
@@ -141,7 +142,7 @@ class BattleScreen {
     box.innerHTML = `<div class="bt-result-card">
       <p class="kicker">${esc(this.b.spec.title)} · ${this.b.turn}턴</p>
       <h2>${title}</h2>
-      <p>${line}</p>
+      <p>${esc(line)}</p>
       ${notes.length ? `<div class="notes">${notes.map((n) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
       <ul class="bt-growth">${growth}</ul>
       <button class="primary block" id="bt-close">계속</button>
