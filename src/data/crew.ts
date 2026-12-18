@@ -26,11 +26,12 @@ export const PERK_TEXT: Record<PerkKind, (v: number) => string> = {
   gunnery: (v) => `함대전 명중 +${v}`,
   evasion: (v) => `함대전 회피 +${v}`,
   trust: () => '굶주림·조난에도 동료들의 신뢰가 흔들리지 않는다',
+  labor: (v) => `정거장 부두 일감 +${v}교대 · 품삯 +20%`,
 };
 const pct = (v: number) => Math.round(v * 100);
 
 /** Perks that count whole steps (days, cells, hull points…): a bond adds half again, rounded up. */
-export const WHOLE_PERKS = new Set<PerkKind>(['surveyDays', 'fame', 'gear', 'mend', 'tank', 'cargo', 'gunnery', 'evasion']);
+export const WHOLE_PERKS = new Set<PerkKind>(['surveyDays', 'fame', 'gear', 'mend', 'tank', 'cargo', 'gunnery', 'evasion', 'labor']);
 /** On/off perks: a bond changes nothing. */
 export const FLAG_PERKS = new Set<PerkKind>(['story', 'trust']);
 

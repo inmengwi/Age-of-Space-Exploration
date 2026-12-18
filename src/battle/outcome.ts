@@ -1,7 +1,7 @@
 // Connects battles to the voyage: who fights, how strong the enemy is, and what winning or losing costs.
 import { BATTLES } from '../data/battles';
 import { FACTIONS, GOODS } from '../data/economy';
-import { addLog, apply, lvOf, perk, squadOf } from '../state';
+import { addLog, apply, count, lvOf, perk, squadOf } from '../state';
 import type { GameState, GoodId, UnitKey } from '../types';
 import { type Battle, type PartyMember, createBattle } from './engine';
 import { CLASSES, MAX_LEVEL, XP_PER_LEVEL } from './units';
@@ -32,6 +32,7 @@ export function settleBattle(s: GameState, b: Battle): Outcome {
   const win = b.result === 'win';
   const spec = b.spec;
   const notes: string[] = [];
+  if (win) count(s, 'wins');
   if (win) notes.push(...apply(s, spec.reward));
   else {
     const p = spec.penalty;

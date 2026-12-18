@@ -139,7 +139,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     color: '#8fe9ff', startBody: 'luna',
     start: { res: { credits: 600, food: 40 }, up: { sensor: 1, hull: 1 } },
     startText: '루나 정거장에서 출발 · 크레딧 600 · 탐지기·선체 개조 · 함장은 식량을 먹지 않는다',
-    perks: [{ kind: 'mend', value: 3 }, { kind: 'surveyDays', value: 1 }],
+    perks: [{ kind: 'mend', value: 3 }, { kind: 'labor', value: 2 }],
     noFood: true,
     arc: [
       step('에리다니 연구소에서 봉인된 기억을 열어 본다.', 'epseri_belt', { flag: 'h_android_2' }),

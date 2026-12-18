@@ -148,7 +148,7 @@ export interface StarSystem {
 
 export type PerkKind =
   | 'range' | 'fuel' | 'skim' | 'survey' | 'story' | 'trade' | 'repair' | 'food' | 'surveyDays' | 'contract' | 'deep'
-  | 'flare' | 'fame' | 'broker' | 'shipyard' | 'gear' | 'xp' | 'mend' | 'tank' | 'cargo' | 'gunnery' | 'evasion' | 'trust';
+  | 'flare' | 'fame' | 'broker' | 'shipyard' | 'gear' | 'xp' | 'mend' | 'tank' | 'cargo' | 'gunnery' | 'evasion' | 'trust' | 'labor';
 
 export interface Perk {
   kind: PerkKind;
@@ -237,4 +237,8 @@ export interface GameState {
   market: Record<string, number>;
   /** Dock work left at each station and the day it was counted. */
   jobs: Record<string, { left: number; day: number }>;
+  /** Running counts of how the captain has played (data/styles TallyId): trade profit, shifts worked, battles won… */
+  tally: Partial<Record<string, number>>;
+  /** Average price paid per unit of each good in the hold (for trade profit). */
+  basis: Partial<Record<GoodId, number>>;
 }

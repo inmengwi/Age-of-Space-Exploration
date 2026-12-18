@@ -14,6 +14,7 @@ import { ALIEN_SCENES } from './data/alienstory';
 import { LORE, anyOf, type LoreEntry } from './data/lore';
 import { HEROES, type HeroStep } from './data/heroes';
 import { HERO_SCENES } from './data/herostory';
+import { GATED, METERS, STYLES, type MeterId, type TallyId } from './data/styles';
 
 export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
@@ -166,6 +167,8 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
     wagesOwed: 0,
     market: {},
     jobs: {},
+    tally: {},
+    basis: {},
   };
   for (const [k, v] of Object.entries(h.start.res ?? {}) as [ResourceId, number][]) s.res[k] = v;
   for (const [k, v] of Object.entries(h.start.up ?? {}) as [UpgradeId, number][]) s.up[k] = v;
@@ -174,6 +177,7 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
   // captains of the other civilizations have never been to the Sun
   if (h.alien) s.visited = [s.system];
   s.res.hull = caps(s).hull;
+  styleStart(s);
   return s;
 }
 
@@ -221,6 +225,9 @@ function upgradeSave(s: GameState): GameState | null {
     s.wagesOwed ??= 0;
     s.market ??= {};
     s.jobs ??= {};
+    // saves from before the ways of play
+    s.tally ??= {};
+    s.basis ??= {};
     // saves from before the protagonists: the original captain
     s.hero ??= 'voyager';
     // saves from before every captain had a ship of their own: they kept 여명호
@@ -599,6 +606,7 @@ export function jump(s: GameState, to: string, rnd = Math.random): string[] {
   const c = jumpCost(s, to);
   const out: string[] = [];
   s.res.fuel -= c.fuel;
+  count(s, 'ly', Math.round(c.ly * 10) / 10);
   passDays(s, c.days, out, c.deep ? HIBERNATE : 1);
   s.system = to;
   s.body = null;
@@ -675,6 +683,7 @@ export function skim(s: GameState, bodyId: string, rnd = Math.random): string[] 
   s.body = bodyId;
   const before = s.res.fuel;
   s.res.fuel = Math.min(caps(s).fuel, s.res.fuel + skimAmount(s, body));
+  count(s, 'skim', s.res.fuel - before);
   out.push(`연료 +${s.res.fuel - before}`);
   if (body.skim === 'gas' && s.up.hull === 0 && rnd() < 0.25) {
     s.res.hull = Math.max(0, s.res.hull - 5);
@@ -784,6 +793,7 @@ export function trade(s: GameState, station: string, good: GoodId, n: number): s
       const p = price(s, station, good, edge);
       if (p === undefined || !forSale(station, good) || s.res.credits < p || cargoFree(s) < 1) break;
       s.res.credits -= p;
+      s.basis[good] = ((s.basis[good] ?? 0) * s.cargo[good] + p) / (s.cargo[good] + 1);
       s.cargo[good]++;
       money -= p;
       s.market[`${station}:${good}`] = (s.market[`${station}:${good}`] ?? 0) + 1;
@@ -791,7 +801,11 @@ export function trade(s: GameState, station: string, good: GoodId, n: number): s
       const p = sellPrice(s, station, good, edge);
       if (p === undefined || s.cargo[good] < 1) break;
       s.res.credits += p;
+      // the ledger counts what was gained over what was paid (finds and gifts cost nothing)
+      const gain = p - (s.basis[good] ?? 0);
+      if (gain > 0) { count(s, 'profit', Math.round(gain)); count(s, 'haul'); }
       s.cargo[good]--;
+      if (!s.cargo[good]) delete s.basis[good];
       money += p;
       s.market[`${station}:${good}`] = (s.market[`${station}:${good}`] ?? 0) - 1;
     }
@@ -912,7 +926,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
         title: `호송: 화물선 → ${BODY_BY_ID[to].station!.name}`,
         reward: Math.round(220 + ly * 75 + s.fame * 3), deadline: s.day + Math.round(12 + ly * 2.5),
       });
-    } else if (roll > 0.86 && hideouts.length) {
+    } else if (roll > (STYLES[s.hero]?.meters.includes('wins') ? 0.7 : 0.86) && hideouts.length) {
       const sys = hideouts[Math.floor(r() * hideouts.length)];
       const ly = pay(sys);
       const name = BOUNTY_NAMES[Math.floor(r() * BOUNTY_NAMES.length)];
@@ -977,6 +991,7 @@ function payContract(s: GameState, c: Contract): string[] {
   s.res.credits += reward;
   s.rep[c.faction] += 1;
   s.fame += 1;
+  count(s, 'contracts');
   addLog(s, `의뢰 완료: ${c.title} (+${reward})`);
   return [`의뢰 완료 +${reward}`, `${FACTIONS[c.faction].name} 평판 +1`];
 }
@@ -1001,6 +1016,7 @@ export function sellData(s: GameState, broker = false): number {
   s.res.credits += v;
   if (!broker) s.rep.mars += Math.max(1, Math.floor(v / 300));
   s.dataUnsold = 0;
+  count(s, 'data', v);
   spendHours(s, HOURS.data);
   addLog(s, broker ? `자료 중개상에게 탐사 자료를 넘기고 ${v} 크레딧을 받았다.` : `학회에 탐사 자료를 넘기고 ${v} 크레딧을 받았다.`);
   return v;
@@ -1011,12 +1027,13 @@ export const ODD_JOB = { shifts: 3, regen: 2, pay: 55 };
 /** Shifts of dock work open now at a station (one more every `regen` days, up to `shifts`). */
 export function jobsLeft(s: GameState, station: string): number {
   const j = s.jobs[station];
-  if (!j) return ODD_JOB.shifts;
-  return Math.min(ODD_JOB.shifts, j.left + Math.floor((s.day - j.day) / ODD_JOB.regen));
+  const max = ODD_JOB.shifts + perk(s, 'labor');
+  if (!j) return max;
+  return Math.min(max, j.left + Math.floor((s.day - j.day) / ODD_JOB.regen));
 }
 export function jobPay(s: GameState, station: string): number {
   const eco = BODY_BY_ID[station].station!.economy;
-  return Math.round(ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) + Math.min(40, s.fame * 0.2));
+  return Math.round((ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) + Math.min(40, s.fame * 0.2)) * (perk(s, 'labor') ? 1.2 : 1));
 }
 /** A shift of dock work. With no work left the captain waits a day for some. */
 export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[] {
@@ -1028,6 +1045,7 @@ export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[
   }
   const pay = jobPay(s, station);
   s.res.credits += pay;
+  count(s, 'shifts');
   const out = spendHours(s, HOURS.shift);
   out.unshift(`크레딧 +${pay}`, `${HOURS.shift}시간 일했다`);
   // the count restarts from the day the shift ended
@@ -1038,7 +1056,8 @@ export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[
 // ───────────────────────────── scene selection
 
 const isOnce = (sc: Scene) => sc.once ?? sc.trigger !== 'travel';
-export const sceneAvailable = (s: GameState, sc: Scene, ctx?: TravelCtx) => !(isOnce(sc) && s.scenesDone.includes(sc.id)) && check(s, sc.cond, ctx);
+export const sceneAvailable = (s: GameState, sc: Scene, ctx?: TravelCtx) =>
+  !(isOnce(sc) && s.scenesDone.includes(sc.id)) && check(s, sc.cond, ctx) && !heldBack(s, sc.id);
 const byPriority = (a: Scene, b: Scene) => (b.priority ?? 0) - (a.priority ?? 0);
 
 export const arrivalScenes = (s: GameState) =>
@@ -1247,4 +1266,168 @@ export function heroEnding(s: GameState) {
   const h = HEROES[s.hero];
   const id = Object.keys(h.endings).find((k) => has(s, k));
   return id ? { id, ...h.endings[id] } : undefined;
+}
+
+// ───────────────────────────── the protagonist's way of play (data/styles)
+
+/** Adds to a running count of how the captain plays. */
+export function count(s: GameState, id: TallyId, n = 1): void {
+  s.tally[id] = Math.round(((s.tally[id] ?? 0) + n) * 10) / 10;
+}
+
+const ALLY_REP = 5;
+/** Current value of a meter a hero's step can wait on. */
+export function meter(s: GameState, id: MeterId): number {
+  switch (id) {
+    case 'visited': return s.visited.length;
+    case 'surveys': return s.surveyed.length;
+    case 'crew': return CREW_ORDER.filter((c) => !CREW[c].core && hired(s, c)).length;
+    case 'allies': return (Object.keys(s.rep) as FactionId[]).filter((f) => f !== 'pirate' && (s.rep[f] ?? 0) >= ALLY_REP).length;
+    default: return Math.floor(s.tally[id] ?? 0);
+  }
+}
+
+export interface NeedRow { id: MeterId; label: string; unit: string; have: number; want: number; ok: boolean }
+/** What a step of the captain's story still waits on (empty when it waits on nothing). */
+export function stepNeeds(s: GameState, index: number): { rows: NeedRow[]; why: string; ok: boolean } {
+  const st = STYLES[s.hero]?.steps[index];
+  if (!st) return { rows: [], why: '', ok: true };
+  const rows = (Object.entries(st.need) as [MeterId, number][]).map(([id, want]) => {
+    const have = meter(s, id);
+    return { id, label: METERS[id].label, unit: METERS[id].unit, have, want, ok: have >= want };
+  });
+  return { rows, why: st.why, ok: rows.every((r) => r.ok) };
+}
+
+/** A step of the captain's own story whose scene waits until the captain has played their way enough. */
+export function heldBack(s: GameState, sceneId: string): boolean {
+  const g = GATED[sceneId];
+  return !!g && g[0] === s.hero && !stepNeeds(s, g[1]).ok;
+}
+
+/** The open step's index and what it waits on, when it waits on something. */
+export function nextNeeds(s: GameState) {
+  const pr = heroProgress(s);
+  if (!pr.next) return undefined;
+  const i = pr.steps.indexOf(pr.next as (typeof pr.steps)[number]);
+  const n = stepNeeds(s, i);
+  return n.rows.length ? { index: i, ...n } : undefined;
+}
+
+/** A first taste of the hero's way of play: something to sell, a contract in hand, a tank to fill (STYLES[].starter). */
+function styleStart(s: GameState): void {
+  const load = (g: GoodId, n: number) => {
+    s.cargo[g] += n;
+    s.basis[g] = price(undefined, s.body!, g, 0, 1) ?? GOODS[g].base;
+  };
+  const st = BODY_BY_ID[s.body!].station!;
+  switch (s.hero) {
+    case 'empire': load('perchlorate', 6); break;
+    case 'clan': load('gravsteel', 8); break;
+    case 'nomad': s.res.fuel = Math.round(caps(s).fuel / 2); break;
+    case 'union':
+      s.contracts.push({ id: `c${s.seq++}`, kind: 'passenger', from: s.body!, to: 'luna', faction: st.faction, title: '승객 수송 → 루나 정거장 (약속호 후손 대표단)', reward: 300, deadline: 45 });
+      break;
+    case 'freeport':
+      s.contracts.push({ id: `c${s.seq++}`, kind: 'bounty', from: s.body!, system: 'wolf359', faction: st.faction, title: '현상금: 해적 두목 「녹슨 닻」 (울프 359)', reward: 450, deadline: 70 });
+      break;
+  }
+}
+
+/** The best trade run from a station right now: good, where to sell it and the gain per unit. */
+export function bestTrade(s: GameState, from: string): { good: GoodId; to: string; gain: number } | undefined {
+  let best: { good: GoodId; to: string; gain: number } | undefined;
+  const here = SYSTEM_OF[from];
+  for (const g of GOOD_ORDER) {
+    if (!forSale(from, g) || GOODS[g].perishable) continue;
+    const p = price(s, from, g, perk(s, 'trade'));
+    if (p === undefined) continue;
+    for (const to of STATIONS) {
+      if (to === from || regionOf(SYSTEM_OF[to]) !== regionOf(here)) continue;
+      if (SYSTEM_OF[to] !== s.system && !routeTo(s, SYSTEM_OF[to])) continue;
+      const sp = sellPrice(s, to, g, perk(s, 'trade'));
+      if (sp === undefined) continue;
+      const gain = sp - p;
+      // nearer markets win small differences
+      if (gain > 0 && (!best || gain / (1 + lightYears(here, SYSTEM_OF[to]) / 10) > best.gain / (1 + lightYears(here, SYSTEM_OF[best.to]) / 10))) best = { good: g, to, gain };
+    }
+  }
+  return best;
+}
+
+/** One concrete thing to do next for the hero's way of play, with the place it points at. */
+export function styleHint(s: GameState): { text: string; at?: string } | undefined {
+  const nn = nextNeeds(s);
+  if (!nn || nn.ok) return undefined;
+  const want = nn.rows.find((r) => !r.ok)!.id;
+  const nearest = <T extends string>(ids: T[], sys: (id: T) => string) =>
+    ids.filter((id) => sys(id) === s.system || routeTo(s, sys(id))).sort((a, b) => lightYears(s.system, sys(a)) - lightYears(s.system, sys(b)))[0];
+  const stName = (b: string) => BODY_BY_ID[b].station!.name;
+  const docked = s.body && BODY_BY_ID[s.body]?.station ? s.body : undefined;
+  switch (want) {
+    case 'profit': case 'haul': {
+      const held = GOOD_ORDER.filter((g) => s.cargo[g] > 0 && g !== 'relic');
+      if (held.length) {
+        const g = held[0];
+        const to = nearest(STATIONS.filter((x) => (sellPrice(s, x, g) ?? 0) > (s.basis[g] ?? 0) && x !== docked), (x) => SYSTEM_OF[x]);
+        if (to) return { text: `싣고 있는 ${GOODS[g].name}을(를) ${stName(to)}에 팔면 칸당 약 +${(sellPrice(s, to, g, perk(s, 'trade')) ?? 0) - Math.round(s.basis[g] ?? 0)} 남는다.`, at: to };
+      }
+      const from = docked ?? s.lastStation;
+      const bt = bestTrade(s, from);
+      if (bt) return { text: `${stName(from)} 교역소에서 ${GOODS[bt.good].name}을(를) 사서 ${stName(bt.to)}에 팔면 지금 시세로 칸당 약 +${bt.gain}.`, at: bt.to };
+      return { text: '정거장 교역소에서 「특산」을 사서 그 물건을 「수요」로 사 주는 곳에 팔자.' };
+    }
+    case 'contracts': case 'allies': {
+      const c = s.contracts.find((x) => x.to || x.system || x.body);
+      if (c) return { text: `맡은 의뢰 「${c.title}」를 끝내자.`, at: c.to ?? c.system ?? c.body };
+      if (want === 'allies') {
+        const f = (['earth', 'mars', 'jupiter', 'nomad', 'numa', 'arsel', 'silen'] as FactionId[]).filter((x) => (s.rep[x] ?? 0) < 5).sort((a, b) => (s.rep[b] ?? 0) - (s.rep[a] ?? 0))[0];
+        const at = f ? nearest(STATIONS.filter((x) => BODY_BY_ID[x].station!.faction === f && BODY_BY_ID[x].station!.services.includes('contracts')), (x) => SYSTEM_OF[x]) : undefined;
+        if (f && at) return { text: `${FACTIONS[f].name} 평판이 ${s.rep[f] ?? 0}. ${stName(at)}에서 의뢰를 맡으면 5에 가까워진다.`, at };
+      }
+      const at = docked && BODY_BY_ID[docked].station!.services.includes('contracts') ? docked : nearest(STATIONS.filter((x) => BODY_BY_ID[x].station!.services.includes('contracts')), (x) => SYSTEM_OF[x]);
+      return { text: '정거장 「의뢰 게시판」에서 의뢰를 맡아 기한 안에 끝내자.', at };
+    }
+    case 'shifts': {
+      if (docked && jobsLeft(s, docked) > 0) return { text: `지금 이 정거장 「부두 일거리」에 일감이 ${jobsLeft(s, docked)}교대 남아 있다.` };
+      const at = nearest(STATIONS.filter((x) => regionOf(SYSTEM_OF[x]) === regionOf(s.system) && x !== docked && jobsLeft(s, x) > 0), (x) => SYSTEM_OF[x]);
+      return { text: at ? `${stName(at)}에 일감이 남아 있다. 들러서 「부두 일거리」로 일하자.` : '일감은 이틀마다 하나씩 다시 생긴다.', at };
+    }
+    case 'crew': {
+      const at = nearest(STATIONS.filter((x) => CREW_ORDER.some((c) => CREW[c].home === x && !hired(s, c))), (x) => SYSTEM_OF[x]);
+      return { text: at ? `${stName(at)} 술집에 동료가 될 만한 사람이 있다. 술집에서 만나 보자.` : '정거장 술집에서 새 동료를 만나 보자.', at };
+    }
+    case 'skim': {
+      const here = SYSTEM_BY_ID[s.system].bodies.find((b) => b.skim);
+      if (here) return { text: `이 항성계의 ${here.name}에서 연료를 채집할 수 있다. (탱크가 빌수록 많이 걷힌다)`, at: here.id };
+      const sys = nearest(SYSTEMS.filter((x) => x.bodies.some((b) => b.skim)).map((x) => x.id), (x) => x);
+      const b = sys ? SYSTEM_BY_ID[sys].bodies.find((x) => x.skim)! : undefined;
+      return { text: b ? `가장 가까운 채집지: ${SYSTEM_BY_ID[sys!].name}의 ${b.name}.` : '가스 행성이나 얼음 천체가 있는 항성계를 찾자.', at: b?.id };
+    }
+    case 'wins': {
+      const c = s.contracts.find((x) => x.kind === 'bounty' || x.kind === 'escort');
+      if (c) return { text: `맡은 「${c.title}」. ${c.kind === 'bounty' ? '그 항성계로 도약하면 은신처를 습격할 수 있다.' : '호송 중 습격을 막아 내자.'}${c.system && !routeTo(s, c.system) && c.system !== s.system ? ' (도약 엔진을 올려야 닿는다)' : ''}`, at: c.system ?? c.to };
+      const at = docked && BODY_BY_ID[docked].station!.services.includes('contracts') ? docked : nearest(STATIONS.filter((x) => BODY_BY_ID[x].station!.services.includes('contracts')), (x) => SYSTEM_OF[x]);
+      return { text: '「의뢰 게시판」에서 현상금이나 호송 의뢰를 맡자.', at };
+    }
+    case 'surveys': case 'data': {
+      if (want === 'data' && s.dataUnsold > 0) {
+        const at = nearest(STATIONS.filter((x) => BODY_BY_ID[x].station!.services.includes('academy')), (x) => SYSTEM_OF[x]);
+        return { text: `팔지 않은 자료 ${s.dataUnsold}크레딧어치. ${at ? `${stName(at)} 학회에 넘기자.` : '학회나 자료 중개상에 넘기자.'}`, at };
+      }
+      const here = SYSTEM_BY_ID[s.system].bodies.find((b) => !b.station && !s.surveyed.includes(b.id));
+      if (here) return { text: `이 항성계의 ${here.name}을(를) 아직 탐사하지 않았다.`, at: here.id };
+      const sys = nearest(SYSTEMS.filter((x) => regionOf(x.id) === regionOf(s.system) && x.bodies.some((b) => !b.station && !s.surveyed.includes(b.id))).map((x) => x.id), (x) => x);
+      return { text: sys ? `${SYSTEM_BY_ID[sys].name}에 아직 탐사하지 않은 천체가 있다.` : '탐사하지 않은 천체를 찾아 더 멀리 가자.', at: sys };
+    }
+    case 'visited': {
+      const sys = nearest(SYSTEMS.filter((x) => !s.visited.includes(x.id) && x.id !== 'trappist1').map((x) => x.id), (x) => x);
+      return { text: sys ? `가장 가까운 미지의 별: ${SYSTEM_BY_ID[sys].name}.` : '도약 엔진을 올리면 새 별에 닿는다.', at: sys };
+    }
+    case 'ly': {
+      const far = SYSTEMS.filter((x) => x.id !== s.system && regionOf(x.id) === regionOf(s.system) && inRange(s, x.id)).sort((a, b) => lightYears(s.system, b.id) - lightYears(s.system, a.id))[0];
+      return { text: far ? `지금 닿는 가장 먼 별: ${far.name} (${lightYears(s.system, far.id).toFixed(1)}광년).` : '연료를 채워 멀리 도약하자.', at: far?.id };
+    }
+  }
+  return undefined;
 }

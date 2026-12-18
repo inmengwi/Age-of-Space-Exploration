@@ -910,6 +910,20 @@ button.link, .roster-btn { clip-path: none; }
 .hero-next small { display: block; color: var(--accent); font-family: var(--mono, monospace); font-size: 11px; }
 .hero-next.done { color: var(--accent2); }
 .hero-steps { display: flex; gap: 4px; margin-top: 6px; }
+.hero-style { font-size: 11px; color: var(--muted); margin: 0; }
+.hero-style b { color: var(--c); }
+.hero-need { margin: 6px 0 4px; padding: 6px 8px; background: rgba(140, 170, 230, 0.07); border: 1px dashed rgba(140, 170, 230, 0.3); }
+.hero-need .why { font-size: 12px; line-height: 1.5; margin: 0 0 6px; color: var(--text, #dfe8ff); }
+.hero-need .how { font-size: 11px; color: var(--muted); margin: 4px 0 0; }
+.hero-need.small { margin: 4px 0 2px; padding: 4px 6px; }
+.need { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; margin-bottom: 4px; }
+.need .nv { font-family: var(--mono, monospace); color: var(--accent); }
+.need .bar { grid-column: 1 / -1; height: 4px; background: rgba(140, 170, 230, 0.18); display: block; }
+.need .bar i { display: block; height: 100%; background: var(--c, var(--accent)); }
+.need.ok .nl { color: var(--accent2); }
+.hero-style-pick { border-left: 3px solid var(--c); padding: 4px 0 4px 8px; font-size: 13px; line-height: 1.55; }
+.hero-style-pick small { display: block; color: var(--muted); }
+.hero-card .style-tag { display: block; font-style: normal; font-size: 10px; color: var(--c); opacity: 0.9; margin-top: 2px; }
 .hero-steps i { flex: 1; height: 4px; background: rgba(140, 170, 230, 0.18); }
 .hero-steps i.ok { background: var(--c); }
 .hero-steps i.now { background: linear-gradient(90deg, var(--c), rgba(140, 170, 230, 0.18)); animation: pulse 1.6s ease-in-out infinite; }
@@ -1178,3 +1192,9 @@ button.goal-hit:hover:not(:disabled) { background: rgba(94, 231, 255, 0.07); }
   .map-left > button.map-btn { min-height: 44px; }
   .sys-pop, .dest-list { left: 8px; top: 112px; bottom: 8px; width: calc(100% - 16px); }
 }
+
+/* the hero's way of play: hints and badges */
+.style-hint { display: block; width: 100%; text-align: left; margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--accent2); }
+button.style-hint { background: rgba(255, 196, 107, 0.08); border: 1px solid rgba(255, 196, 107, 0.35); padding: 6px 8px; }
+.style-mark { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 11px; font-weight: normal; color: #1a1205; background: var(--accent2, #ffc46b); vertical-align: middle; }
+.style-tip { font-size: 12px; color: var(--accent2); margin: 4px 0 6px; }
