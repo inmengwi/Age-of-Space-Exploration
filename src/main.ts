@@ -127,7 +127,11 @@ function setPop(which: 'dest' | 'system' | null) {
   if (which === 'system') renderSystem();
 }
 $('#map').addEventListener('pointerdown', () => setPop(null));
-$('#btn-dock-back').onclick = () => showStation();
+$('#btn-dock-back').onclick = async () => {
+  if (busy) return;
+  await pendingDock();
+  showStation();
+};
 $('#btn-dest').onclick = () => setPop($('#dest').hidden ? 'dest' : null);
 $('#btn-sys').onclick = () => setPop($('#system').hidden ? 'system' : null);
 map.onSelect = () => renderTarget();
@@ -754,13 +758,31 @@ async function doMove(body: string) {
   if (BODY_BY_ID[body].station) await enterStation();
 }
 
-/** At the place where the hero's next step waits, but the captain has not yet played their way enough: say why. */
+/** At the place where the hero's next step waits, but the captain has not yet played their way enough: say why,
+ *  in person when someone there turns the captain away, and point at one thing to do next. */
 async function storyWaits(place: string) {
   const next = heroProgress(S).next;
   const nn = nextNeeds(S);
   if (!next || !nn || nn.ok || next.where !== place) return;
-  const left = nn.rows.filter((r) => !r.ok).map((r) => `${r.label} ${num(r.have)}/${num(r.want)}${r.unit}`).join(', ');
-  await notice(`주인공의 길 · 아직 때가 아니다`, `${nn.why}\n\n${STYLES[S.hero].name}: ${left}\n${nn.rows.filter((r) => !r.ok).map((r) => METERS[r.id].how).join(' · ')}`);
+  const bad = nn.rows.filter((r) => !r.ok);
+  const left = bad.map((r) => `${r.label} ${num(r.have)}/${num(r.want)}${r.unit}`).join(', ');
+  const hint = styleHint(S);
+  const info = `${nn.why}\n\n${STYLES[S.hero].name}: ${left}\n${bad.map((r) => METERS[r.id].how).join(' · ')}${hint ? `\n\n💡 ${hint.text}` : ''}\n\n조건을 채운 뒤 이곳에 다시 오면 이야기가 이어진다. (진행 상황은 「미션」의 주인공의 길)`;
+  const who = STYLES[S.hero].steps[nn.index]?.who;
+  await playScene({
+    id: `_wait${Date.now()}`, title: '주인공의 길 · 아직 때가 아니다', trigger: 'travel', once: false, start: who ? 'a' : 'b',
+    nodes: { ...(who ? { a: { speaker: who.speaker, text: who.text, next: 'b' } } : {}), b: { text: info } },
+  });
+}
+
+/** Story scenes now waiting at the station the ship is docked at (a need met since docking, a save loaded there). */
+async function pendingDock() {
+  // only story that plays once: offers that come back on every docking wait for the next real docking
+  const due = S.body && BODY_BY_ID[S.body].station ? dockAutoScenes(S).filter((sc) => sc.once !== false) : [];
+  if (!due.length) return false;
+  await playAll(due);
+  await afterScenes();
+  return true;
 }
 
 /** Once, after the opening scene: how this captain plays, and what they start with to try it. */
@@ -791,6 +813,8 @@ async function doSurvey(body: string) {
   await notice(`탐사 보고 · ${b.name}`, `${b.facts}\n\n현장 기록: ${b.note}`, notes, planetArt(b.kind, hash(b.id), b.id));
   await playAll(surveyScenes(S, body));
   await afterScenes();
+  // surveying the station's own world can be what the story was waiting for
+  if (await pendingDock()) showStation();
 }
 
 async function doSkim(body: string) {
@@ -1437,8 +1461,10 @@ function continueGame(saved: GameState) {
   inGame = true;
   $('#title').hidden = true;
   refresh();
-  if (S.body && BODY_BY_ID[S.body].station) showStation();
-  else showMap();
+  if (S.body && BODY_BY_ID[S.body].station) {
+    showStation();
+    void pendingDock().then((played) => played && showStation());
+  } else showMap();
 }
 
 function showTitle() {
