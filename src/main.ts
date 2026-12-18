@@ -16,7 +16,7 @@ import {
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save as saveState, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
-  swapCrew, tavernScenes, trust, HIBERNATE, shipFit,
+  swapCrew, tavernScenes, trust, shipFit,
   loreKnown, loreMore, loreNews, loreOpen,
   heroProgress, heroEnding, hopMap, routeTo, type LeadKind, nextNeeds, stepNeeds, meter, type NeedRow, styleHint, bestTrade,
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
@@ -95,7 +95,6 @@ $('#app').innerHTML = `
       <div class="port" id="station" hidden></div>
     </section>
     <aside class="side">
-      <div class="panel" id="target"></div>
       <div class="panel" id="contracts"></div>
       <div class="panel" id="crew"></div>
       <div class="panel tips" id="tips" aria-live="polite"></div>
@@ -388,6 +387,7 @@ function renderJumpbar() {
     else if (!path) noRoute = true;
   }
   el.innerHTML = `<div class="jb-head"><b>${esc(sys.name.replace(/ \(.+\)/, ''))}</b><span class="jb-tags">${destTags(id!)}</span><button class="jb-x" id="jb-close" title="선택 해제">✕</button></div>
+    <p class="jb-meta"><span class="tag" style="--c:${REGIONS[regionOf(id!) as RegionId].color}">${esc(regionName(id!))}</span> ${esc(sys.spectral)} · 천체 ${sys.bodies.length}곳${sys.bodies.some((b) => b.station) ? '' : ' · 정거장 없음'}${sys.flare ? ' · <span class="warn-inline">플레어 별</span>' : ''}</p>
     <div class="jb-cost"><span class="jb-ly">${c.ly.toFixed(2)}<small>광년</small></span>${c.deep ? '<span class="tag deep">심우주</span>' : ''}<span>${c.days}<small>일</small></span><span>연료 ${c.fuel}<small>/${S.res.fuel}</small></span><span>식량 ${c.food}</span></div>
     ${can.ok ? '' : `<p class="jb-warn">${esc(can.reason ?? '')}</p>`}
     ${via ? `<button class="link jb-via" id="jb-via">경유 항로 ▸ 먼저 ${esc(SYSTEM_BY_ID[via.id].name.replace(/ \(.+\)/, ''))} <small>(${ly1(via.ly)}광년 · 모두 도약 ${via.hops}번)</small></button>` : ''}
@@ -434,33 +434,11 @@ function renderDockBack() {
   if (st) $('#dock-n').textContent = st.name;
 }
 
+/** The chart's selection changed: refresh the dock button, the jump card and the destination list. */
 function renderTarget() {
   renderDockBack();
   renderJumpbar();
   renderDest();
-  const id = map.selected;
-  if (!id || id === S.system) {
-    $('#target').innerHTML = `<h3>항성도</h3>
-      <p class="meta">도약 거리 ${jumpRange(S)}광년${deepRange(S) ? ` · 심우주 ${ly1(deepRange(S))}광년` : ''}</p>
-      <button class="ghost block" id="btn-peek">지금 있는 항성계 들여다보기</button>`;
-    $('#btn-peek').onclick = () => map.focusSystem(S.system);
-    return;
-  }
-  const sys = SYSTEM_BY_ID[id];
-  const c = jumpCost(S, id);
-  const can = canJump(S, id);
-  const stations = sys.bodies.filter((b) => b.station).map((b) => b.station!.name);
-  const surveyedN = sys.bodies.filter((b) => S.surveyed.includes(b.id)).length;
-  $('#target').innerHTML = `<h3>선택한 별</h3>
-    <p class="loc">${esc(sys.name)} <small>${esc(sys.nameEn)}</small>${S.visited.includes(id) ? '' : ' <span class="tag unknown">미방문</span>'}</p>
-    <p class="meta"><span class="tag" style="--c:${REGIONS[regionOf(id) as RegionId].color}">${esc(regionName(id))}</span> ${esc(sys.spectral)} · ${esc(sys.constellation)} · 태양에서 ${ly1(sys.dist)}광년</p>
-    <p class="desc">${esc(sys.facts)}</p>
-    <p class="meta">천체 ${sys.bodies.length}곳 (탐사 ${surveyedN})${stations.length ? ` · 정거장: ${stations.map(esc).join(', ')}` : ' · 정거장 없음'}${sys.flare ? ' · <span class="warn-inline">플레어 별</span>' : ''}</p>
-    <p class="cost">여기서 ${ly1(c.ly)}광년 · ${c.deep ? '<b>심우주 도약</b> · ' : ''}${c.days}일 · 연료 ${c.fuel} · 식량 ${c.food}${c.deep ? ` <small>(동면 항해: 식량 ${Math.round(HIBERNATE * 100)}%만 소비)</small>` : ''}</p>
-    ${can.ok ? '<button class="primary block" id="btn-jump">도약</button>' : `<p class="warn">${esc(can.reason ?? '')}</p>`}
-    <button class="ghost block" id="btn-peek">항성계 들여다보기</button>`;
-  $('#btn-jump')?.addEventListener('click', () => doJump(id));
-  $('#btn-peek').onclick = () => map.focusSystem(id);
 }
 
 function renderContracts() {
