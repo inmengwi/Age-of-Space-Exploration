@@ -8,6 +8,7 @@ import { BODY_BY_ID, STATIONS, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, reg
 import { STORY } from './data/story';
 import { EVENTS, TALKS } from './data/talks';
 import { FIGHTS } from './data/fights';
+import { SHIP_FITS } from './data/ships';
 import { LORE_SCENES } from './data/lorestory';
 import { ALIEN_SCENES } from './data/alienstory';
 import { LORE, anyOf, type LoreEntry } from './data/lore';
@@ -171,6 +172,7 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
   if (s.system !== 'sol') s.visited.push(s.system);
   // captains of the other civilizations have never been to the Sun
   if (h.alien) s.visited = [s.system];
+  s.res.hull = caps(s).hull;
   return s;
 }
 
@@ -224,6 +226,12 @@ function upgradeSave(s: GameState): GameState | null {
     s.rep.numa ??= 0;
     s.rep.arsel ??= 0;
     s.rep.silen ??= 0;
+    // saves from before the ship fits: shipmates past the new berth count wait ashore
+    while (s.crew.length > berths(s)) {
+      const id = s.crew.pop()!;
+      s.squad = s.squad.filter((c) => c !== id);
+      s.reserve.push(id);
+    }
     return s;
   } catch {
     return null;
@@ -276,12 +284,15 @@ export function perkSource(s: GameState, kind: PerkKind): CrewId | undefined {
   return s.crew.find((id) => CREW[id]?.perks.some((p) => p.kind === kind && (p.minTrust === undefined || trust(s, id) >= p.minTrust)));
 }
 
-export const berths = (s: GameState) => upValue(s, 'quarters');
+/** The way this captain's 여명호 is fitted out (berths at the start, small bonuses). */
+export const shipFit = (s: GameState) => SHIP_FITS[s.hero] ?? SHIP_FITS.voyager;
+/** Berths for crew: the ship's own plus the quarters upgrade. */
+export const berths = (s: GameState) => shipFit(s).berths + upValue(s, 'quarters');
 export const caps = (s: GameState) => ({
-  fuel: upValue(s, 'tank') + perk(s, 'tank'),
+  fuel: upValue(s, 'tank') + (shipFit(s).tank ?? 0) + perk(s, 'tank'),
   food: 120 + 30 * s.up.quarters,
-  hull: upValue(s, 'hull'),
-  cargo: upValue(s, 'cargo') + perk(s, 'cargo'),
+  hull: upValue(s, 'hull') + (shipFit(s).hull ?? 0),
+  cargo: upValue(s, 'cargo') + (shipFit(s).cargo ?? 0) + perk(s, 'cargo'),
 });
 export const rank = (s: GameState) => [...RANKS].reverse().find((r) => s.fame >= r.fame)!;
 /** The captain, one ration per three crew, and escort crews. */

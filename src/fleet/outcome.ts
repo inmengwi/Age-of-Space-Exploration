@@ -4,7 +4,7 @@ import { FLEETS } from '../data/fleets';
 import { FACTIONS, GOODS } from '../data/economy';
 import { BODY_BY_ID } from '../data/stars';
 import { CREW } from '../data/crew';
-import { addLog, apply, caps, crewSorted, lvOf, perk, repairPrice } from '../state';
+import { addLog, apply, caps, crewSorted, lvOf, perk, repairPrice, shipFit } from '../state';
 import type { GameState, GoodId } from '../types';
 import { type FleetBattle, type ShipInit, createFleetBattle } from './engine';
 import { type CmdId, ESCORT_NAMES, type EscortId, HULLS, type Weapon } from './ships';
@@ -61,11 +61,11 @@ export function sellEscort(s: GameState, id: string): number {
 export function dawnInit(s: GameState): ShipInit {
   const g = s.up.guns ?? 0;
   const aim = Math.min(10, (lvOf(s, 'captain').lv - 1) * 2) + perk(s, 'gunnery');
-  const weapons: Weapon[] = [{ kind: 'beam', name: '함포', range: 5, dmg: [10, 13, 17][g], acc: 80 + aim }];
+  const weapons: Weapon[] = [{ kind: 'beam', name: '함포', range: 5, dmg: [10, 13, 17][g] + (shipFit(s).guns ?? 0), acc: 80 + aim }];
   if (g >= 1) weapons.push({ kind: 'torpedo', name: '어뢰', range: 5, dmg: 24, acc: 72 + Math.floor(aim / 2), ammo: g + 1 });
   return {
     cls: 'dawn', flag: true, name: '여명호', hull: s.res.hull,
-    mods: { hull: caps(s).hull, shield: 15 + 8 * s.up.hull, regen: 3 + s.up.hull, thrust: 1 + (s.up.drive >= 2 ? 1 : 0), speed: 4 + Math.floor(s.up.drive / 2), evade: HULLS.dawn.evade + perk(s, 'evasion'), weapons },
+    mods: { hull: caps(s).hull, shield: 15 + 8 * s.up.hull, regen: 3 + s.up.hull, thrust: 1 + (s.up.drive >= 2 ? 1 : 0), speed: 4 + Math.floor(s.up.drive / 2), evade: HULLS.dawn.evade + (shipFit(s).evade ?? 0) + perk(s, 'evasion'), weapons },
   };
 }
 

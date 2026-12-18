@@ -47,13 +47,14 @@ export const UPGRADES: Record<UpgradeId, { name: string; unit: string; levels: U
     ],
   },
   quarters: {
+    // berths added to the ship's own (data/ships): a fit starts with 2–4
     name: '선실', unit: '명',
     levels: [
-      { label: '기본', value: 6, price: 0 },
-      { label: '확장', value: 9, price: 600 },
-      { label: '대형', value: 13, price: 1500 },
-      { label: '함대급', value: 18, price: 3000 },
-      { label: '방주급', value: 24, price: 5000 },
+      { label: '기본', value: 0, price: 0 },
+      { label: '확장', value: 3, price: 600 },
+      { label: '대형', value: 7, price: 1500 },
+      { label: '함대급', value: 12, price: 3000 },
+      { label: '방주급', value: 18, price: 5000 },
     ],
   },
   tank: { name: '연료 탱크', unit: '', levels: [{ label: '기본', value: 30, price: 0 }, { label: '확장', value: 45, price: 450 }, { label: '대형', value: 60, price: 1000 }, { label: '원정용', value: 80, price: 2000 }] },
