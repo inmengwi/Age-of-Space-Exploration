@@ -2,7 +2,7 @@ import './style.css';
 import type { Body, Contract, CrewId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
 import { CREW, CREW_ORDER, FLAG_PERKS, PERK_TEXT, WHOLE_PERKS } from './data/crew';
 import { HEROES, HERO_ORDER, isHero } from './data/heroes';
-import { METERS, STYLES } from './data/styles';
+import { METERS, STYLES, type MeterId } from './data/styles';
 import { SHIP_FITS, setShipName, shipText } from './data/ships';
 import type { HeroId } from './types';
 import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './data/economy';
@@ -18,7 +18,7 @@ import {
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, HIBERNATE, shipFit,
   loreKnown, loreMore, loreNews, loreOpen,
-  heroProgress, heroEnding, hopMap, routeTo, type LeadKind, nextNeeds, stepNeeds, meter, type NeedRow,
+  heroProgress, heroEnding, hopMap, routeTo, type LeadKind, nextNeeds, stepNeeds, meter, type NeedRow, styleHint, bestTrade,
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
 } from './state';
 import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
@@ -242,7 +242,12 @@ function needBars(rows: NeedRow[]): string {
 function needBox(): string {
   const nn = nextNeeds(S);
   if (!nn || nn.ok || heroEnding(S)) return '';
-  return `<div class="hero-need"><p class="why">${esc(nn.why)}</p>${needBars(nn.rows)}<p class="how">${esc(nn.rows.filter((r) => !r.ok).map((r) => METERS[r.id].how).join(' · '))}</p></div>`;
+  const hint = styleHint(S);
+  const hp = hint?.at ? goalPlace(hint.at, hopMap(S)) : null;
+  const hintHtml = hint ? (hp?.sys
+    ? `<button class="style-hint goal-hit" data-goto="${hp.sys}"><span class="gt">💡 ${esc(hint.text)}</span><span class="gpl">${hp.html}</span><span class="garrow">${hp.sys === S.system ? '보기' : '항로'} ›</span></button>`
+    : `<p class="style-hint">💡 ${esc(hint.text)}</p>`) : '';
+  return `<div class="hero-need"><p class="why">${esc(nn.why)}</p>${needBars(nn.rows)}<p class="how">${esc(nn.rows.filter((r) => !r.ok).map((r) => METERS[r.id].how).join(' · '))}</p>${hintHtml}</div>`;
 }
 
 /** The voyage goals panel: hero's next step on top, then grouped leads, nearest first, each one tap from the chart. */
@@ -547,7 +552,20 @@ function renderTips() {
   $('#tip-next').onclick = () => { tipAt = (tipAt + 1) % n; renderTips(); };
 }
 
+/** The open step whose way-of-play need was last seen unmet: when it fills, tell the captain the story can go on. */
+let waitingStep = -1;
+function watchNeeds() {
+  const nn = inGame ? nextNeeds(S) : undefined;
+  if (nn && !nn.ok) { waitingStep = nn.index; return; }
+  if (nn && nn.ok && waitingStep === nn.index) {
+    const next = heroProgress(S).next;
+    toast([`${STYLES[S.hero].name} 조건 달성!`, ...(next ? [`이제 ${placeName(next.where)}에서 이야기가 이어진다`] : [])]);
+  }
+  waitingStep = -1;
+}
+
 function refresh() {
+  watchNeeds();
   map.hint = new Set(perk(S, 'story') ? [...storyBodies(S)].map((b) => SYSTEM_OF[b]) : []);
   map.hintBodies = new Set(perk(S, 'story') ? [...storyBodies(S)] : []);
   renderStats();
@@ -771,8 +789,20 @@ async function storyWaits(place: string) {
   await notice(`주인공의 길 · 아직 때가 아니다`, `${nn.why}\n\n${STYLES[S.hero].name}: ${left}\n${nn.rows.filter((r) => !r.ok).map((r) => METERS[r.id].how).join(' · ')}`);
 }
 
+/** Once, after the opening scene: how this captain plays, and what they start with to try it. */
+async function styleIntro() {
+  if (S.flags.includes('style_intro') || !inGame) return;
+  S.flags.push('style_intro');
+  const st = STYLES[S.hero];
+  const hint = styleHint(S);
+  await notice(`플레이 방식 · ${st.name}`,
+    `${st.desc}\n\n${st.tips.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\n시작 지원: ${st.starter}${hint ? `\n\n지금 할 수 있는 일: ${hint.text}` : ''}\n\n진행 상황은 「미션」 패널의 주인공의 길에서 언제든 볼 수 있다.`);
+  save(S);
+}
+
 async function enterStation() {
   await playAll(dockAutoScenes(S));
+  await styleIntro();
   if (S.body) await storyWaits(S.body);
   await afterScenes();
   if (S.body && BODY_BY_ID[S.body].station) showStation();
@@ -809,6 +839,18 @@ async function doRescue(fromDamage = false) {
 }
 
 // ───────────────────────────── station
+
+/** A badge on the station services this captain's way of play lives by. */
+function styleMark(...ids: MeterId[]): string {
+  const st = STYLES[S.hero];
+  return ids.some((m) => st.meters.includes(m)) && !heroProgress(S).done ? `<span class="style-mark">★ ${esc(st.name)}</span>` : '';
+}
+/** For traders: the run that pays best from this market right now. */
+function tradeTip(station: string): string {
+  if (!STYLES[S.hero].meters.some((m) => m === 'profit' || m === 'haul') || heroProgress(S).done) return '';
+  const bt = bestTrade(S, station);
+  return bt ? `<p class="style-tip">💡 지금 시세로는 ${esc(GOODS[bt.good].name)}을(를) 사서 ${esc(BODY_BY_ID[bt.to].station!.name)}에 팔면 칸당 약 +${bt.gain}.</p>` : '';
+}
 
 function showStation() {
   if (!S.body || !BODY_BY_ID[S.body].station) return;
@@ -904,16 +946,16 @@ function renderStation() {
         <p class="hint">보급 한 번에 ${HOURS.supply}시간, 수리는 1시간에 ${HOURS.repairPer}포인트. 하루에 식량 ${foodPerDay(S)}. 도약 연료는 거리 1광년마다 약 1.2${perk(S, 'fuel') ? ` (${esc(CREW[perkSource(S, 'fuel')!].name)} 덕분에 ${Math.round(perk(S, 'fuel') * 100)}% 절약)` : ''}. 심우주 도약은 거리가 열 배로 늘 때 연료가 9쯤 더 든다.</p>
       </div>
       <div class="card">
-        ${art(dockScene())}<h3>부두 일거리</h3>
+        ${art(dockScene())}<h3>부두 일거리 ${styleMark('shifts')}</h3>
         <p>하역장에서 짐을 나르면 품삯을 받는다. 다만 일감은 한정되어 있고(${ODD_JOB.regen}일마다 한 교대씩 생긴다), 일하는 동안에도 식량과 급료는 나간다.</p>
-        <div class="row"><span>짐 나르기 <small>${HOURS.shift}시간 · 남은 일감 ${jobsLeft(S, body.id)}/${ODD_JOB.shifts}</small></span><span class="btns">${jobsLeft(S, body.id) ? `<button data-job="1">일하기 (+${jobPay(S, body.id)})</button>` : '<button data-job="1">일감 기다리기 (하루)</button>'}</span></div>
+        <div class="row"><span>짐 나르기 <small>${HOURS.shift}시간 · 남은 일감 ${jobsLeft(S, body.id)}/${ODD_JOB.shifts + perk(S, 'labor')}</small></span><span class="btns">${jobsLeft(S, body.id) ? `<button data-job="1">일하기 (+${jobPay(S, body.id)})</button>` : '<button data-job="1">일감 기다리기 (하루)</button>'}</span></div>
       </div>
       ${st.services.includes('contracts') ? `<div class="card">
-        ${art(contractsScene())}<h3>의뢰 게시판</h3>
+        ${art(contractsScene())}<h3>의뢰 게시판 ${styleMark('contracts', 'allies', 'wins')}</h3>
         ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}</small></div><button data-accept="${k.id}">맡기 <small>${HOURS.contract}시간</small></button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
       </div>` : ''}
       <div class="card market-card">
-        ${art(marketScene())}<h3>교역소</h3>
+        ${art(marketScene())}<h3>교역소 ${styleMark('profit', 'haul')}</h3>${tradeTip(body.id)}
         ${market ? `<p class="hint why">${esc(market.why)}</p>` : ''}
         ${newsHere ? `<p class="market-news ${newsHere.kind}">소식: ${esc(newsText(newsHere))}</p>` : ''}
         ${rows ? `<table class="market"><thead><tr><th>품목</th><th class="num">살 때</th><th class="num">팔 때</th><th class="num">보유</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="hint">거래할 물건이 없다.</p>'}
@@ -937,7 +979,7 @@ function renderStation() {
           return `<div class="row"><span>${h.name} <small>선체 ${h.hull} · 추력 ${h.thrust} · 속도 ${h.speed} · ${h.weapons.map((w) => w.name).join('·')}<br>${esc(h.desc ?? '')}</small></span><span class="btns">${block && block !== '크레딧이 부족하다' ? `<small>${block}</small>` : `<button data-ebuy="${cls}" ${block ? 'disabled' : ''}>${h.price}</button>`}</span></div>`;
         }).join('')}
         <p class="hint">호위함은 함대전에서 함께 싸운다. 승무원이 늘어 하루 식량이 한 척당 1씩 더 든다. 격침되면 잃는다(이긴 전투라면 예인해 온다).</p></div>` : ''}
-      ${st.services.includes('academy') ? `<div class="card">${art(academyScene())}<h3>학회 창구</h3>
+      ${st.services.includes('academy') ? `<div class="card">${art(academyScene())}<h3>학회 창구 ${styleMark('data')}</h3>
         ${S.dataUnsold ? `<p>팔지 않은 탐사 자료: <b>${S.dataUnsold}</b> 크레딧어치</p><button class="primary" id="btn-sell-data">자료 넘기기 <small>${HOURS.data}시간</small></button>` : '<p class="hint">넘길 탐사 자료가 없다. 아직 아무도 탐사하지 않은 천체를 찾아가 보자.</p>'}
       </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(brokerRate(S) * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * brokerRate(S))}) <small>${HOURS.data}시간</small></button><p class="hint">학회가 있는 정거장(화성, 에리다니 연구소, 끝등불, 그리고 41광년 바깥의 관측소들)에서는 제값을 받는다.</p></div>` : ''}
     </div>`;
