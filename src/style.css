@@ -196,7 +196,7 @@ button.block { display: block; width: 100%; margin-top: 10px; }
 .toast.out { opacity: 0; }
 
 /* modal */
-#modal { align-items: center; z-index: 25; }
+#modal { align-items: center; z-index: 45; /* above the title screen (40), so 플레이 방법 opens there too */ }
 .modal {
   width: min(620px, 100%); max-height: 85vh; overflow-y: auto;
   background: var(--bg2); border: 1px solid var(--line); border-radius: 14px;
@@ -1103,3 +1103,12 @@ button.goal-hit:hover:not(:disabled) { background: rgba(94, 231, 255, 0.07); }
 .tag.lead-crew { --c: #7ee6a0; }
 .tag.lead-world { --c: #c9b6ff; }
 .jb-hint { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+/* PWA: install button slot on the title screen, update bar */
+#install-slot { display: contents; }
+.pwa-update {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 1000; display: flex; gap: 10px; align-items: center; padding: 10px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  backdrop-filter: blur(8px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); white-space: nowrap;
+}
