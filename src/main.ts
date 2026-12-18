@@ -73,6 +73,7 @@ $('#app').innerHTML = `
     <div class="chrono" id="chrono"></div>
     <div class="stats" id="stats"></div>
     <div class="top-actions">
+      <button class="ghost mission-btn" id="btn-mission" aria-expanded="false" aria-controls="leads">미션 <b id="mission-n"></b></button>
       <button class="ghost" id="btn-journal">항해일지</button>
       <button class="ghost" id="btn-menu">메뉴</button>
     </div>
@@ -87,13 +88,13 @@ $('#app').innerHTML = `
       <div class="port" id="station" hidden></div>
     </section>
     <aside class="side">
-      <div class="panel" id="leads"></div>
       <div class="panel" id="system"></div>
       <div class="panel" id="target"></div>
       <div class="panel" id="contracts"></div>
       <div class="panel" id="crew"></div>
     </aside>
   </main>
+  <div class="panel mission-pop" id="leads" role="dialog" aria-label="미션" hidden></div>
   <div class="toasts" id="toasts"></div>
   <div class="overlay" id="dialogue" hidden></div>
   <div class="overlay" id="modal" hidden></div>
@@ -108,6 +109,27 @@ $('#btn-dest').onclick = () => {
   renderDest();
 };
 map.onSelect = () => renderTarget();
+
+/** The missions panel opens from the top bar and stays out of the way until asked for. */
+function setMissions(open: boolean) {
+  const pop = $('#leads');
+  if (open) {
+    const top = Math.max(8, $('.topbar').getBoundingClientRect().bottom + 6);
+    pop.style.top = `${top}px`;
+    pop.style.maxHeight = `calc(100dvh - ${top + 12}px)`;
+  }
+  pop.hidden = !open;
+  $('#btn-mission').classList.toggle('on', open);
+  $('#btn-mission').setAttribute('aria-expanded', String(open));
+}
+$('#btn-mission').onclick = () => setMissions($('#leads').hidden);
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target as Node;
+  if (!$('#leads').hidden && !$('#leads').contains(t) && !$('#btn-mission').contains(t)) setMissions(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#leads').hidden) setMissions(false);
+});
 map.onBody = (id) => openBody(id);
 
 // ───────────────────────────── HUD
@@ -216,8 +238,14 @@ function renderLeads() {
     return `<section class="goal-group g-${g.kind}"><h4>${g.title} <b>${open}</b></h4><ul class="goals">${shown.join('')}</ul>
       ${rest.length ? `<details class="goal-more"><summary>${rest.length}개 더 보기</summary><ul class="goals">${rest.join('')}</ul></details>` : ''}</section>`;
   }).join('');
-  $('#leads').innerHTML = `${heroBox}<h3>항해 목표</h3>${notes}${groups}`;
-  $('#leads').querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) => (b.onclick = () => gotoStar(b.dataset.goto!)));
+  const nOpen = all.filter((l) => l.kind !== 'note' && !l.done).length + (pr.next && !end ? 1 : 0);
+  $('#mission-n').textContent = nOpen ? String(nOpen) : '';
+  $('#leads').innerHTML = `<div class="mission-head"><h2>미션</h2><button class="ghost" data-close aria-label="닫기">✕</button></div>${heroBox}<h3>항해 목표</h3>${notes}${groups}`;
+  $('#leads').querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => setMissions(false);
+  $('#leads').querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) => (b.onclick = () => {
+    setMissions(false);
+    gotoStar(b.dataset.goto!);
+  }));
 }
 
 function bodyBadges(b: Body) {
