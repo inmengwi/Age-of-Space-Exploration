@@ -29,7 +29,8 @@ def crop_to(im, ratio):
     if w / h > ratio:
         nw = round(h * ratio); x = (w - nw) // 2
         return im.crop((x, 0, x + nw, h))
-    nh = round(w / ratio); y = (h - nh) // 2
+    # too tall: keep more of the top (heads sit high in tall uploads, e.g. 2:3 from ChatGPT)
+    nh = round(w / ratio); y = round((h - nh) * (0.2 if h / w > 1.4 else 0.5))
     return im.crop((0, y, w, y + nh))
 
 def trim_bars(im):
