@@ -406,7 +406,9 @@ const SPEAKER_FACE: Record<string, string> = {
   '고리상회 수금원': 'thug', '술 취한 화물선 선장': 'captain', '광산선 "도토리"': 'captain', '해적': 'pirate', '연합 보안대원': 'soldier', '함장': 'hero',
   '칼 베니크': 'venik', '할라 메이': 'hala_mei', '종지기 마고': 'margo', '오르테가 반장': 'ortega', '장부원 대리': 'ledger_clerk',
   '림 하온': 'rim_haon', '에드 쿠마': 'ed_kuma', '성가대의 늙은 기계': 'old_choir', '약속호 원로': 'promise_elder',
-  '바르둔 씨족장': 'numa_npc', '누마 기록자': 'numa_npc', '누마 짐꾼': 'numa_npc', '대관측사제 오슬라': 'arsel_npc', '아르셀 관측사제': 'arsel_npc', '기억자 하엘': 'silen_npc', '실렌 기억자': 'silen_npc',
+  '조선소 감독관': 'yard_chief', '개척지 노인': 'pioneer_elder', '개척단 원정대장': 'expedition_lead', '관측소 학자': 'scholar',
+  '메아리호 항해장 (기록)': 'echo_navigator', '메아리호 항해일지': 'echo_navigator',
+  '바르둔 씨족장': 'barduun', '누마 기록자': 'numa_npc', '누마 짐꾼': 'numa_npc', '대관측사제 오슬라': 'osla', '아르셀 관측사제': 'arsel_npc', '기억자 하엘': 'hael', '실렌 기억자': 'silen_npc',
 };
 
 const cache: Record<string, string> = {};
