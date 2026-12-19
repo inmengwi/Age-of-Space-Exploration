@@ -518,6 +518,8 @@ function renderCrew() {
 
 let tipAt = 0;
 let tipKey = '';
+/** Tips sit folded to one line; tapping the line opens the full tip with prev/next. */
+let tipOpen = false;
 
 /** Game tips for the current situation; shown one at a time with prev/next. */
 function tipList(): string[] {
@@ -539,12 +541,23 @@ function renderTips() {
     tipAt = Math.min(tipAt, list.length - 1);
   }
   const n = list.length;
-  $('#tips').innerHTML = `<div class="tips-head"><h3>게임 팁</h3><small>${tipAt + 1} / ${n}</small></div>
-    <p class="hint tip-text">${esc(list[tipAt])}</p>
-    <div class="tips-nav">
-      <button class="ghost" id="tip-prev" ${n < 2 ? 'disabled' : ''} aria-label="이전 팁">‹ 이전</button>
-      <button class="ghost" id="tip-next" ${n < 2 ? 'disabled' : ''} aria-label="다음 팁">다음 ›</button>
-    </div>`;
+  const tips = $('#tips');
+  tips.classList.toggle('open', tipOpen);
+  const head = `<button class="tips-head" id="tip-toggle" aria-expanded="${tipOpen}" aria-controls="tip-body">
+      <span class="tips-title">게임 팁</span>
+      <span class="tips-peek">${tipOpen ? '' : esc(list[tipAt])}</span>
+      <small>${tipAt + 1} / ${n}</small><span class="tips-caret" aria-hidden="true">▾</span>
+    </button>`;
+  tips.innerHTML = tipOpen ? `${head}
+    <div id="tip-body">
+      <p class="hint tip-text">${esc(list[tipAt])}</p>
+      <div class="tips-nav">
+        <button class="ghost" id="tip-prev" ${n < 2 ? 'disabled' : ''} aria-label="이전 팁">‹ 이전</button>
+        <button class="ghost" id="tip-next" ${n < 2 ? 'disabled' : ''} aria-label="다음 팁">다음 ›</button>
+      </div>
+    </div>` : head;
+  $('#tip-toggle').onclick = () => { tipOpen = !tipOpen; renderTips(); };
+  if (!tipOpen) return;
   $('#tip-prev').onclick = () => { tipAt = (tipAt - 1 + n) % n; renderTips(); };
   $('#tip-next').onclick = () => { tipAt = (tipAt + 1) % n; renderTips(); };
 }
