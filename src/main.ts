@@ -76,6 +76,7 @@ $('#app').innerHTML = `
     <div class="stats" id="stats"></div>
     <div class="top-actions">
       <button class="ghost mission-btn" id="btn-mission" aria-expanded="false" aria-controls="leads">미션 <b id="mission-n"></b></button>
+      <button class="ghost mission-btn" id="btn-crew" aria-expanded="false" aria-controls="crew">승무원 <b id="crew-n"></b></button>
       <button class="ghost" id="btn-journal">항해일지</button>
       <button class="ghost" id="btn-menu">메뉴</button>
     </div>
@@ -95,11 +96,11 @@ $('#app').innerHTML = `
       <div class="port" id="station" hidden></div>
     </section>
     <aside class="side">
-      <div class="panel" id="crew"></div>
       <div class="panel tips" id="tips" aria-live="polite"></div>
     </aside>
   </main>
   <div class="panel mission-pop" id="leads" role="dialog" aria-label="미션" hidden></div>
+  <div class="panel mission-pop" id="crew" role="dialog" aria-label="승무원 · 함대" hidden></div>
   <div class="toasts" id="toasts"></div>
   <div class="overlay" id="dialogue" hidden></div>
   <div class="overlay" id="modal" hidden></div>
@@ -136,25 +137,36 @@ $('#btn-dest').onclick = () => setPop($('#dest').hidden ? 'dest' : null);
 $('#btn-sys').onclick = () => setPop($('#system').hidden ? 'system' : null);
 map.onSelect = () => renderTarget();
 
-/** The missions panel opens from the top bar and stays out of the way until asked for. */
-function setMissions(open: boolean) {
-  const pop = $('#leads');
-  if (open) {
-    const top = Math.max(8, $('.topbar').getBoundingClientRect().bottom + 6);
-    pop.style.top = `${top}px`;
-    pop.style.maxHeight = `calc(100dvh - ${top + 12}px)`;
+/** Top-bar drop-downs (missions, crew & fleet): they stay out of the way until asked for, one open at a time. */
+const TOP_POPS = { leads: '#btn-mission', crew: '#btn-crew' } as const;
+type TopPop = keyof typeof TOP_POPS;
+function setTopPop(which: TopPop | null) {
+  for (const [id, btn] of Object.entries(TOP_POPS) as [TopPop, string][]) {
+    const pop = $(`#${id}`), open = which === id;
+    if (open) {
+      const top = Math.max(8, $('.topbar').getBoundingClientRect().bottom + 6);
+      pop.style.top = `${top}px`;
+      pop.style.maxHeight = `calc(100dvh - ${top + 12}px)`;
+    }
+    pop.hidden = !open;
+    $(btn).classList.toggle('on', open);
+    $(btn).setAttribute('aria-expanded', String(open));
   }
-  pop.hidden = !open;
-  $('#btn-mission').classList.toggle('on', open);
-  $('#btn-mission').setAttribute('aria-expanded', String(open));
 }
-$('#btn-mission').onclick = () => setMissions($('#leads').hidden);
+const setMissions = (open: boolean) => setTopPop(open ? 'leads' : null);
+const openTopPop = () => (Object.keys(TOP_POPS) as TopPop[]).find((id) => !$(`#${id}`).hidden) ?? null;
+$('#btn-mission').onclick = () => setTopPop($('#leads').hidden ? 'leads' : null);
+$('#btn-crew').onclick = () => setTopPop($('#crew').hidden ? 'crew' : null);
 document.addEventListener('pointerdown', (e) => {
-  const t = e.target as Node;
-  if (!$('#leads').hidden && !$('#leads').contains(t) && !$('#btn-mission').contains(t)) setMissions(false);
+  const open = openTopPop();
+  if (!open) return;
+  const t = e.target as Element;
+  // a crew card opens its sheet in a modal: keep the crew list behind it, so closing the sheet comes back here
+  if (t.closest?.('#modal, #dialogue')) return;
+  if (!$(`#${open}`).contains(t) && !$(TOP_POPS[open]).contains(t)) setTopPop(null);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('#leads').hidden) setMissions(false);
+  if (e.key === 'Escape' && openTopPop() && $('#modal').hidden && $('#dialogue').hidden) setTopPop(null);
   if (e.key === 'Escape') setPop(null);
 });
 map.onBody = (id) => openBody(id);
@@ -478,7 +490,10 @@ function renderCrew() {
   const H = HEROES[S.hero];
   const captain = `<button class="crew-card" data-captain="1" style="--c:${H.color}">${face(H.id, H.name[0])}
     <div><b>${esc(H.name)} <small class="inline">(당신 · 함장)</small></b><small>${esc(H.race)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
-  $('#crew').innerHTML = `<h3>${esc(S.ship)} 승무원 <small class="inline">${esc(shipFit(S).name)}</small> <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
+  const talks = aboardIds.filter((id) => crewTalk(S, id)).length;
+  $('#crew-n').textContent = talks ? String(talks) : '';
+  $('#btn-crew').title = talks ? `대화할 동료 ${talks}명` : '승무원 · 함대';
+  $('#crew').innerHTML = `<div class="mission-head"><h2>승무원 · 함대</h2><button class="ghost" data-close aria-label="닫기">✕</button></div><h3>${esc(S.ship)} 승무원 <small class="inline">${esc(shipFit(S).name)}</small> <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
     <div class="${compact ? 'crew-grid' : ''}">${aboardIds.map((id) => {
       const c = CREW[id];
       return `<button class="crew-card${compact ? ' compact' : ''}" data-crew="${id}" style="--c:${c.color}" title="${esc(`${c.name} · ${c.role} · ${c.perk}`)}">
@@ -490,10 +505,13 @@ function renderCrew() {
     <button class="ghost block" id="btn-roster">동료 명부 (${CREW_ORDER.filter((id) => hired(S, id)).length}/${CREW_ORDER.length})</button>`;
   $('#crew').querySelectorAll<HTMLButtonElement>('[data-crew]').forEach((b) => (b.onclick = () => openCrew(b.dataset.crew as CrewId)));
   $('#crew').querySelector<HTMLButtonElement>('[data-captain]')!.onclick = openCaptain;
+  $('#crew').querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => setTopPop(null);
   $('#btn-roster').onclick = () => openJournal('mates');
-  if (S.fleet.length || maxEscorts(S)) {
-    $('#crew').insertAdjacentHTML('beforeend', `<h3 class="sub">호위 함대 <small>${S.fleet.length}/${maxEscorts(S)}척</small></h3>${S.fleet.map((e) => `<div class="escort-row"><b>${esc(e.name)}</b><small>${HULLS[e.cls].name}</small>${bar(e.hull, HULLS[e.cls].hull, 'hull')}</div>`).join('') || '<p class="meta">호위함이 없다.</p>'}`);
-  }
+  // the fleet always has its own section here, so the pop-up says how to start one
+  const nextFame = nextEscortFame(S);
+  const fleetNote = !maxEscorts(S) ? `<p class="meta">명성 ${nextFame}부터 조선소에서 호위함을 들일 수 있다.</p>` : !S.fleet.length ? '<p class="meta">호위함이 없다. 조선소에서 들일 수 있다.</p>' : '';
+  $('#crew').insertAdjacentHTML('beforeend', `<h3 class="sub">호위 함대 <small>${S.fleet.length}/${maxEscorts(S)}척</small></h3>${S.fleet.map((e) => `<div class="escort-row"><b>${esc(e.name)}</b><small>${HULLS[e.cls].name}</small>${bar(e.hull, HULLS[e.cls].hull, 'hull')}</div>`).join('')}${fleetNote}`);
+
 }
 
 // ───────────────────────────── tips (one box at the bottom of the side column)
