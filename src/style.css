@@ -1202,3 +1202,11 @@ button.style-hint { background: rgba(255, 196, 107, 0.08); border: 1px solid rgb
 .style-tip { font-size: 12px; color: var(--accent2); margin: 4px 0 6px; }
 .mission-contracts { margin: 12px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .mission-contracts h3 { margin-top: 0; }
+
+/* phones: the top bar holds 미션 · 승무원 · 항해일지 · 메뉴, so the brand keeps only its sigil */
+@media (max-width: 520px) {
+  .brand > div { display: none; }
+  .topbar { grid-template-columns: auto 1fr; }
+  .top-actions { justify-content: flex-end; min-width: 0; }
+  .top-actions button { padding: 6px 8px; font-size: 13px; }
+}
