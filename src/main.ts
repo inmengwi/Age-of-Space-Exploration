@@ -76,7 +76,7 @@ $('#app').innerHTML = `
     <div class="stats" id="stats"></div>
     <div class="top-actions">
       <button class="ghost mission-btn" id="btn-mission" aria-expanded="false" aria-controls="leads">미션 <b id="mission-n"></b></button>
-      <button class="ghost mission-btn" id="btn-crew" aria-expanded="false" aria-controls="crew">승무원 <b id="crew-n"></b></button>
+      <button class="ghost mission-btn" id="btn-crew" aria-expanded="false" aria-controls="crew">함대 <b id="crew-n"></b></button>
       <button class="ghost" id="btn-journal">항해일지</button>
       <button class="ghost" id="btn-menu">메뉴</button>
     </div>
@@ -100,7 +100,7 @@ $('#app').innerHTML = `
     </aside>
   </main>
   <div class="panel mission-pop" id="leads" role="dialog" aria-label="미션" hidden></div>
-  <div class="panel mission-pop" id="crew" role="dialog" aria-label="승무원 · 함대" hidden></div>
+  <div class="panel mission-pop" id="crew" role="dialog" aria-label="함대" hidden></div>
   <div class="toasts" id="toasts"></div>
   <div class="overlay" id="dialogue" hidden></div>
   <div class="overlay" id="modal" hidden></div>
@@ -492,8 +492,8 @@ function renderCrew() {
     <div><b>${esc(H.name)} <small class="inline">(당신 · 함장)</small></b><small>${esc(H.race)} · 기술 ${SKILLS.rally.name}</small></div>${lvBadge('captain')}</button>`;
   const talks = aboardIds.filter((id) => crewTalk(S, id)).length;
   $('#crew-n').textContent = talks ? String(talks) : '';
-  $('#btn-crew').title = talks ? `대화할 동료 ${talks}명` : '승무원 · 함대';
-  $('#crew').innerHTML = `<div class="mission-head"><h2>승무원 · 함대</h2><button class="ghost" data-close aria-label="닫기">✕</button></div><h3>${esc(S.ship)} 승무원 <small class="inline">${esc(shipFit(S).name)}</small> <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
+  $('#btn-crew').title = talks ? `대화할 동료 ${talks}명` : '함대 · 승무원';
+  $('#crew').innerHTML = `<div class="mission-head"><h2>함대</h2><button class="ghost" data-close aria-label="닫기">✕</button></div><h3>${esc(S.ship)} 승무원 <small class="inline">${esc(shipFit(S).name)}</small> <small>${S.crew.length}/${berths(S)}명${S.reserve.length ? ` · 정거장 대기 ${S.reserve.length}` : ''}</small></h3>${captain}
     <div class="${compact ? 'crew-grid' : ''}">${aboardIds.map((id) => {
       const c = CREW[id];
       return `<button class="crew-card${compact ? ' compact' : ''}" data-crew="${id}" style="--c:${c.color}" title="${esc(`${c.name} · ${c.role} · ${c.perk}`)}">
