@@ -109,6 +109,8 @@ $('#app').innerHTML = `
 
 // keep the pinned top bar's height at hand, so scrolling to the chart lands just below it
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--topbar-h', `${Math.ceil(e.borderBoxSize[0].blockSize)}px`)).observe($('.topbar'));
+// and the bottom tips strip's height, so on phones the chart / station fills exactly the screen between the two
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--tips-h', `${Math.ceil(e.borderBoxSize[0].blockSize)}px`)).observe($('.side'));
 
 const map = new StarMap($<HTMLCanvasElement>('#map'), () => S);
 /** The chart's left-hand pop-ups (jump destinations, current system): one open at a time. */
@@ -514,7 +516,7 @@ function renderCrew() {
 
 }
 
-// ───────────────────────────── tips (one box at the bottom of the side column)
+// ───────────────────────────── tips (one strip at the bottom of the screen)
 
 let tipAt = 0;
 let tipKey = '';

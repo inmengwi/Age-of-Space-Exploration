@@ -1219,3 +1219,28 @@ button.style-hint { background: rgba(255, 196, 107, 0.08); border: 1px solid rgb
   .top-actions { justify-content: flex-end; min-width: 0; }
   .top-actions button { padding: 6px 8px; font-size: 13px; }
 }
+
+/* game tips live in one strip at the bottom of the screen at every screen ratio (user asked 2026-12-20);
+   the star chart / station above gets the full width and the rest of the height. Opening the tip grows it
+   upward over the chart, so the station and the chart never shrink. */
+.main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.side, .tips { min-width: 0; }
+.toasts { bottom: calc(var(--tips-h, 52px) + 12px); }
+.side {
+  position: relative; z-index: 12; overflow: visible; padding: 6px 14px;
+  border-left: none; border-top: 1px solid var(--line);
+  background: rgba(4, 8, 18, 0.88);
+}
+.side .tips { animation: none; }
+.tips.open {
+  position: absolute; left: 14px; right: 14px; bottom: 6px;
+  display: flex; flex-direction: column-reverse;
+  box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.55);
+}
+.tips.open #tip-body { padding: 12px 14px 4px; }
+@media (min-width: 861px) { .tips.open { left: auto; width: min(560px, calc(100% - 28px)); } }
+@media (max-width: 860px) {
+  .view { height: calc(100dvh - var(--topbar-h, 0px) - var(--tips-h, 52px)); min-height: 360px; }
+  .side { position: sticky; bottom: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .tips.open { left: 8px; right: 8px; }
+}
