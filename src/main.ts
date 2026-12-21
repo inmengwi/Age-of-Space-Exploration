@@ -973,12 +973,12 @@ function renderStation() {
 
   $('#station').innerHTML = `
     <div class="port-banner">${stationExterior(body.id, st.economy, FACTIONS[st.faction].color, hash(body.id))}</div>
+    <div class="map-left port-left"><button class="map-btn" id="btn-undock"><i class="mb-ic">▶</i><span class="mb-l">항성도로</span><span class="mb-v">${esc(SYSTEM_BY_ID[S.system].name)}</span></button></div>
     <div class="port-head">
       <div><h2>${esc(st.name)}</h2> <span class="tag" style="--c:${FACTIONS[st.faction].color}">${FACTIONS[st.faction].name}</span> <span class="tag">${ECON[st.economy].name}</span>
       <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p>
       ${STATION_LORE[body.id] ? `<p class="lore-line">${esc(STATION_LORE[body.id])}</p>` : ''}
       <p class="clock">${dateLabel(S.day)} ${clock(S)} · 항해 ${S.day}일째 · 하루 급료 ${dailyWages(S)} · 다음 급료일 ${dateLabel(nextPayday(S))}${S.wagesOwed >= 1 ? ` (쌓인 급료 ${Math.round(S.wagesOwed)})` : ''}</p></div>
-      <button class="primary" id="btn-undock">항성도로 ▸</button>
     </div>
     <div class="port-news card">${art(tavernScene(), 'side')}<div><h3>정거장 소식 · 주점</h3>
       ${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)} <small>${HOURS.scene}시간</small></button>`).join('')}

@@ -869,7 +869,6 @@ button.link, .roster-btn { clip-path: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-#btn-undock { white-space: nowrap; flex: none; }
 
 /* ── protagonists: selection screen, side panel, captain sheet, endings */
 .hero-select {
@@ -1191,6 +1190,8 @@ button.goal-hit:hover:not(:disabled) { background: rgba(94, 231, 255, 0.07); }
 .map-left > button.map-btn.amber { --mb: var(--accent2); --mb-rgb: 255, 196, 107; }
 /* stranded: the current-system button calls for attention */
 .map-left > button.map-btn.alert { --mb: var(--danger); --mb-rgb: 255, 122, 106; animation: pulse 1.4s ease-in-out infinite; }
+/* station view: the way out to the chart sits over the station picture, where 정거장으로 sits on the chart */
+.port > .port-left { z-index: 6; }
 .sys-pop {
   position: absolute; left: 18px; top: 112px; bottom: 14px; z-index: 4; width: min(400px, calc(100% - 36px)); margin: 0;
   overflow-y: auto; overscroll-behavior: contain; background: #03070f; border-color: rgba(94, 231, 255, 0.35);

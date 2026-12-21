@@ -77,7 +77,7 @@ const STEPS: Step[] = [
   },
   {
     id: 'undock', title: '항성도로', on: 'station', by: 'undock',
-    text: () => '정거장 일은 이 정도면 충분해요. 「항성도로 ▸」를 눌러 별지도로 나가 볼까요? 정박해 있는 동안은 왼쪽 위 「정거장으로」 단추로 언제든 돌아올 수 있어요.',
+    text: () => '정거장 일은 이 정도면 충분해요. 정거장 그림 왼쪽 위 「항성도로」를 눌러 별지도로 나가 볼까요? 정박해 있는 동안은 별지도의 같은 자리에 있는 「정거장으로」 단추로 언제든 돌아올 수 있어요.',
     target: () => '#btn-undock',
   },
   {
@@ -116,7 +116,7 @@ const STEPS: Step[] = [
 /** Where the guide points when the step's screen is not the one showing. */
 const WAY = {
   station: { sel: '#btn-dock-back', text: '이건 정거장에서 해요. 왼쪽 위 「정거장으로」를 눌러 돌아가요.' },
-  map: { sel: '#btn-undock', text: '이건 별지도에서 해요. 「항성도로 ▸」를 눌러 나가요.' },
+  map: { sel: '#btn-undock', text: '이건 별지도에서 해요. 왼쪽 위 「항성도로」를 눌러 나가요.' },
 };
 
 const visible = (el: Element | null): el is HTMLElement => {
