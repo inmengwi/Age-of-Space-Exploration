@@ -409,7 +409,7 @@ const SPEAKER_FACE: Record<string, string> = {
   '조선소 감독관': 'yard_chief', '개척지 노인': 'pioneer_elder', '개척단 원정대장': 'expedition_lead', '관측소 학자': 'scholar',
   '메아리호 항해장 (기록)': 'echo_navigator', '메아리호 항해일지': 'echo_navigator',
   '약탈선 「검은 혜성」': 'raider', '화성 순찰함장': 'mars_captain', '부두 노동자': 'dockworker', '바너드 광부': 'barnard_miner',
-  '림 가문 밀사': 'rim_courier', '방랑 선단 「물결」': 'nomad_hail', '매듭 회의 원로': 'knot_elder', '부두 평의회 종지기': 'bell_keeper', '칼리스토 해적 방송': 'pirate',
+  '림 가문 밀사': 'rim_courier', '방랑 선단 「물결」': 'nomad_hail', '매듭 회의 원로': 'knot_elder', '부두 평의회 종지기': 'bell_keeper', '칼리스토 해적 방송': 'pirate', '울림회 조율사': 'tuner',
   '바르둔 씨족장': 'barduun', '누마 기록자': 'numa_npc', '누마 짐꾼': 'numa_npc', '대관측사제 오슬라': 'osla', '아르셀 관측사제': 'arsel_npc', '기억자 하엘': 'hael', '실렌 기억자': 'silen_npc',
 };
 
