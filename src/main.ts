@@ -211,6 +211,7 @@ const sysOfPlace = (where: string) => SYSTEM_OF[where] ?? (SYSTEM_BY_ID[where] ?
 
 /** Brings a star up on the chart (and the chart into view on phones). */
 function gotoStar(id: string) {
+  if (view === 'station') showMap(); // a route only shows on the chart, so leave the station view first
   if (id === S.system) map.focusSystem(id);
   else map.select(id);
   if (window.matchMedia('(max-width: 860px)').matches) $('.view').scrollIntoView({ behavior: 'smooth', block: 'start' });
