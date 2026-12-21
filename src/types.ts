@@ -54,6 +54,8 @@ export interface Effect {
   fame?: number;
   upgrade?: Partial<Record<UpgradeId, number>>; // raise level to at least this
   log?: string;
+  /** Survey data worth this many credits at an academy. */
+  data?: number;
   endChapter?: boolean;
 }
 
@@ -146,6 +148,8 @@ export interface Place {
   cond?: Cond;
   /** Lines shown when nothing happens on a visit. */
   quiet: string[];
+  /** A people who have not learned to jump: watched from orbit, not visited (the Barnard treaty forbids landing). */
+  observe?: { level: string };
 }
 
 export interface StarSystem {

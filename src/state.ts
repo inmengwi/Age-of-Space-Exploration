@@ -1,5 +1,6 @@
 import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId, HeroId, PerkKind, Place, ResourceId, Scene, UnitKey, UpgradeId } from './types';
 import { PLACES, PLACE_BY_ID, PLACE_LEADS, PLACE_SCENES } from './data/places';
+import { tierOf } from './data/civ';
 import { CREW, CREW_ORDER, FLAG_PERKS, WHOLE_PERKS } from './data/crew';
 import { MATE_SCENES } from './data/mates';
 import { DEEP_STORY } from './data/deepstory';
@@ -149,7 +150,7 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
     affinity: { seoyun: 0, miro: 0, elias: 0, noa: 0 },
     rep: { earth: 0, mars: 0, jupiter: 0, pirate: 0, deep: 0, nomad: 0, numa: 0, arsel: 0, silen: 0 },
     fame: 0,
-    flags: [],
+    flags: [`landed:${h.startBody}`], // the home port needs no first-landing scene
     visited: ['sol'],
     surveyed: [],
     scenesDone: [],
@@ -417,6 +418,10 @@ export function apply(s: GameState, e?: Effect): string[] {
     out.push(`명성 ${sign(e.fame)}`);
   }
   if (e.log) addLog(s, e.log);
+  if (e.data) {
+    s.dataUnsold += e.data;
+    out.push(`탐사 자료 +${e.data}`);
+  }
   if (e.endChapter) s.chapterEnded = true;
   return out;
 }
@@ -782,8 +787,11 @@ export function sellPrice(s: GameState | undefined, station: string, good: GoodI
 }
 export const canBuyGood = (good: GoodId) => good !== 'relic';
 /** Specialties are on sale only where they are made; everyday goods wherever they are traded. */
+/** A camp (tier 1, data/civ) only sells what it makes, plus water and food. */
+const BARTER_COMMON = new Set<GoodId>(['water', 'produce']);
 export const forSale = (station: string, good: GoodId) =>
-  canBuyGood(good) && baseMult(station, good) !== undefined && (COMMON.has(good) || MARKETS[station]?.exports[good] !== undefined);
+  canBuyGood(good) && baseMult(station, good) !== undefined &&
+  (MARKETS[station]?.exports[good] !== undefined || (COMMON.has(good) && (tierOf(station).market !== 'barter' || BARTER_COMMON.has(good))));
 
 /** Buy (n > 0) or sell (n < 0) cargo one unit at a time; each unit moves the price and takes a quarter hour. */
 export function trade(s: GameState, station: string, good: GoodId, n: number): string[] {
@@ -819,7 +827,10 @@ export function trade(s: GameState, station: string, good: GoodId, n: number): s
 }
 
 /** Repair price per hull point. */
-export const repairPrice = (s: GameState) => Math.max(1, Math.round(PRICES.repair * (1 - perk(s, 'repair')) * 10) / 10);
+export const repairPrice = (s: GameState, station = s.body ?? s.lastStation) =>
+  Math.max(1, Math.round(PRICES.repair * tierOf(station).supply * (1 - perk(s, 'repair')) * 10) / 10);
+/** Fuel or food at this port: dear at a frontier camp, cheap at a capital (data/civ). */
+export const supplyPrice = (station: string, kind: 'fuel' | 'food') => Math.max(1, Math.round(PRICES[kind] * tierOf(station).supply));
 
 /** The level the shipyard would install next. The resonance blueprint skips straight to the top drive. */
 export function nextLevel(s: GameState, id: UpgradeId): number {
@@ -1028,13 +1039,15 @@ export const ODD_JOB = { shifts: 3, regen: 2, pay: 55 };
 /** Shifts of dock work open now at a station (one more every `regen` days, up to `shifts`). */
 export function jobsLeft(s: GameState, station: string): number {
   const j = s.jobs[station];
-  const max = ODD_JOB.shifts + perk(s, 'labor');
+  const max = jobsMax(s, station);
   if (!j) return max;
   return Math.min(max, j.left + Math.floor((s.day - j.day) / ODD_JOB.regen));
 }
+/** Dock shifts a port can offer at most: few at a camp, more at a capital (data/civ). */
+export const jobsMax = (s: GameState, station: string) => tierOf(station).shifts + perk(s, 'labor');
 export function jobPay(s: GameState, station: string): number {
   const eco = BODY_BY_ID[station].station!.economy;
-  return Math.round((ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) + Math.min(40, s.fame * 0.2)) * (perk(s, 'labor') ? 1.2 : 1));
+  return Math.round((ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) * tierOf(station).pay + Math.min(40, s.fame * 0.2)) * (perk(s, 'labor') ? 1.2 : 1));
 }
 /** A shift of dock work. With no work left the captain waits a day for some. */
 export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[] {

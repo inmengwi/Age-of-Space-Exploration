@@ -141,6 +141,10 @@ const PLACE_ART: Record<string, L> = {
   cyg_yard: { m: 'wreck', lit: true, seed: 18 },
   wolf_buoy: { m: 'memorial', v: 'wall', a: '#ff9a6a', seed: 19 },
   lacaille_spire: { m: 'crystal', a: JADE, seed: 20 },
+  gj1061_fire: { m: 'horizon', v: 'sanctuary', n: 1, a: '#ff7a4a', b: '#200a08', seed: 22 },
+  toi700_towers: { m: 'tower', kind: 'rocky', a: GOLD, seed: 23 },
+  k218_song: { m: 'signal', v: 'song', kind: 'ice', seed: 24 },
+  k186_radio: { m: 'signal', kind: 'rocky', a: '#ff9a5a', seed: 25 },
   altair_bazaar: { m: 'hall', v: 'windows', a: VIOLET, b: '#1a1428', holo: 'none', n: 10, seed: 21 },
 };
 

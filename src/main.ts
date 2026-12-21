@@ -10,6 +10,7 @@ import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, re
 import { REGIONS, type RegionId } from './data/galaxy';
 import { MATES } from './data/mates';
 import { PLACE_BY_ID, PLACES } from './data/places';
+import { TIERS, portCiv, tierOf } from './data/civ';
 import { FACTION_LORE, GOOD_LORE, LORE, LORE_CATS, MATE_ORIGIN, STATION_LORE, type LoreCat } from './data/lore';
 import {
   aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canJump, caps, cargoFree, cargoUsed, check, deleteSlot, freeSlot, latestSlot, listSlots, currentSlot, playTime, useSlot, SLOT_COUNT, type SlotInfo,
@@ -17,7 +18,7 @@ import {
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save as saveState, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
-  swapCrew, tavernScenes, trust, shipFit, placesIn, placeStory, placeEvent, visitPlace,
+  swapCrew, tavernScenes, trust, shipFit, supplyPrice, jobsMax, placesIn, placeStory, placeEvent, visitPlace,
   loreKnown, loreMore, loreNews, loreOpen,
   heroProgress, heroEnding, hopMap, routeTo, type LeadKind, nextNeeds, stepNeeds, meter, type NeedRow, styleHint, bestTrade,
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
@@ -352,9 +353,10 @@ function placeRows(body: string): string {
     const waits = !!placeStory(S, p.id);
     const seen = S.flags.includes(`seen:${p.id}`);
     return `<li class="place${waits ? ' waits' : ''}">
-      <div class="place-head"><span class="place-icon" aria-hidden="true">${p.icon}</span><b>${esc(p.name)}</b><span class="tag place">${esc(p.kind)}</span>${waits ? '<span class="tag place-new">누군가 기다린다</span>' : ''}${seen ? '' : '<span class="tag unknown">처음</span>'}</div>
+      <div class="place-head"><span class="place-icon" aria-hidden="true">${p.icon}</span><b>${esc(p.name)}</b><span class="tag place${p.observe ? ' civ' : ''}">${esc(p.kind)}</span>${waits ? '<span class="tag place-new">누군가 기다린다</span>' : ''}${seen ? '' : '<span class="tag unknown">처음</span>'}</div>
       <p class="place-desc">${esc(p.desc)}</p>
-      <button data-visit="${p.id}" ${busy ? 'disabled' : ''}>방문 (${travel}${p.hours}시간)</button>
+      ${p.observe ? '<p class="place-desc treaty">도약을 모르는 문명이다. 바너드 조약에 따라 궤도에서 지켜보기만 한다.</p>' : ''}
+      <button data-visit="${p.id}" ${busy ? 'disabled' : ''}>${p.observe ? '궤도 관찰' : '방문'} (${travel}${p.hours}시간)</button>
     </li>`;
   }).join('')}</ul>`;
 }
@@ -423,7 +425,9 @@ function destTags(id: string, g = goalSystems()) {
   if (g.contract.has(id)) out.push('<span class="tag contract">의뢰</span>');
   if (map.hint.has(id)) out.push('<span class="tag story">✦</span>');
   if (sys.bodies.some((b) => b.station)) out.push('<span class="tag station">정거장</span>');
-  const places = placesIn(S, id);
+  const places = placesIn(S, id).filter((p) => !p.observe);
+  const civs = placesIn(S, id).filter((p) => p.observe);
+  if (civs.length) out.push(`<span class="tag civ">원시 문명</span>`);
   if (places.length) out.push(`<span class="tag place${places.some((p) => placeStory(S, p.id)) ? ' place-new' : ''}">명소 ${places.length}</span>`);
   if (!S.visited.includes(id)) out.push('<span class="tag unknown">미방문</span>');
   return out.join('');
@@ -875,7 +879,18 @@ async function styleIntro() {
   save(S);
 }
 
+/** First landing at a port: how it feels to come in, by how developed it is (data/civ). Once per port. */
+async function firstLanding() {
+  const id = S.body;
+  if (!id || !BODY_BY_ID[id].station || S.flags.includes(`landed:${id}`)) return;
+  S.flags.push(`landed:${id}`);
+  const civ = portCiv(id);
+  const t = TIERS[civ.tier];
+  await notice(`첫 입항 · ${BODY_BY_ID[id].station!.name}`, `${t.landing}\n\n${civ.scene}\n\n${t.name} · 인구 ${civ.pop}\n${t.desc}`, [], stationExterior(id, BODY_BY_ID[id].station!.economy, FACTIONS[BODY_BY_ID[id].station!.faction].color, hash(id)));
+}
+
 async function enterStation() {
+  await firstLanding();
   await playAll(dockAutoScenes(S));
   await styleIntro();
   if (S.body) await storyWaits(S.body);
@@ -965,6 +980,9 @@ function showMap() {
   if (inGame) tutorial.did('undock');
 }
 
+/** ▲/▼ next to a supply price that differs from the standard one. */
+const priceMark = (p: number, base: number) => (p > base ? ' <em class="dear">▲비쌈</em>' : p < base ? ' <em class="cheap">▼쌈</em>' : '');
+
 function renderStation() {
   const body = S.body ? BODY_BY_ID[S.body] : undefined;
   const st = body?.station;
@@ -985,7 +1003,12 @@ function renderStation() {
   const here = SYSTEM_OF[body.id];
   const rumours = MATES.filter((m) => !hired(S, m.id) && m.home !== body.id)
     .sort((a, b) => lightYears(here, SYSTEM_OF[a.home]) - lightYears(here, SYSTEM_OF[b.home]))
-    .slice(0, 2);
+    .slice(0, Math.min(2, tierOf(body.id).rumours));
+  const civ = portCiv(body.id);
+  const tier = TIERS[civ.tier];
+  const R = tier.rooms;
+  const fuelP = supplyPrice(body.id, 'fuel');
+  const foodP = supplyPrice(body.id, 'food');
   const exp = new Set(exportsOf(body.id));
   const imp = new Set(importsOf(body.id));
   const newsHere = marketNews(body.id, S.day);
@@ -1004,7 +1027,7 @@ function renderStation() {
   }).join('');
   const market = MARKETS[body.id];
   const alsoWanted = GOOD_ORDER.filter((g) => !goods.includes(g) && g !== 'relic' && (sellPrice(S, body.id, g, edge) ?? 0) > GOODS[g].base);
-  const rumourNews = marketRumours(S, body.id).slice(0, 3);
+  const rumourNews = marketRumours(S, body.id).slice(0, tier.rumours);
 
   const board = st.services.includes('contracts') ? contractBoard(S, body.id) : [];
   const ups = st.services.includes('shipyard') ? (Object.keys(UPGRADES) as UpgradeId[]).map((u) => {
@@ -1016,16 +1039,19 @@ function renderStation() {
       <span class="btns">${block ? `<small>${block}</small>` : `<button data-up="${u}" ${S.res.credits < p! ? 'disabled' : ''}>${p}</button>`}</span></div>`;
   }).join('') : '';
 
+  $('#station').className = `port tier-${civ.tier}`;
   $('#station').innerHTML = `
     <div class="port-banner">${stationExterior(body.id, st.economy, FACTIONS[st.faction].color, hash(body.id))}</div>
     <div class="map-left port-left"><button class="map-btn" id="btn-undock"><i class="mb-ic">▶</i><span class="mb-l">항성도로</span><span class="mb-v">${esc(SYSTEM_BY_ID[S.system].name)}</span></button></div>
     <div class="port-head">
       <div><h2>${esc(st.name)}</h2> <span class="tag" style="--c:${FACTIONS[st.faction].color}">${FACTIONS[st.faction].name}</span> <span class="tag">${ECON[st.economy].name}</span>
+      <div class="civ-line"><span class="civ-tier" title="${esc(tier.desc)}"><span class="civ-pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= civ.tier ? 'on' : ''}"></i>`).join('')}</span><b>${esc(tier.name)}</b></span><span class="civ-pop">인구 ${esc(civ.pop)}</span></div>
+      ${civ.scene ? `<p class="civ-scene">${esc(civ.scene)}</p>` : ''}
       <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p>
       ${STATION_LORE[body.id] ? `<p class="lore-line">${esc(STATION_LORE[body.id])}</p>` : ''}
       <p class="clock">${dateLabel(S.day)} ${clock(S)} · 항해 ${S.day}일째 · 하루 급료 ${dailyWages(S)} · 다음 급료일 ${dateLabel(nextPayday(S))}${S.wagesOwed >= 1 ? ` (쌓인 급료 ${Math.round(S.wagesOwed)})` : ''}</p></div>
     </div>
-    <div class="port-news card">${art(tavernScene(), 'side')}<div><h3>정거장 소식 · 주점</h3>
+    <div class="port-news card">${art(tavernScene(), 'side')}<div><h3>소식 · ${R.tavern}</h3>
       ${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)} <small>${HOURS.scene}시간</small></button>`).join('')}
       ${tavern.map((sc) => {
         const c = CREW[sc.recruit!];
@@ -1037,30 +1063,30 @@ function renderStation() {
     </div></div>
     <div class="port-grid">
       <div class="card" id="st-supply">
-        ${art(supplyScene())}<h3>보급소</h3>
-        <div class="row"><span>연료 <small>${PRICES.fuel}/단위</small></span><span class="btns"><button data-fuel="10" ${fuelNeed < 1 ? 'disabled' : ''}>+10</button><button data-fuel="${fuelNeed}" ${fuelNeed < 1 ? 'disabled' : ''}>가득 (${fuelNeed * PRICES.fuel})</button></span></div>
-        <div class="row"><span>식량 <small>${PRICES.food}/단위</small></span><span class="btns"><button data-food="20" ${foodNeed < 1 ? 'disabled' : ''}>+20</button><button data-food="${foodNeed}" ${foodNeed < 1 ? 'disabled' : ''}>가득 (${foodNeed * PRICES.food})</button></span></div>
+        ${art(supplyScene())}<h3>${R.supply}</h3>
+        <div class="row"><span>연료 <small>${fuelP}/단위${priceMark(fuelP, PRICES.fuel)}</small></span><span class="btns"><button data-fuel="10" ${fuelNeed < 1 ? 'disabled' : ''}>+10</button><button data-fuel="${fuelNeed}" ${fuelNeed < 1 ? 'disabled' : ''}>가득 (${fuelNeed * fuelP})</button></span></div>
+        <div class="row"><span>식량 <small>${foodP}/단위${priceMark(foodP, PRICES.food)}</small></span><span class="btns"><button data-food="20" ${foodNeed < 1 ? 'disabled' : ''}>+20</button><button data-food="${foodNeed}" ${foodNeed < 1 ? 'disabled' : ''}>가득 (${foodNeed * foodP})</button></span></div>
         <div class="row"><span>선체 수리 <small>${rp}/포인트</small></span><span class="btns"><button data-repair="1" ${repairNeed < 1 ? 'disabled' : ''}>전부 (${Math.ceil(repairNeed * rp)})</button></span></div>
         <p class="hint">보급 한 번에 ${HOURS.supply}시간, 수리는 1시간에 ${HOURS.repairPer}포인트. 하루에 식량 ${foodPerDay(S)}. 도약 연료는 거리 1광년마다 약 1.2${perk(S, 'fuel') ? ` (${esc(CREW[perkSource(S, 'fuel')!].name)} 덕분에 ${Math.round(perk(S, 'fuel') * 100)}% 절약)` : ''}. 심우주 도약은 거리가 열 배로 늘 때 연료가 9쯤 더 든다.</p>
       </div>
       <div class="card">
-        ${art(dockScene())}<h3>부두 일거리 ${styleMark('shifts')}</h3>
-        <p>하역장에서 짐을 나르면 품삯을 받는다. 다만 일감은 한정되어 있고(${ODD_JOB.regen}일마다 한 교대씩 생긴다), 일하는 동안에도 식량과 급료는 나간다.</p>
-        <div class="row"><span>짐 나르기 <small>${HOURS.shift}시간 · 남은 일감 ${jobsLeft(S, body.id)}/${ODD_JOB.shifts + perk(S, 'labor')}</small></span><span class="btns">${jobsLeft(S, body.id) ? `<button data-job="1">일하기 (+${jobPay(S, body.id)})</button>` : '<button data-job="1">일감 기다리기 (하루)</button>'}</span></div>
+        ${art(dockScene())}<h3>${R.dock} 일거리 ${styleMark('shifts')}</h3>
+        <p>${R.dock}에서 짐을 나르면 품삯을 받는다. 다만 일감은 한정되어 있고(${ODD_JOB.regen}일마다 한 교대씩 생긴다), 일하는 동안에도 식량과 급료는 나간다.</p>
+        <div class="row"><span>짐 나르기 <small>${HOURS.shift}시간 · 남은 일감 ${jobsLeft(S, body.id)}/${jobsMax(S, body.id)}</small></span><span class="btns">${jobsLeft(S, body.id) ? `<button data-job="1">일하기 (+${jobPay(S, body.id)})</button>` : '<button data-job="1">일감 기다리기 (하루)</button>'}</span></div>
       </div>
       ${st.services.includes('contracts') ? `<div class="card" id="st-contracts">
-        ${art(contractsScene())}<h3>의뢰 게시판 ${styleMark('contracts', 'allies', 'wins')}</h3>
+        ${art(contractsScene())}<h3>${R.contracts} ${styleMark('contracts', 'allies', 'wins')}</h3>
         ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}</small></div><button data-accept="${k.id}">맡기 <small>${HOURS.contract}시간</small></button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
       </div>` : ''}
       <div class="card market-card" id="st-market">
-        ${art(marketScene())}<h3>교역소 ${styleMark('profit', 'haul')}</h3>${tradeTip(body.id)}
+        ${art(marketScene())}<h3>${R.market} ${styleMark('profit', 'haul')}</h3>${tradeTip(body.id)}
         ${market ? `<p class="hint why">${esc(market.why)}</p>` : ''}
         ${newsHere ? `<p class="market-news ${newsHere.kind}">소식: ${esc(newsText(newsHere))}</p>` : ''}
         ${rows ? `<table class="market"><thead><tr><th>품목</th><th class="num">살 때</th><th class="num">팔 때</th><th class="num">보유</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="hint">거래할 물건이 없다.</p>'}
         ${alsoWanted.length ? `<p class="hint">여기서 사 주는 다른 특산품: ${alsoWanted.map((g) => `${GOODS[g].name} ${sellPrice(S, body.id, g, edge)}`).join(' · ')}</p>` : ''}
         <p class="hint"><b>특산</b>은 여기서 싸게 나는 물건, <b>수요</b>는 여기서 비싸게 사 주는 물건이다. 한 번에 많이 사면 값이 오르고 많이 팔면 떨어지며, 며칠 지나면 돌아온다. 짐 한 칸을 싣고 내리는 데 15분. 시세는 12일마다 바뀐다.</p>
       </div>
-      ${st.services.includes('shipyard') ? `<div class="card">${art(shipyardScene())}<h3>조선소</h3>${ups}${perk(S, 'shipyard') ? `<p class="hint">${esc(CREW[perkSource(S, 'shipyard')!].name)}이(가) 흥정해서 ${Math.round(perk(S, 'shipyard') * 100)}% 할인 중.</p>` : ''}</div>` : ''}
+      ${st.services.includes('shipyard') ? `<div class="card">${art(shipyardScene())}<h3>${R.shipyard}</h3>${ups}${perk(S, 'shipyard') ? `<p class="hint">${esc(CREW[perkSource(S, 'shipyard')!].name)}이(가) 흥정해서 ${Math.round(perk(S, 'shipyard') * 100)}% 할인 중.</p>` : ''}</div>` : ''}
       ${S.reserve.length || S.crew.length > 4 ? `<div class="card"><h3>선실 배정 <small>${S.crew.length}/${berths(S)}명</small></h3>
         <p class="hint">정박 중에는 배에 탈 동료와 정거장에서 기다릴 동료를 바꿀 수 있다. 기다리는 동료는 어느 정거장에서든 다시 태울 수 있다.</p>
         ${S.reserve.length ? `<h4>정거장에서 대기 중</h4>${S.reserve.map((id) => `<div class="row"><span>${face(id, CREW[id].portrait, 'mini')} ${esc(CREW[id].name)} <small>${esc(CREW[id].role)} · ${esc(CREW[id].perk)}</small></span><span class="btns"><button data-board="${id}" ${S.crew.length >= berths(S) ? 'disabled' : ''}>태우기</button></span></div>`).join('')}` : ''}
@@ -1077,9 +1103,9 @@ function renderStation() {
           return `<div class="row"><span>${h.name} <small>선체 ${h.hull} · 추력 ${h.thrust} · 속도 ${h.speed} · ${h.weapons.map((w) => w.name).join('·')}<br>${esc(h.desc ?? '')}</small></span><span class="btns">${block && block !== '크레딧이 부족하다' ? `<small>${block}</small>` : `<button data-ebuy="${cls}" ${block ? 'disabled' : ''}>${h.price}</button>`}</span></div>`;
         }).join('')}
         <p class="hint">호위함은 함대전에서 함께 싸운다. 승무원이 늘어 하루 식량이 한 척당 1씩 더 든다. 격침되면 잃는다(이긴 전투라면 예인해 온다).</p></div>` : ''}
-      ${st.services.includes('academy') ? `<div class="card">${art(academyScene())}<h3>학회 창구 ${styleMark('data')}</h3>
+      ${st.services.includes('academy') ? `<div class="card">${art(academyScene())}<h3>${R.academy} ${styleMark('data')}</h3>
         ${S.dataUnsold ? `<p>팔지 않은 탐사 자료: <b>${S.dataUnsold}</b> 크레딧어치</p><button class="primary" id="btn-sell-data">자료 넘기기 <small>${HOURS.data}시간</small></button>` : '<p class="hint">넘길 탐사 자료가 없다. 아직 아무도 탐사하지 않은 천체를 찾아가 보자.</p>'}
-      </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>자료 중개상</h3><p>학회가 없는 곳이라 제값의 ${Math.round(brokerRate(S) * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * brokerRate(S))}) <small>${HOURS.data}시간</small></button><p class="hint">학회가 있는 정거장(화성, 에리다니 연구소, 끝등불, 그리고 41광년 바깥의 관측소들)에서는 제값을 받는다.</p></div>` : ''}
+      </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene())}<h3>${R.broker}</h3><p>학회가 없는 곳이라 제값의 ${Math.round(brokerRate(S) * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * brokerRate(S))}) <small>${HOURS.data}시간</small></button><p class="hint">학회가 있는 정거장(화성, 에리다니 연구소, 끝등불, 그리고 41광년 바깥의 관측소들)에서는 제값을 받는다.</p></div>` : ''}
     </div>`;
 
   const P = $('#station');
@@ -1109,7 +1135,7 @@ function renderStation() {
   P.querySelectorAll<HTMLButtonElement>('[data-ashore]').forEach((b) => (b.onclick = () => swapped(swapCrew(S, undefined, b.dataset.ashore))));
   P.querySelectorAll<HTMLSelectElement>('[data-swap]').forEach((sel) => (sel.onchange = () => sel.value && swapped(swapCrew(S, sel.value, sel.dataset.swap))));
   const buy = (kind: 'fuel' | 'food', n: number) => {
-    const p = kind === 'fuel' ? PRICES.fuel : PRICES.food;
+    const p = supplyPrice(S.body!, kind);
     const amount = Math.min(n, Math.floor(S.res.credits / p), caps(S)[kind] - S.res[kind]);
     if (amount < 1) return toast(['크레딧이 부족하다']);
     S.res.credits -= amount * p;

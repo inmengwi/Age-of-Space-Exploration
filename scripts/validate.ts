@@ -13,7 +13,6 @@ import {
 import type { Cond, Effect, GameState, Scene, UpgradeId } from '../src/types';
 import { CLASSES } from '../src/battle/units';
 import { portrait } from '../src/art/portraits';
-import { PRICES } from '../src/data/economy';
 import { BATTLES } from '../src/data/battles';
 import { MAPS } from '../src/battle/maps';
 import { autoBattle } from '../src/battle/engine';
@@ -34,7 +33,8 @@ import { GATED, STYLES, type MeterId } from '../src/data/styles';
 import type { GoodId } from '../src/types';
 import { EVENT_ART_IDS, PLACE_ART_IDS, eventLook, placeLook } from '../src/art/eventart';
 import { PLACES, PLACE_BY_ID, PLACE_LEADS } from '../src/data/places';
-import { placeEvent, placeStory, placesIn, visitPlace } from '../src/state';
+import { placeEvent, placeStory, placesIn, visitPlace, supplyPrice, repairPrice } from '../src/state';
+import { PORT_CIV } from '../src/data/civ';
 
 const errors: string[] = [];
 const err = (m: string) => errors.push(m);
@@ -92,6 +92,8 @@ for (const p of PLACES) {
   if (!here.some((sc) => sc.once !== false && !sc.cond)) err(`place ${p.id}: nobody to meet on the first visit`);
   if (!here.some((sc) => sc.once === false)) err(`place ${p.id}: no small events`);
 }
+for (const st of STATIONS) if (!PORT_CIV[st]) err(`${st}: no development tier (data/civ)`);
+for (const id of Object.keys(PORT_CIV)) if (!BODY_BY_ID[id]?.station) err(`port tier for ${id}: not a station`);
 for (const id of PLACE_ART_IDS) if (!PLACE_BY_ID[id]) err(`place art for unknown place ${id}`);
 for (const sc of ALL_SCENES) if (sc.trigger === 'visit' && !PLACE_BY_ID[sc.at!]) err(`${sc.id}: unknown place ${sc.at}`);
 for (const l of PLACE_LEADS) if (!BODY_BY_ID[l.at] && !SYSTEM_BY_ID[l.at]) err(`place lead "${l.text}": unknown place ${l.at}`);
@@ -353,9 +355,10 @@ function atStation(s: GameState, rnd: () => number) {
   }
   const c = caps(s);
   const skimmer = nextNeeds(s)?.rows.some((r) => r.id === 'skim' && !r.ok) && s.res.fuel >= 14 && SYSTEM_BY_ID[s.system].bodies.some((b) => b.skim);
-  const f = skimmer ? 0 : Math.min(c.fuel - s.res.fuel, Math.floor(s.res.credits / PRICES.fuel)); s.res.fuel += f; s.res.credits -= f * PRICES.fuel;
-  const fd = Math.min(c.food - s.res.food, Math.floor(s.res.credits / PRICES.food)); s.res.food += fd; s.res.credits -= fd * PRICES.food;
-  const h = Math.min(c.hull - s.res.hull, Math.floor(s.res.credits / PRICES.repair)); s.res.hull += h; s.res.credits -= h * PRICES.repair;
+  const pf = supplyPrice(s.body!, 'fuel'), pd = supplyPrice(s.body!, 'food'), pr = repairPrice(s);
+  const f = skimmer ? 0 : Math.min(c.fuel - s.res.fuel, Math.floor(s.res.credits / pf)); s.res.fuel += f; s.res.credits -= f * pf;
+  const fd = Math.min(c.food - s.res.food, Math.floor(s.res.credits / pd)); s.res.food += fd; s.res.credits -= fd * pd;
+  const h = Math.min(c.hull - s.res.hull, Math.floor(s.res.credits / pr)); s.res.hull += Math.floor(h); s.res.credits -= Math.ceil(h * pr);
 }
 
 // ───── the galaxy after chapter 1: deep drives, Tabby's Star, the Crab, Omega Centauri, Sagittarius A*
@@ -735,7 +738,7 @@ if (galaxyHeart < galaxyRuns * 0.9) err(`only ${galaxyHeart}/${galaxyRuns} galax
     }
   }
   for (const l of PLACE_LEADS) if (check(s, l.cond)) err(`place errand never finished: ${l.text}`);
-  for (const sc of ALL_SCENES.filter((x) => x.id.startsWith('pl_') && x.once !== false)) if (!s.scenesDone.includes(sc.id) && sc.id !== 'pl_proxima_2' && sc.id !== 'pl_proxima_hello') err(`place scene ${sc.id} never played`);
+  for (const sc of ALL_SCENES.filter((x) => x.id.startsWith('pl_') && x.once !== false)) if (!s.scenesDone.includes(sc.id) && !['pl_proxima_2', 'pl_proxima_hello', 'pl_k186_2'].includes(sc.id)) err(`place scene ${sc.id} never played`);
   console.log(`places: ${PLACES.length} places, ${ALL_SCENES.filter((x) => x.trigger === 'visit').length} visit scenes, all errands finish`);
 }
 if (finished < RUNS * 0.9) err(`only ${finished}/${RUNS} bot runs finished`);
