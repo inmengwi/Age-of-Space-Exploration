@@ -28,6 +28,7 @@ import { buyEscort, escortBlock, escortRepairCost, maxEscorts, nextEscortFame, r
 import { COMMANDS, ESCORTS, HULLS } from './fleet/ships';
 const COMMAND_NAME: Record<string, string> = Object.fromEntries(Object.entries(COMMANDS).map(([k, v]) => [k, v.name]));
 import { type BattleOpts, runBattle } from './battle/ui';
+import { createTutorial } from './tutorial';
 import { CLASSES, MAX_LEVEL, SKILLS, XP_PER_LEVEL, statsAt } from './battle/units';
 import { StarMap } from './map';
 import { initPwa, installOption, onInstallChange, promptInstall } from './pwa';
@@ -113,6 +114,14 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--topbar
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--tips-h', `${Math.ceil(e.borderBoxSize[0].blockSize)}px`)).observe($('.side'));
 
 const map = new StarMap($<HTMLCanvasElement>('#map'), () => S);
+/** Hands-on tutorial: points at one real button at a time and moves on when it is used (src/tutorial.ts). */
+const tutorial = createTutorial({
+  state: () => S,
+  inGame: () => inGame,
+  view: () => view,
+  docked: () => !!S.body && !!BODY_BY_ID[S.body].station,
+  save: () => save(S),
+});
 /** The chart's left-hand pop-ups (jump destinations, current system): one open at a time. */
 function setPop(which: 'dest' | 'system' | null) {
   for (const [id, btn] of [['dest', '#btn-dest'], ['system', '#btn-sys']] as const) {
@@ -127,7 +136,10 @@ function setPop(which: 'dest' | 'system' | null) {
     $(`#${which}`).style.top = `${Math.round(col.bottom - v.top + 8)}px`;
   }
   if (which === 'dest') renderDest();
-  if (which === 'system') renderSystem();
+  if (which === 'system') {
+    renderSystem();
+    tutorial.did('system');
+  }
 }
 $('#map').addEventListener('pointerdown', () => setPop(null));
 $('#btn-dock-back').onclick = async () => {
@@ -137,7 +149,10 @@ $('#btn-dock-back').onclick = async () => {
 };
 $('#btn-dest').onclick = () => setPop($('#dest').hidden ? 'dest' : null);
 $('#btn-sys').onclick = () => setPop($('#system').hidden ? 'system' : null);
-map.onSelect = () => renderTarget();
+map.onSelect = () => {
+  renderTarget();
+  if (map.selected && map.selected !== S.system) tutorial.did('pick');
+};
 
 /** Top-bar drop-downs (missions, crew & fleet): they stay out of the way until asked for, one open at a time. */
 const TOP_POPS = { leads: '#btn-mission', crew: '#btn-crew' } as const;
@@ -154,6 +169,8 @@ function setTopPop(which: TopPop | null) {
     $(btn).classList.toggle('on', open);
     $(btn).setAttribute('aria-expanded', String(open));
   }
+  if (which === 'leads') tutorial.did('mission');
+  if (which === 'crew') tutorial.did('crew');
 }
 const setMissions = (open: boolean) => setTopPop(open ? 'leads' : null);
 const openTopPop = () => (Object.keys(TOP_POPS) as TopPop[]).find((id) => !$(`#${id}`).hidden) ?? null;
@@ -588,6 +605,7 @@ function refresh() {
   renderCrew();
   renderTips();
   if (view === 'station') renderStation();
+  tutorial.sync();
   const news = $('#title').hidden === false ? [] : loreNews(S);
   if (news.length) {
     save(S);
@@ -738,6 +756,7 @@ async function doJump(id: string) {
   busy = false;
   save(S);
   refresh();
+  tutorial.did('jump');
   toast(notes);
   if (event) await playScene(event, '도약 중 · ');
   if (S.res.hull <= 0) return afterScenes();
@@ -844,6 +863,7 @@ async function doSurvey(body: string) {
   const notes = survey(S, body);
   save(S);
   refresh();
+  tutorial.did('survey');
   await notice(`탐사 보고 · ${b.name}`, `${b.facts}\n\n현장 기록: ${b.note}`, notes, planetArt(b.kind, hash(b.id), b.id));
   await playAll(surveyScenes(S, body));
   await afterScenes();
@@ -897,6 +917,7 @@ function showMap() {
   view = 'map';
   $('#station').hidden = true;
   refresh();
+  if (inGame) tutorial.did('undock');
 }
 
 function renderStation() {
@@ -970,7 +991,7 @@ function renderStation() {
       ${!news.length && !tavern.length && !rumours.length && !rumourNews.length ? '<p class="hint">주점이 조용하다.</p>' : ''}
     </div></div>
     <div class="port-grid">
-      <div class="card">
+      <div class="card" id="st-supply">
         ${art(supplyScene())}<h3>보급소</h3>
         <div class="row"><span>연료 <small>${PRICES.fuel}/단위</small></span><span class="btns"><button data-fuel="10" ${fuelNeed < 1 ? 'disabled' : ''}>+10</button><button data-fuel="${fuelNeed}" ${fuelNeed < 1 ? 'disabled' : ''}>가득 (${fuelNeed * PRICES.fuel})</button></span></div>
         <div class="row"><span>식량 <small>${PRICES.food}/단위</small></span><span class="btns"><button data-food="20" ${foodNeed < 1 ? 'disabled' : ''}>+20</button><button data-food="${foodNeed}" ${foodNeed < 1 ? 'disabled' : ''}>가득 (${foodNeed * PRICES.food})</button></span></div>
@@ -982,11 +1003,11 @@ function renderStation() {
         <p>하역장에서 짐을 나르면 품삯을 받는다. 다만 일감은 한정되어 있고(${ODD_JOB.regen}일마다 한 교대씩 생긴다), 일하는 동안에도 식량과 급료는 나간다.</p>
         <div class="row"><span>짐 나르기 <small>${HOURS.shift}시간 · 남은 일감 ${jobsLeft(S, body.id)}/${ODD_JOB.shifts + perk(S, 'labor')}</small></span><span class="btns">${jobsLeft(S, body.id) ? `<button data-job="1">일하기 (+${jobPay(S, body.id)})</button>` : '<button data-job="1">일감 기다리기 (하루)</button>'}</span></div>
       </div>
-      ${st.services.includes('contracts') ? `<div class="card">
+      ${st.services.includes('contracts') ? `<div class="card" id="st-contracts">
         ${art(contractsScene())}<h3>의뢰 게시판 ${styleMark('contracts', 'allies', 'wins')}</h3>
         ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}</small></div><button data-accept="${k.id}">맡기 <small>${HOURS.contract}시간</small></button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
       </div>` : ''}
-      <div class="card market-card">
+      <div class="card market-card" id="st-market">
         ${art(marketScene())}<h3>교역소 ${styleMark('profit', 'haul')}</h3>${tradeTip(body.id)}
         ${market ? `<p class="hint why">${esc(market.why)}</p>` : ''}
         ${newsHere ? `<p class="market-news ${newsHere.kind}">소식: ${esc(newsText(newsHere))}</p>` : ''}
@@ -1051,6 +1072,7 @@ function renderStation() {
     toast(spendHours(S, HOURS.supply));
     save(S);
     refresh();
+    tutorial.did('supply');
   };
   P.querySelectorAll<HTMLButtonElement>('[data-fuel]').forEach((b) => (b.onclick = () => buy('fuel', Number(b.dataset.fuel))));
   P.querySelectorAll<HTMLButtonElement>('[data-food]').forEach((b) => (b.onclick = () => buy('food', Number(b.dataset.food))));
@@ -1067,17 +1089,20 @@ function renderStation() {
     toast(trade(S, body.id, b.dataset.buy as GoodId, Number(b.dataset.n)));
     save(S);
     refresh();
+    tutorial.did('trade');
   }));
   P.querySelectorAll<HTMLButtonElement>('[data-sell]').forEach((b) => (b.onclick = () => {
     toast(trade(S, body.id, b.dataset.sell as GoodId, -Number(b.dataset.n)));
     save(S);
     refresh();
+    tutorial.did('trade');
   }));
   P.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach((b) => (b.onclick = () => {
     const err = acceptContract(S, body.id, b.dataset.accept!);
     toast([err ?? '의뢰를 맡았다']);
     save(S);
     refresh();
+    if (!err) tutorial.did('contract');
   }));
   P.querySelectorAll<HTMLButtonElement>('[data-up]').forEach((b) => (b.onclick = () => {
     const u = b.dataset.up as UpgradeId;
@@ -1279,6 +1304,7 @@ function openJournal(tab: JTab = 'log') {
       <h3>세력 평판</h3><ul class="codex">${(Object.keys(FACTIONS) as (keyof typeof FACTIONS)[]).map((f) => `<li><b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b> ${S.rep[f] > 0 ? '+' : ''}${S.rep[f]} <small>「${esc(FACTION_LORE[f].motto)}」 · ${esc(FACTION_LORE[f].seat)} · ${esc(FACTION_LORE[f].leader)}</small><p>${esc(FACTION_LORE[f].text)}</p></li>`).join('')}</ul>
       <h3>명성</h3><p>${S.fame} · ${esc(rank(S).name)} ${RANKS.filter((r) => r.fame > S.fame)[0] ? `(다음: ${RANKS.filter((r) => r.fame > S.fame)[0].name}, 명성 ${RANKS.filter((r) => r.fame > S.fame)[0].fame})` : ''}</p>`;
   }
+  tutorial.did('journal');
   openModal(`<h2>${esc(HEROES[S.hero].name)}의 기록</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}`);
   $('#modal').querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => (b.onclick = () => openJournal(b.dataset.tab as JTab)));
   $('#modal').querySelectorAll<HTMLButtonElement>('[data-mate]').forEach((b) => (b.onclick = () => openCrew(b.dataset.mate!)));
@@ -1287,9 +1313,13 @@ function openJournal(tab: JTab = 'log') {
 function openMenu() {
   openModal(`<h2>메뉴</h2>
     <p class="hint">진행 상황은 이 브라우저의 <b>슬롯 ${currentSlot()}</b>에 자동으로 저장된다. 플레이 시간 ${playLabel(playTime())}.</p>
-    <div class="menu-btns"><button class="primary" id="btn-slots">저장 · 불러오기</button><button class="ghost" id="btn-howto">플레이 방법</button><button class="ghost" id="btn-science">지도와 과학에 대해</button><button class="ghost" id="btn-lore">세계관 기록</button><button class="ghost" id="btn-title">제목 화면으로 <small>새 항해 시작 · 다른 기록 이어하기</small></button></div>`);
+    <div class="menu-btns"><button class="primary" id="btn-slots">저장 · 불러오기</button><button class="ghost" id="btn-howto">플레이 방법</button><button class="ghost" id="btn-tutorial">튜토리얼 ${S.flags.includes('tut') ? '처음부터 다시' : '다시 하기'} <small>메뉴를 하나씩 직접 눌러 보며 익히기</small></button><button class="ghost" id="btn-science">지도와 과학에 대해</button><button class="ghost" id="btn-lore">세계관 기록</button><button class="ghost" id="btn-title">제목 화면으로 <small>새 항해 시작 · 다른 기록 이어하기</small></button></div>`);
   $('#btn-slots').onclick = () => openSlots('save');
   $('#btn-howto').onclick = openHowTo;
+  $('#btn-tutorial').onclick = () => {
+    $('#modal').hidden = true;
+    tutorial.start();
+  };
   $('#btn-science').onclick = openScience;
   $('#btn-lore').onclick = () => openJournal('lore');
   $('#btn-title').onclick = () => {
@@ -1409,6 +1439,7 @@ function showTitleSlots(mode: 'load' | 'new') {
 
 function openHowTo() {
   openModal(`<h2>플레이 방법</h2>
+    <p class="hint">메뉴를 직접 눌러 보며 익히려면 <b>메뉴 &gt; 튜토리얼 다시 하기</b>. 새 항해를 시작하면 항해 길잡이가 처음부터 안내한다.</p>
     <ul class="howto">
       <li>정해진 길은 없다. <b>항성도</b>에서 별을 눌러 도약 거리 안이면 어디든 뛸 수 있다.</li>
       <li>항성계 안에서는 천체로 <b>이동</b>하고, 아무도 기록하지 않은 천체를 <b>탐사</b>해 자료를 모은다. 자료는 학회(화성, 에리다니 연구소, 끝등불)에 판다.</li>
@@ -1481,6 +1512,7 @@ function startNew(hero: HeroId, slot: number) {
   map.selected = null;
   inGame = true;
   useSlot(slot);
+  tutorial.start();
   save(S);
   refresh();
   $('#title').hidden = true;
@@ -1503,6 +1535,7 @@ function continueGame(saved: GameState) {
 
 function showTitle() {
   inGame = false;
+  tutorial.hide();
   const slots = listSlots();
   const lastN = latestSlot();
   const last = lastN ? slots[lastN - 1] : null;
