@@ -9,6 +9,7 @@ import { DISCOVERIES, ECON, FACTIONS, GOODS, PRICES, RANKS, UPGRADES } from './d
 import { BODY_BY_ID, KIND_NAME, SYSTEMS, SYSTEM_BY_ID, SYSTEM_OF, lightYears, regionOf } from './data/stars';
 import { REGIONS, type RegionId } from './data/galaxy';
 import { MATES } from './data/mates';
+import { PLACE_BY_ID, PLACES } from './data/places';
 import { FACTION_LORE, GOOD_LORE, LORE, LORE_CATS, MATE_ORIGIN, STATION_LORE, type LoreCat } from './data/lore';
 import {
   aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canJump, caps, cargoFree, cargoUsed, check, deleteSlot, freeSlot, latestSlot, listSlots, currentSlot, playTime, useSlot, SLOT_COUNT, type SlotInfo,
@@ -16,7 +17,7 @@ import {
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save as saveState, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
-  swapCrew, tavernScenes, trust, shipFit,
+  swapCrew, tavernScenes, trust, shipFit, placesIn, placeStory, placeEvent, visitPlace,
   loreKnown, loreMore, loreNews, loreOpen,
   heroProgress, heroEnding, hopMap, routeTo, type LeadKind, nextNeeds, stepNeeds, meter, type NeedRow, styleHint, bestTrade,
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
@@ -33,7 +34,7 @@ import { CLASSES, MAX_LEVEL, SKILLS, XP_PER_LEVEL, statsAt } from './battle/unit
 import { StarMap } from './map';
 import { initPwa, installOption, onInstallChange, promptInstall } from './pwa';
 import { portrait } from './art/portraits';
-import { academyScene, brokerScene, contractsScene, dockScene, eventArt, marketScene, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
+import { academyScene, brokerScene, contractsScene, dockScene, eventArt, marketScene, placeArt, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
 
 let S: GameState = newGame();
 /** True once a voyage is running (not on the title screens). */
@@ -342,6 +343,22 @@ function bodyBadges(b: Body) {
   return out.join(' ');
 }
 
+/** The special places on a body (data/places): what they are, whether someone waits, and a visit button. */
+function placeRows(body: string): string {
+  const list = placesIn(S, SYSTEM_OF[body]).filter((p) => p.body === body);
+  if (!list.length) return '';
+  const travel = S.body === body ? '' : '이동 1일 + ';
+  return `<ul class="places">${list.map((p) => {
+    const waits = !!placeStory(S, p.id);
+    const seen = S.flags.includes(`seen:${p.id}`);
+    return `<li class="place${waits ? ' waits' : ''}">
+      <div class="place-head"><span class="place-icon" aria-hidden="true">${p.icon}</span><b>${esc(p.name)}</b><span class="tag place">${esc(p.kind)}</span>${waits ? '<span class="tag place-new">누군가 기다린다</span>' : ''}${seen ? '' : '<span class="tag unknown">처음</span>'}</div>
+      <p class="place-desc">${esc(p.desc)}</p>
+      <button data-visit="${p.id}" ${busy ? 'disabled' : ''}>방문 (${travel}${p.hours}시간)</button>
+    </li>`;
+  }).join('')}</ul>`;
+}
+
 function renderSystem() {
   const sys = SYSTEM_BY_ID[S.system];
   const rows = sys.bodies.map((b) => {
@@ -356,6 +373,7 @@ function renderSystem() {
       <div class="body-head"><button class="link" data-info="${b.id}">${esc(b.name)}</button><small>${KIND_NAME[b.kind]}${here ? ' · 현재 위치' : ''}</small></div>
       <div class="badges">${bodyBadges(b)}</div>
       <div class="btns">${btns.join('')}</div>
+      ${placeRows(b.id)}
     </li>`;
   }).join('');
   const stranded = isStranded(S) && !busy;
@@ -373,6 +391,7 @@ function renderSystem() {
   P.querySelectorAll<HTMLButtonElement>('[data-dock]').forEach((b) => (b.onclick = () => showStation()));
   P.querySelectorAll<HTMLButtonElement>('[data-survey]').forEach((b) => (b.onclick = () => doSurvey(b.dataset.survey!)));
   P.querySelectorAll<HTMLButtonElement>('[data-skim]').forEach((b) => (b.onclick = () => doSkim(b.dataset.skim!)));
+  P.querySelectorAll<HTMLButtonElement>('[data-visit]').forEach((b) => (b.onclick = () => doVisit(b.dataset.visit!)));
   P.querySelectorAll<HTMLButtonElement>('[data-info]').forEach((b) => (b.onclick = () => openBody(b.dataset.info!)));
   $('#btn-rescue')?.addEventListener('click', () => doRescue());
 }
@@ -404,6 +423,8 @@ function destTags(id: string, g = goalSystems()) {
   if (g.contract.has(id)) out.push('<span class="tag contract">의뢰</span>');
   if (map.hint.has(id)) out.push('<span class="tag story">✦</span>');
   if (sys.bodies.some((b) => b.station)) out.push('<span class="tag station">정거장</span>');
+  const places = placesIn(S, id);
+  if (places.length) out.push(`<span class="tag place${places.some((p) => placeStory(S, p.id)) ? ' place-new' : ''}">명소 ${places.length}</span>`);
   if (!S.visited.includes(id)) out.push('<span class="tag unknown">미방문</span>');
   return out.join('');
 }
@@ -549,6 +570,10 @@ function tipList(): string[] {
   if (!S.contracts.length) t.push('정거장 의뢰 게시판에서 일을 맡을 수 있다. 맡은 의뢰는 위쪽 미션 단추에 모이고, 누르면 그 별까지 항로가 잡힌다.');
   const free = berths(S) - S.crew.length;
   t.push(free > 0 ? `빈 선실이 ${free}칸 있다. 정거장 주점에서 새 동료를 만날 수 있다.` : '선실이 꽉 찼다. 새 동료는 정거장에서 대기한다. 조선소에서 선실을 넓힐 수 있다.');
+  const here = placesIn(S, S.system);
+  t.push(here.length
+    ? `이 항성계에는 명소가 ${here.length}곳 있다 (${here.map((p) => p.name).join(', ')}). 「현재 항성계」 단추에서 방문할 수 있다. 사람을 만나거나 작은 사건이 일어난다.`
+    : `정거장 말고도 별 곳곳에 명소가 있다 (모두 ${PLACES.length}곳). 도약 목적지의 「명소」 표시를 찾아보자.`);
   if (maxEscorts(S) && !S.fleet.length) t.push('조선소에서 호위함을 들일 수 있다. 호위함은 함대전에서 함께 싸운다.');
   return t;
 }
@@ -598,6 +623,7 @@ function refresh() {
   watchNeeds();
   map.hint = new Set(perk(S, 'story') ? [...storyBodies(S)].map((b) => SYSTEM_OF[b]) : []);
   map.hintBodies = new Set(perk(S, 'story') ? [...storyBodies(S)] : []);
+  map.placeBodies = new Map(placesIn(S, S.system).map((p) => [p.body, !!placeStory(S, p.id)]));
   renderStats();
   renderLeads();
   renderSystem();
@@ -876,6 +902,25 @@ async function doSkim(body: string) {
   toast(skim(S, body));
   save(S);
   refresh();
+  await afterScenes();
+}
+
+async function doVisit(id: string) {
+  if (busy) return;
+  const p = PLACE_BY_ID[id];
+  const b = BODY_BY_ID[p.body];
+  const notes = visitPlace(S, id);
+  const sc = placeEvent(S, id);
+  save(S);
+  refresh();
+  const pic = (scId: string) => eventArt(scId, p.name) || placeArt(id, p.name) || planetArt(b.kind, hash(b.id), b.id);
+  if (sc) {
+    toast(notes);
+    await playScene(sc, `${p.icon} ${p.name} · `, pic(sc.id));
+  } else {
+    const line = p.quiet[Math.floor(Math.random() * p.quiet.length)];
+    await notice(`${p.icon} ${p.name}`, `${p.desc}\n\n${line}`, notes, pic(`_place_${id}`));
+  }
   await afterScenes();
 }
 
@@ -1169,7 +1214,8 @@ function openBody(id: string) {
   const surveyed = S.surveyed.includes(id);
   openModal(`${art(planetArt(b.kind, hash(b.id), b.id), 'wide')}<h2>${esc(b.name)}</h2><p class="meta">${KIND_NAME[b.kind]} · ${esc(SYSTEM_BY_ID[SYSTEM_OF[id]].name)}</p>
     ${surveyed ? `<p>${esc(b.facts)}</p><p class="note">현장 기록: ${esc(b.note)}</p>` : `<p class="hint">아직 탐사하지 않았다. 탐사하면 이 천체에 대해 알려진 사실과 현장 기록이 남는다. 예상 자료 가치 ${surveyValue(S, b)} 크레딧.</p>`}
-    ${b.station ? `<p class="meta">${esc(b.station.name)}: ${esc(b.station.desc)}</p>` : ''}`);
+    ${b.station ? `<p class="meta">${esc(b.station.name)}: ${esc(b.station.desc)}</p>` : ''}
+    ${placesIn(S, SYSTEM_OF[id]).filter((p) => p.body === id).map((p) => `<p class="meta">${p.icon} <b>${esc(p.name)}</b> (${esc(p.kind)}): ${esc(p.desc)}</p>`).join('')}`);
 }
 
 function openCrew(id: CrewId) {

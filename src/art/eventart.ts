@@ -129,3 +129,23 @@ export function eventLook(sceneId: string): EventLook | null {
 }
 
 export const EVENT_ART_IDS = Object.keys(ART);
+
+/** One painting per special place (data/places), shown on every visit unless the scene has its own. */
+const PLACE_ART: Record<string, L> = {
+  ceres_cave: { m: 'cavern', a: ICE, n: 4, seed: 11 },
+  titan_lodge: { m: 'horizon', v: 'sea', n: 1, a: '#ffb060', b: '#3a2410', seed: 13 },
+  proxima_dusk: { m: 'memorial', a: '#ff7a4a', seed: 14 },
+  lalande_hermit: { m: 'signal', kind: 'ice', seed: 15 },
+  sirius_post: { m: 'tower', v: 'small', kind: 'whitedwarf', a: CYAN, seed: 16 },
+  ross248_moor: { m: 'hall', v: 'ropes', a: GOLD, b: '#2a2218', holo: 'none', seed: 17 },
+  cyg_yard: { m: 'wreck', lit: true, seed: 18 },
+  wolf_buoy: { m: 'memorial', v: 'wall', a: '#ff9a6a', seed: 19 },
+  lacaille_spire: { m: 'crystal', a: JADE, seed: 20 },
+  altair_bazaar: { m: 'hall', v: 'windows', a: VIOLET, b: '#1a1428', holo: 'none', n: 10, seed: 21 },
+};
+
+export function placeLook(placeId: string): EventLook | null {
+  const l = PLACE_ART[placeId];
+  return l ? { seed: 1, ...l } : null;
+}
+export const PLACE_ART_IDS = Object.keys(PLACE_ART);

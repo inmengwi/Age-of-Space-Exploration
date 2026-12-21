@@ -3,7 +3,7 @@ import type { BodyKind, Economy } from '../types';
 import { BODY_BY_ID } from '../data/stars';
 import { exterior, planetScene } from './paint/exterior';
 import { eventScene } from './paint/events';
-import { eventLook } from './eventart';
+import { eventLook, placeLook } from './eventart';
 import { AI_ROOMS, AI_SCENES, AI_STATIONS } from './aiart';
 import { academy, broker, contracts, dock, market, shipyard, supply, tavern } from './paint/interiors';
 
@@ -45,6 +45,12 @@ export function eventArt(sceneId: string, alt = ''): string {
   if (AI_SCENES.has(sceneId)) return `<img src="./art/s/${sceneId}.webp" alt="${alt || '이벤트 장면'}" decoding="async">`;
   const look = eventLook(sceneId);
   return look ? img(`ev:${sceneId}`, () => eventScene(look), alt || '이벤트 장면') : '';
+}
+
+/** Painting of a special place (data/places), or '' when it has none. */
+export function placeArt(placeId: string, alt = ''): string {
+  const look = placeLook(placeId);
+  return look ? img(`place:${placeId}`, () => eventScene(look), alt || '명소') : '';
 }
 
 /** Paint the facility pictures during idle time so the first dock is instant. */

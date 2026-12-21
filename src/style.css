@@ -1274,3 +1274,16 @@ button.style-hint { background: rgba(255, 196, 107, 0.08); border: 1px solid rgb
 }
 .coach-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .coach-btns button { padding: 5px 10px; font-size: 13px; }
+
+/* ── special places (data/places): listed under their body in the system pop-up */
+.places { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.place { border-left: 2px solid rgba(255, 196, 107, 0.55); padding: 6px 0 6px 10px; background: rgba(255, 196, 107, 0.04); }
+.place.waits { border-left-color: #ffc46b; background: rgba(255, 196, 107, 0.09); }
+.place-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.place-head b { font-size: 13px; color: #ffe3b0; }
+.place-icon { font-size: 14px; }
+.place-desc { margin: 4px 0 6px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.place button { font-size: 12px; padding: 4px 10px; border-color: rgba(255, 196, 107, 0.6); color: #ffd38a; }
+.tag.place { --c: #ffc46b; }
+.tag.place-new { --c: #ff9a5a; font-weight: 700; }
+.place-head .tag { white-space: nowrap; padding-right: 10px; }

@@ -32,7 +32,9 @@ import { HEROES, HERO_ORDER, isHero } from '../src/data/heroes';
 import { heroEnding, heroProgress, meter, nextNeeds, jobsLeft, hired } from '../src/state';
 import { GATED, STYLES, type MeterId } from '../src/data/styles';
 import type { GoodId } from '../src/types';
-import { EVENT_ART_IDS, eventLook } from '../src/art/eventart';
+import { EVENT_ART_IDS, PLACE_ART_IDS, eventLook, placeLook } from '../src/art/eventart';
+import { PLACES, PLACE_BY_ID, PLACE_LEADS } from '../src/data/places';
+import { placeEvent, placeStory, placesIn, visitPlace } from '../src/state';
 
 const errors: string[] = [];
 const err = (m: string) => errors.push(m);
@@ -79,6 +81,20 @@ for (const sc of ALL_SCENES) {
     }
   }
 }
+// special places: on real bodies away from the stations, each with a painting, someone to meet and small events
+for (const p of PLACES) {
+  const b = BODY_BY_ID[p.body];
+  if (!b) { err(`place ${p.id}: unknown body ${p.body}`); continue; }
+  if (b.station) err(`place ${p.id}: on a station body`);
+  if (!placeLook(p.id)) err(`place ${p.id}: no painting`);
+  if (!p.quiet.length) err(`place ${p.id}: no quiet lines`);
+  const here = ALL_SCENES.filter((sc) => sc.trigger === 'visit' && sc.at === p.id);
+  if (!here.some((sc) => sc.once !== false && !sc.cond)) err(`place ${p.id}: nobody to meet on the first visit`);
+  if (!here.some((sc) => sc.once === false)) err(`place ${p.id}: no small events`);
+}
+for (const id of PLACE_ART_IDS) if (!PLACE_BY_ID[id]) err(`place art for unknown place ${id}`);
+for (const sc of ALL_SCENES) if (sc.trigger === 'visit' && !PLACE_BY_ID[sc.at!]) err(`${sc.id}: unknown place ${sc.at}`);
+for (const l of PLACE_LEADS) if (!BODY_BY_ID[l.at] && !SYSTEM_BY_ID[l.at]) err(`place lead "${l.text}": unknown place ${l.at}`);
 for (const s of SYSTEMS) if (!s.bodies.length) err(`${s.id}: no bodies`);
 // every protagonist: a face, a prologue at their start station, an arc whose places exist, endings set by some scene
 for (const id of HERO_ORDER) {
@@ -696,6 +712,31 @@ if (galaxyHeart < galaxyRuns * 0.9) err(`only ${galaxyHeart}/${galaxyRuns} galax
   const s = newGame();
   s.up.deep = 3;
   for (const st of STATIONS.filter((x) => regionOf(SYSTEM_OF[x]) !== 'local')) contractBoard(s, st);
+}
+// every errand from the special places can be finished: visit them all, dock where they send us, repeat
+{
+  const s = newGame();
+  const one = () => 0;
+  const at = (body: string) => { s.system = SYSTEM_OF[body]; s.body = body; if (!s.visited.includes(s.system)) s.visited.push(s.system); };
+  for (let round = 0; round < 6; round++) {
+    s.res.food = 80; s.res.credits = 2000; s.cargo.seeds = Math.max(1, s.cargo.seeds);
+    if (round === 2) survey(s, 'lacaille_b');
+    for (const p of PLACES) {
+      if (!placesIn(s, SYSTEM_OF[p.body]).includes(p)) continue;
+      at(p.body);
+      visitPlace(s, p.id);
+      for (let k = 0; k < 4; k++) { const sc = placeStory(s, p.id); if (!sc) break; play(s, sc, one); }
+      const e = placeEvent(s, p.id, one);
+      if (e) play(s, e, rng(round + 1));
+    }
+    for (const sc of ALL_SCENES.filter((x) => x.id.startsWith('pl_') && (x.trigger === 'dock' || x.trigger === 'arrive'))) {
+      if (sc.trigger === 'dock') { at(sc.at!); for (const d of dockAutoScenes(s)) if (d.id === sc.id) play(s, d, one); }
+      else { s.system = sc.at!; for (const d of arrivalScenes(s)) if (d.id === sc.id) play(s, d, one); }
+    }
+  }
+  for (const l of PLACE_LEADS) if (check(s, l.cond)) err(`place errand never finished: ${l.text}`);
+  for (const sc of ALL_SCENES.filter((x) => x.id.startsWith('pl_') && x.once !== false)) if (!s.scenesDone.includes(sc.id) && sc.id !== 'pl_proxima_2' && sc.id !== 'pl_proxima_hello') err(`place scene ${sc.id} never played`);
+  console.log(`places: ${PLACES.length} places, ${ALL_SCENES.filter((x) => x.trigger === 'visit').length} visit scenes, all errands finish`);
 }
 if (finished < RUNS * 0.9) err(`only ${finished}/${RUNS} bot runs finished`);
 if (!opened) err('no bot run reached the best ending');

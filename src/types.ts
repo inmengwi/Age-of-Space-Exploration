@@ -88,8 +88,9 @@ export interface Scene {
    * dock: at station body `at` (priority >= 50 plays automatically, others are listed as news)
    * survey: when body `at` is surveyed
    * crew: crew conversation  ·  travel: random event during a jump
+   * visit: on visiting the special place `at` (data/places): once scenes first, else a repeatable one at random
    */
-  trigger: 'arrive' | 'dock' | 'survey' | 'crew' | 'travel';
+  trigger: 'arrive' | 'dock' | 'survey' | 'crew' | 'travel' | 'visit';
   at?: string;
   crew?: CrewId;
   cond?: Cond;
@@ -127,6 +128,24 @@ export interface Body {
   skim?: 'gas' | 'ice'; // fuel can be harvested here
   station?: Station;
   au?: number; // orbit (or distance from the centre) for the system chart
+}
+
+/** A special place on a body that is not a station: ruins, camps, wrecks, hermits… Visiting takes hours and may
+ *  play a story scene (someone to meet) or a small event (trigger 'visit' scenes). */
+export interface Place {
+  id: string;
+  body: string;
+  name: string;
+  /** What kind of place it is, in a word or two (shown as a tag). */
+  kind: string;
+  icon: string;
+  desc: string;
+  /** Hours a visit takes (the ship moves to the body first if it is elsewhere). */
+  hours: number;
+  /** Hidden on the charts until this holds (a rumour, a survey…). */
+  cond?: Cond;
+  /** Lines shown when nothing happens on a visit. */
+  quiet: string[];
 }
 
 export interface StarSystem {

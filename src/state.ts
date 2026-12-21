@@ -1,4 +1,5 @@
-import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId, HeroId, PerkKind, ResourceId, Scene, UnitKey, UpgradeId } from './types';
+import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId, HeroId, PerkKind, Place, ResourceId, Scene, UnitKey, UpgradeId } from './types';
+import { PLACES, PLACE_BY_ID, PLACE_LEADS, PLACE_SCENES } from './data/places';
 import { CREW, CREW_ORDER, FLAG_PERKS, WHOLE_PERKS } from './data/crew';
 import { MATE_SCENES } from './data/mates';
 import { DEEP_STORY } from './data/deepstory';
@@ -16,7 +17,7 @@ import { HEROES, type HeroStep } from './data/heroes';
 import { HERO_SCENES } from './data/herostory';
 import { GATED, METERS, STYLES, type MeterId, type TallyId } from './data/styles';
 
-export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES];
+export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES, ...PLACE_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
 
 /** The single save of earlier versions; moved into slot 1 on first boot. */
@@ -1076,6 +1077,45 @@ export const tavernScenes = (s: GameState) =>
 export const surveyScenes = (s: GameState, body: string) =>
   ALL_SCENES.filter((sc) => sc.trigger === 'survey' && sc.at === body && sceneAvailable(s, sc)).sort(byPriority);
 
+// ───────────────────────────── special places (data/places)
+
+/** Places on the charts of this system: hidden ones show once their rumour is heard. */
+export const placesIn = (s: GameState, system: string): Place[] =>
+  PLACES.filter((p) => SYSTEM_OF[p.body] === system && check(s, p.cond));
+
+/** Someone waiting at the place: the once scene a visit would play now. */
+export const placeStory = (s: GameState, id: string): Scene | undefined =>
+  ALL_SCENES.filter((sc) => sc.trigger === 'visit' && sc.at === id && isOnce(sc) && sceneAvailable(s, sc)).sort(byPriority)[0];
+
+/** What happens on a visit: whoever waits there first, else now and then a small event of the place. */
+export function placeEvent(s: GameState, id: string, rnd = Math.random): Scene | undefined {
+  const story = placeStory(s, id);
+  if (story) return story;
+  const pool = ALL_SCENES.filter((sc) => sc.trigger === 'visit' && sc.at === id && !isOnce(sc) && sceneAvailable(s, sc));
+  if (!pool.length || rnd() > 0.6) return undefined;
+  const total = pool.reduce((a, sc) => a + (sc.weight ?? 1), 0);
+  let r = rnd() * total;
+  for (const sc of pool) {
+    r -= sc.weight ?? 1;
+    if (r <= 0) return sc;
+  }
+  return pool[pool.length - 1];
+}
+
+/** Go to the place (moving to its body first) and spend the hours of the visit. */
+export function visitPlace(s: GameState, id: string): string[] {
+  const p = PLACE_BY_ID[id];
+  const out = moveTo(s, p.body);
+  out.push(...spendHours(s, p.hours), `${p.hours}시간 머물렀다`);
+  if (!has(s, `seen:${id}`)) {
+    s.flags.push(`seen:${id}`);
+    s.fame += 1;
+    out.push('명성 +1');
+    addLog(s, `${BODY_BY_ID[p.body].name.split(' · ')[0]}의 ${p.name}에 처음 들렀다.`);
+  }
+  return out;
+}
+
 /** Bodies where a story still waits (Noa's perk). She senses it, so scene conditions are ignored. */
 export const storyBodies = (s: GameState) =>
   new Set(ALL_SCENES.filter((sc) => sc.trigger === 'survey' && sc.at && !s.scenesDone.includes(sc.id)).map((sc) => sc.at!));
@@ -1154,6 +1194,8 @@ export function leads(s: GameState): Lead[] {
     add('world', 'GJ 1061의 침묵석', 'gj1061', has(s, 'mute_gj'));
     add('world', '티가든 별의 침묵석', 'teegarden', has(s, 'mute_tee'));
   }
+  // errands from the special places
+  for (const l of PLACE_LEADS) if (check(s, l.cond)) add('world', l.text, l.at);
   // shipmates' own stories, nearest first (the panel folds the rest away)
   const waiting = s.crew
     .map((id) => CREW[id])
