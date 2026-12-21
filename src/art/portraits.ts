@@ -410,6 +410,9 @@ const SPEAKER_FACE: Record<string, string> = {
   '메아리호 항해장 (기록)': 'echo_navigator', '메아리호 항해일지': 'echo_navigator',
   '약탈선 「검은 혜성」': 'raider', '화성 순찰함장': 'mars_captain', '부두 노동자': 'dockworker', '바너드 광부': 'barnard_miner',
   '림 가문 밀사': 'rim_courier', '방랑 선단 「물결」': 'nomad_hail', '매듭 회의 원로': 'knot_elder', '부두 평의회 종지기': 'bell_keeper', '칼리스토 해적 방송': 'pirate', '울림회 조율사': 'tuner',
+  '얼음꾼 도르카': 'barnard_miner', '노탐사가 세바 린드': 'expedition_lead', '묘지기 유안': 'pioneer_elder', '초병 레아 문': 'soldier',
+  '개척지 정비공 레오': 'dockworker', '선단 요리사 토마': 'nomad_hail', '고철왕 브론': 'scav', '퇴역 포수 하무라': 'captain', '까마귀단 포수 데크': 'pirate',
+  '발굴단장 테렌 오두': 'scholar', '시장지기': 'thug',
   '바르둔 씨족장': 'barduun', '누마 기록자': 'numa_npc', '누마 짐꾼': 'numa_npc', '대관측사제 오슬라': 'osla', '아르셀 관측사제': 'arsel_npc', '기억자 하엘': 'hael', '실렌 기억자': 'silen_npc',
 };
 

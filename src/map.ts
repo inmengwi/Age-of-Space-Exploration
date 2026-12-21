@@ -130,6 +130,8 @@ export class StarMap {
   selected: string | null = null;
   hint: Set<string> = new Set(); // systems marked ✦
   hintBodies: Set<string> = new Set();
+  /** Bodies of this system with a special place (true: someone waits there). */
+  placeBodies: Map<string, boolean> = new Map();
   onSelect: (id: string | null) => void = () => {};
   onBody: (id: string) => void = () => {};
 
@@ -1590,6 +1592,10 @@ export class StarMap {
       ctx.stroke();
     }
     if (this.hintBodies.has(b.id)) label('✦', x + size + 8, y - size - 2, `rgba(242,139,211,${0.6 + 0.4 * Math.sin(t / 300)})`, 13, 700);
+    if (this.placeBodies.has(b.id)) {
+      const waits = this.placeBodies.get(b.id);
+      label(waits ? '◆!' : '◆', x - size - 10, y - size - 2, waits ? `rgba(255,196,107,${0.65 + 0.35 * Math.sin(t / 260)})` : 'rgba(255,196,107,0.75)', 12, 700);
+    }
     const name = b.name.split(' · ')[0];
     const text = `${name}${surveyed ? '' : ' ?'}`;
     this.ctx.font = this.font(11);
