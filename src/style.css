@@ -1329,3 +1329,20 @@ em.cheap { color: #7ee6a0; font-style: normal; font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .port.tier-5 .card { animation: none; } }
 .tag.civ { --c: #7affd0; }
 .place-desc.treaty { color: #7affd0; font-size: 11.5px; }
+
+/* profile picture zoom: tap a big portrait to see the whole picture */
+[data-zoom] { cursor: zoom-in; transition: filter 0.15s; }
+[data-zoom]:hover, [data-zoom]:focus-visible { filter: brightness(1.15); outline: none; }
+#zoom {
+  position: fixed; inset: 0; z-index: 60; /* above #modal (45) */
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 16px; background: rgba(4, 8, 18, 0.9); cursor: zoom-out; animation: rise 0.18s ease-out;
+}
+.zoom-pic { margin: 0; width: min(92vw, calc((100dvh - 80px) * 0.8)); aspect-ratio: 4 / 5; }
+.zoom-pic:not(.ai) { width: min(80vw, calc(100dvh - 80px), 480px); aspect-ratio: 1; }
+.zoom-pic img, .zoom-pic svg {
+  width: 100%; height: 100%; display: block; object-fit: contain;
+  border-radius: 12px; box-shadow: 0 0 0 1px rgba(143, 233, 255, 0.3), 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.zoom-pic:not(.ai) svg { border-radius: 50%; }
+.zoom-hint { font-size: 12px; color: var(--muted, #8892b0); margin: 0; }
