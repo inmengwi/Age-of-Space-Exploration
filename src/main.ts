@@ -67,8 +67,40 @@ const hash = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) %
 /** Face image for a crew id or speaker name; falls back to an initial. */
 const face = (who: string, fallback: string, cls = '') => {
   const svg = portrait(who);
-  return svg ? `<span class="portrait img ${svg.startsWith('<img') ? 'ai' : ''} ${cls}">${svg}</span>` : `<span class="portrait ${cls}">${esc(fallback)}</span>`;
+  // big (profile) portraits open the whole picture when tapped
+  const zoom = cls === 'big' ? ` data-zoom="${esc(who)}" role="button" tabindex="0" title="크게 보기"` : '';
+  return svg ? `<span class="portrait img ${svg.startsWith('<img') ? 'ai' : ''} ${cls}"${zoom}>${svg}</span>` : `<span class="portrait ${cls}">${esc(fallback)}</span>`;
 };
+
+/** Full-size view of a profile picture, over everything; any tap or Esc closes it. */
+function openZoom(who: string) {
+  const svg = portrait(who);
+  if (!svg) return;
+  closeZoom();
+  const z = document.createElement('div');
+  z.id = 'zoom';
+  z.setAttribute('role', 'dialog');
+  z.setAttribute('aria-label', '초상화 크게 보기');
+  z.innerHTML = `<figure class="zoom-pic ${svg.startsWith('<img') ? 'ai' : ''}">${svg}</figure><p class="zoom-hint">아무 곳이나 누르면 닫힙니다</p>`;
+  z.onclick = closeZoom;
+  document.body.append(z);
+}
+const closeZoom = () => document.getElementById('zoom')?.remove();
+document.addEventListener('click', (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-zoom]');
+  if (el) openZoom(el.dataset.zoom!);
+});
+window.addEventListener('keydown', (e) => {
+  const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-zoom]') : null;
+  if (el && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    openZoom(el.dataset.zoom!);
+  } else if (e.key === 'Escape' && document.getElementById('zoom')) {
+    // close only the picture, not the profile behind it
+    e.stopImmediatePropagation();
+    closeZoom();
+  }
+}, true);
 const art = (svg: string, cls = '') => `<div class="card-art ${cls}">${svg}</div>`;
 
 $('#app').innerHTML = `
