@@ -1244,3 +1244,32 @@ button.style-hint { background: rgba(255, 196, 107, 0.08); border: 1px solid rgb
   .side { position: sticky; bottom: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
   .tips.open { left: 8px; right: 8px; }
 }
+
+/* hands-on tutorial (src/tutorial.ts, user asked 2026-12-21): a glowing ring around the one real button to use
+   next, and the guide's bubble beside it. The ring lets taps through; the bubble never blocks the rest. */
+.coach-ring {
+  position: fixed; z-index: 35; pointer-events: none;
+  border: 2px solid var(--accent2); border-radius: 8px;
+  box-shadow: 0 0 0 3px rgba(255, 196, 107, 0.18), 0 0 18px rgba(255, 196, 107, 0.55);
+  animation: coachPulse 1.4s ease-in-out infinite;
+  transition: left 0.15s, top 0.15s, width 0.15s, height 0.15s;
+}
+@keyframes coachPulse { 50% { box-shadow: 0 0 0 6px rgba(255, 196, 107, 0.08), 0 0 26px rgba(255, 196, 107, 0.8); } }
+.coach {
+  position: fixed; z-index: 36; padding: 10px 12px 10px;
+  background: var(--panel-solid, #0a1222); border: 1px solid var(--accent2);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  font-size: 14px; line-height: 1.55;
+}
+.coach p { margin: 6px 0 8px; }
+.coach-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.coach-head b { color: var(--accent2); letter-spacing: 0.06em; }
+.coach-head span { margin-left: auto; color: var(--muted); font-size: 12px; }
+.coach-sigil {
+  flex: none; width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3d6, #ffc46b 50%, #7a4a10 85%);
+  box-shadow: 0 0 8px rgba(255, 196, 107, 0.7);
+}
+.coach-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.coach-btns button { padding: 5px 10px; font-size: 13px; }
