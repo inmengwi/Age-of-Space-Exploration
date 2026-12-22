@@ -68,6 +68,9 @@ export interface PortCiv {
   pop: string;
   /** What you see from the window as you come in: the one thing that makes this port itself. */
   scene: string;
+  /** A people of its own (not human): its facility pictures are `<room>_<look>` and its rooms carry own names. */
+  look?: 'numa' | 'arsel';
+  rooms?: Partial<Record<RoomKey, string>>;
 }
 
 export const PORT_CIV: Record<string, PortCiv> = {
@@ -81,8 +84,10 @@ export const PORT_CIV: Record<string, PortCiv> = {
   epseri_belt: { tier: 2, pop: '약 2,300', scene: '소행성대 한복판의 연구 모듈들. 학자와 광부가 같은 식당에서 같은 통조림을 먹는다.' },
   ross128_b: { tier: 1, pop: '340명', scene: '언덕 위 돔 일곱 채와 주점 "마지막 불빛"의 간판 하나. 그 너머로는 아무도 살지 않는다.' },
   tauceti_disk: { tier: 3, pop: '약 9만', scene: '먼지 원반 안쪽에 떠 있는 회전 고리. 연합에서 금지한 엔진을 파는 가게들이 불을 밝히고 있다.' },
-  wolf1061_c: { tier: 4, pop: '약 2억 (누마)', scene: '1.5G의 행성 표면은 텅 비어 있다. 모든 것은 땅 밑 수십 킬로미터, 아홉 씨족의 동굴 도시 「깊은 우물」에 있다. 궤도 승강기 끝의 항구만 하늘에 떠 있다.' },
-  gj667_cc: { tier: 4, pop: '약 9억 (아르셀)', scene: '세 개의 해가 하늘에 떠 있는 바다 행성. 수평선까지 이어진 떠 있는 사원들 위로 거울 탑이 세 해의 빛을 모은다.' },
+  wolf1061_c: { tier: 4, pop: '약 2억 (누마)', scene: '1.5G의 행성 표면은 텅 비어 있다. 모든 것은 땅 밑 수십 킬로미터, 아홉 씨족의 동굴 도시 「깊은 우물」에 있다. 궤도 승강기 끝의 항구만 하늘에 떠 있다.', look: 'numa',
+    rooms: { supply: '무게 창고', dock: '승강기 하역장', contracts: '짐 맡김 터', market: '우물 시장', shipyard: '단조 조선소', academy: '기록 동굴', broker: '탁본 거래소', tavern: '짐 내려놓는 집' } },
+  gj667_cc: { tier: 4, pop: '약 9억 (아르셀)', scene: '세 개의 해가 하늘에 떠 있는 바다 행성. 수평선까지 이어진 떠 있는 사원들 위로 거울 탑이 세 해의 빛을 모은다.', look: 'arsel',
+    rooms: { supply: '거울빛 보급원', dock: '물길 부두', contracts: '신탁의 연못', market: '조수 시장', shipyard: '조개 조선소', academy: '별 읽는 사원', broker: '메아리 문서고', tavern: '세 해 정원' } },
   fomalhaut_ring: { tier: 5, pop: '약 300만 (실렌)', scene: '고리의 얼음 그늘에 숨은 정거장은 금속이 아니라 빛과 얼음으로 지어졌다. 2천 년 동안 한 번도 멈추지 않고 모양을 바꿔 왔다고 한다.' },
   // ── beyond the zone
   lhs1140_b: { tier: 1, pop: '60명', scene: '얼음 껍질 위에 뜬 물방울 모양 연구 모듈 하나. 그 아래 바다를 듣는 사람들이 산다.' },
