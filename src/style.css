@@ -1305,25 +1305,25 @@ em.cheap { color: #7ee6a0; font-style: normal; font-size: 11px; }
 .port.tier-1 { --tier-c: #d08a4a; background: linear-gradient(180deg, rgba(26, 16, 8, 0.97), rgba(10, 7, 4, 0.99)); }
 .port.tier-1 .card { border-color: rgba(208, 138, 74, 0.45); background: rgba(40, 24, 12, 0.55); border-style: dashed; }
 .port.tier-1 .card h3 { color: #f0b47a; }
-.port.tier-1 .card-art img, .port.tier-1 .card-art canvas { filter: sepia(0.55) saturate(0.75) brightness(0.8) contrast(1.15); }
+.port.tier-1 .card-art img:not(.tiered), .port.tier-1 .card-art canvas { filter: sepia(0.55) saturate(0.75) brightness(0.8) contrast(1.15); }
 .port.tier-1 .port-banner img { filter: sepia(0.35) brightness(0.85); }
 .port.tier-1 .port-head h2 { text-shadow: none; color: #f6d3ab; }
 /* 2 개척 기지: bare steel, utility */
 .port.tier-2 { --tier-c: #b7c2d4; }
 .port.tier-2 .card { border-color: rgba(160, 172, 190, 0.35); background: rgba(20, 24, 30, 0.7); }
-.port.tier-2 .card-art img, .port.tier-2 .card-art canvas { filter: grayscale(0.45) contrast(1.05) brightness(0.9); }
+.port.tier-2 .card-art img:not(.tiered), .port.tier-2 .card-art canvas { filter: grayscale(0.45) contrast(1.05) brightness(0.9); }
 /* 3 정착 도시: the console look as it is */
 .port.tier-3 { --tier-c: #5ee7ff; }
 /* 4 항성 수도: bright, polished, busy */
 .port.tier-4 { --tier-c: #9ff3ff; background: radial-gradient(120% 60% at 50% 0%, rgba(94, 231, 255, 0.12), transparent 60%), linear-gradient(180deg, rgba(6, 14, 30, 0.97), rgba(3, 8, 18, 0.99)); }
 .port.tier-4 .card { border-color: rgba(159, 243, 255, 0.45); box-shadow: 0 0 18px rgba(94, 231, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.04); }
 .port.tier-4 .card h3 { color: #ffffff; text-shadow: 0 0 10px rgba(159, 243, 255, 0.6); }
-.port.tier-4 .card-art img, .port.tier-4 .card-art canvas { filter: saturate(1.2) brightness(1.08) contrast(1.05); }
+.port.tier-4 .card-art img:not(.tiered), .port.tier-4 .card-art canvas { filter: saturate(1.2) brightness(1.08) contrast(1.05); }
 /* 5 초문명: light and ice that does not behave */
 .port.tier-5 { --tier-c: #d6b8ff; background: radial-gradient(90% 50% at 30% 0%, rgba(200, 168, 255, 0.16), transparent 60%), radial-gradient(70% 50% at 90% 30%, rgba(94, 231, 255, 0.1), transparent 60%), linear-gradient(180deg, rgba(12, 8, 26, 0.97), rgba(5, 3, 12, 0.99)); }
 .port.tier-5 .card { border-color: transparent; background: linear-gradient(rgba(16, 10, 32, 0.85), rgba(16, 10, 32, 0.85)) padding-box, linear-gradient(120deg, #c8a8ff, #5ee7ff, #ffd6f5, #c8a8ff) border-box; background-size: 100% 100%, 300% 300%; animation: civShimmer 9s linear infinite; }
 .port.tier-5 .card h3 { color: #efe4ff; text-shadow: 0 0 12px rgba(200, 168, 255, 0.8); letter-spacing: 0.12em; }
-.port.tier-5 .card-art img, .port.tier-5 .card-art canvas { filter: hue-rotate(205deg) saturate(1.35) brightness(1.05); }
+.port.tier-5 .card-art img:not(.tiered), .port.tier-5 .card-art canvas { filter: hue-rotate(205deg) saturate(1.35) brightness(1.05); }
 .port.tier-5 .port-head h2 { text-shadow: 0 0 24px rgba(200, 168, 255, 0.6); }
 @keyframes civShimmer { to { background-position: 0 0, 300% 0; } }
 @media (prefers-reduced-motion: reduce) { .port.tier-5 .card { animation: none; } }
