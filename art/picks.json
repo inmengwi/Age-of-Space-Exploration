@@ -1,5 +1,14 @@
 {
-  "_doc": "Which generated image wins for an id (overrides batch order), and draft batches that are never packed.",
-  "pick": { "portrait_seoyun": "art/gen/seoyun-v2/portrait_seoyun_b.jpg" },
-  "drafts": ["seoyun-v2"]
+ "_doc": "Which generated image wins for an id (overrides batch order), and draft batches that are never packed.",
+ "pick": {
+  "portrait_seoyun": "art/gen/seoyun-v2/portrait_seoyun_b.jpg",
+  "portrait_nomad": "art/gen/chatgpt-05/portrait_nomad.jpg",
+  "portrait_empire": "art/gen/chatgpt-05/portrait_empire.jpg",
+  "portrait_union": "art/gen/chatgpt-05/portrait_union.jpg",
+  "portrait_android": "art/gen/chatgpt-05/portrait_android.jpg",
+  "portrait_freeport": "art/gen/chatgpt-05/portrait_freeport.jpg"
+ },
+ "drafts": [
+  "seoyun-v2"
+ ]
 }
