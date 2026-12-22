@@ -21,19 +21,21 @@ function url(key: string, paint: () => HTMLCanvasElement): string {
 const img = (key: string, paint: () => HTMLCanvasElement, alt: string) => `<img src="${url(key, paint)}" alt="${alt}" decoding="async">`;
 /** A painted (AI) facility picture when there is one, else the canvas painting. A port's development tier
  *  (data/civ) picks its own picture `<key>_t<tier>` when one was painted; those carry class "tiered". */
-const room = (key: string, paint: () => HTMLCanvasElement, alt: string, tier?: number) =>
-  tier && AI_ROOMS.has(`${key}_t${tier}`)
+const room = (key: string, paint: () => HTMLCanvasElement, alt: string, tier?: number, look?: string) =>
+  look && AI_ROOMS.has(`${key}_${look}`)
+    ? `<img class="tiered" src="./art/r/${key}_${look}.webp" alt="${alt}" decoding="async">`
+    : tier && AI_ROOMS.has(`${key}_t${tier}`)
     ? `<img class="tiered" src="./art/r/${key}_t${tier}.webp" alt="${alt}" decoding="async">`
     : AI_ROOMS.has(key) ? `<img src="./art/r/${key}.webp" alt="${alt}" decoding="async">` : img(key, paint, alt);
 
-export const supplyScene = (tier?: number) => room('supply', supply, '보급소', tier);
-export const dockScene = (tier?: number) => room('dock', dock, '하역장', tier);
-export const contractsScene = (tier?: number) => room('contracts', contracts, '의뢰 게시판', tier);
-export const marketScene = (tier?: number) => room('market', market, '교역소', tier);
-export const shipyardScene = (tier?: number) => room('shipyard', shipyard, '조선소', tier);
-export const academyScene = (tier?: number) => room('academy', academy, '학회 창구', tier);
-export const brokerScene = (tier?: number) => room('broker', broker, '자료 중개상', tier);
-export const tavernScene = (tier?: number) => room('tavern', tavern, '주점', tier);
+export const supplyScene = (tier?: number, look?: string) => room('supply', supply, '보급소', tier, look);
+export const dockScene = (tier?: number, look?: string) => room('dock', dock, '하역장', tier, look);
+export const contractsScene = (tier?: number, look?: string) => room('contracts', contracts, '의뢰 게시판', tier, look);
+export const marketScene = (tier?: number, look?: string) => room('market', market, '교역소', tier, look);
+export const shipyardScene = (tier?: number, look?: string) => room('shipyard', shipyard, '조선소', tier, look);
+export const academyScene = (tier?: number, look?: string) => room('academy', academy, '학회 창구', tier, look);
+export const brokerScene = (tier?: number, look?: string) => room('broker', broker, '자료 중개상', tier, look);
+export const tavernScene = (tier?: number, look?: string) => room('tavern', tavern, '주점', tier, look);
 
 export function stationExterior(bodyId: string, economy: Economy, accent: string, seed: number): string {
   if (AI_STATIONS.has(bodyId)) return `<img src="./art/x/${bodyId}.webp" alt="정거장 외관" decoding="async">`;
