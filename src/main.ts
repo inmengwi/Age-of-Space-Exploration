@@ -1,5 +1,5 @@
 import './style.css';
-import type { Body, Contract, CrewId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
+import type { Body, Contract, CrewId, FaultId, GameState, GoodId, Scene, SceneNode, UnitKey, UpgradeId } from './types';
 import { CREW, CREW_ORDER, FLAG_PERKS, PERK_TEXT, WHOLE_PERKS } from './data/crew';
 import { HEROES, HERO_ORDER, isHero } from './data/heroes';
 import { METERS, STYLES, type MeterId } from './data/styles';
@@ -17,6 +17,7 @@ import {
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save as saveState, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
   survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, ERRAND, errandOpen, oddJob, heroPay, payHeroSteps, nextLevel, bountyHere, completeBounty,
+  CARE, contractTroubles, dangerOf, docked, faultPrice, fieldDays, gaugeOf, intactOf, joltCargo, jumpRisk, mendFault, odds, pickHazard, tryRoll,
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, shipFit, supplyPrice, jobsMax, placesIn, placeStory, placeEvent, visitPlace,
   loreKnown, loreMore, loreNews, loreOpen,
@@ -24,6 +25,7 @@ import {
   HOURS, forSale, clock, calendar, dateLabel, dateStamp, dailyWages, nextPayday, spendHours, trade, jobsLeft, jobPay, installDays, marketNews, marketRumours, newsText, exportsOf, importsOf,
 } from './state';
 import { COMMON, GOOD_ORDER, MARKETS } from './data/trade';
+import { FAULTS, TRAITS } from './data/hazards';
 import { gearOf } from './battle/outcome';
 import { runFleet } from './fleet/ui';
 import { buyEscort, escortBlock, escortRepairCost, maxEscorts, nextEscortFame, repairEscort, sellEscort } from './fleet/outcome';
@@ -129,6 +131,7 @@ $('#app').innerHTML = `
       <div class="map-left">
         <button class="map-btn amber" id="btn-dock-back" hidden><i class="mb-ic">◀</i><span class="mb-l">정거장으로</span><span class="mb-v" id="dock-n"></span></button>
         <button class="map-btn" id="btn-dest" aria-expanded="false" aria-controls="dest"><i class="mb-ic">➤</i><span class="mb-l">도약 목적지</span><span class="mb-v num" id="dest-n"></span></button>
+        <button class="map-btn alert steady" id="btn-faults" hidden><i class="mb-ic">⚠</i><span class="mb-l">배 고장</span><span class="mb-v num" id="faults-n"></span></button>
         <button class="map-btn" id="btn-sys" aria-expanded="false" aria-controls="system"><i class="mb-ic">◎</i><span class="mb-l">현재 항성계</span><span class="mb-v" id="sys-n"></span></button>
       </div>
       <div class="dest-list" id="dest" hidden></div>
@@ -187,6 +190,7 @@ $('#btn-dock-back').onclick = async () => {
   await pendingDock();
   showStation();
 };
+$('#btn-faults').onclick = () => { if (!busy) openFaults(); };
 $('#btn-dest').onclick = () => setPop($('#dest').hidden ? 'dest' : null);
 $('#btn-sys').onclick = () => setPop($('#system').hidden ? 'system' : null);
 map.onSelect = () => {
@@ -504,6 +508,7 @@ function renderJumpbar() {
   const sys = SYSTEM_BY_ID[id!];
   const c = jumpCost(S, id!);
   const can = canJump(S, id!);
+  const risk = jumpRisk(S, id!);
   el.classList.toggle('blocked', !can.ok);
   // out of reach: the first stop of the shortest chain of jumps, or a word on the drive
   let via: { id: string; ly: number; hops: number } | null = null;
@@ -516,11 +521,18 @@ function renderJumpbar() {
   el.innerHTML = `<div class="jb-head"><b>${esc(sys.name.replace(/ \(.+\)/, ''))}</b><span class="jb-tags">${destTags(id!)}</span><button class="jb-x" id="jb-close" title="선택 해제">✕</button></div>
     <p class="jb-meta"><span class="tag" style="--c:${REGIONS[regionOf(id!) as RegionId].color}">${esc(regionName(id!))}</span> ${esc(sys.spectral)} · 천체 ${sys.bodies.length}곳${sys.bodies.some((b) => b.station) ? '' : ' · 정거장 없음'}${sys.flare ? ' · <span class="warn-inline">플레어 별</span>' : ''}</p>
     <div class="jb-cost"><span class="jb-ly">${c.ly.toFixed(2)}<small>광년</small></span>${c.deep ? '<span class="tag deep">심우주</span>' : ''}<span>${c.days}<small>일</small></span><span>연료 ${c.fuel}<small>/${S.res.fuel}</small></span><span>식량 ${c.food}</span></div>
+    ${inRange(S, id!) ? `<div class="jb-risk r${risk.level}"><span class="rk"><i aria-hidden="true">${[0, 1, 2, 3].map((n) => `<b class="${n <= risk.level ? 'on' : ''}"></b>`).join('')}</i>항로 위험 <b>${risk.name}</b></span><button class="care${S.care ? ' on' : ''}" id="jb-care" aria-pressed="${S.care}" title="도약 기간 +${Math.round(CARE * 100)}%, 난관을 만날 확률 절반">신중 항해 ${S.care ? '켬' : '끔'}</button>${risk.why.length ? `<small>${risk.why.map(esc).join(' · ')}</small>` : ''}</div>` : ''}
     ${can.ok ? '' : `<p class="jb-warn">${esc(can.reason ?? '')}</p>`}
     ${via ? `<button class="link jb-via" id="jb-via">경유 항로 ▸ 먼저 ${esc(SYSTEM_BY_ID[via.id].name.replace(/ \(.+\)/, ''))} <small>(${ly1(via.ly)}광년 · 모두 도약 ${via.hops}번)</small></button>` : ''}
     ${noRoute ? `<p class="jb-hint">지금 엔진으로는 이어지는 항로가 없다. 조선소에서 도약 엔진을 개조하자.</p>` : ''}
     <div class="jb-btns">${can.ok ? '<button class="primary jb-go" id="jb-go">도약 ▶</button>' : ''}<button class="ghost" id="jb-peek">항성계 보기</button></div>`;
   $('#jb-go')?.addEventListener('click', () => doJump(id!));
+  $('#jb-care')?.addEventListener('click', () => {
+    S.care = !S.care;
+    toast([S.care ? `신중 항해: 도약 기간 +${Math.round(CARE * 100)}%, 난관 확률 절반` : '보통 속도로 항해한다']);
+    save(S);
+    refresh();
+  });
   $('#jb-peek').onclick = () => map.focusSystem(id!);
   if (via) $('#jb-via').onclick = () => map.select(via!.id);
   $('#jb-close').onclick = () => map.select(null);
@@ -568,6 +580,15 @@ function renderTarget() {
   renderDest();
 }
 
+/** How dangerous a contract is, and its catch. */
+function dangerTags(c: Contract, hint = false): string {
+  const d = dangerOf(c);
+  const t = c.trait ? TRAITS[c.trait] : undefined;
+  if (d === 1 && !t) return '';
+  const fight = c.kind === 'escort' || c.kind === 'bounty';
+  return `<span class="danger d${d}"><span class="tag dg">${d === 3 ? '매우 위험' : '위험'}</span>${t ? `<span class="tag dg">${esc(t.name)}</span>` : ''}${fight ? '<span class="tag dg">전투</span>' : ''}${intactOf(c) < 100 ? `<span class="tag dg">${esc(gaugeOf(c))} ${intactOf(c)}%</span>` : ''}${hint && t ? `<small>${esc(t.hint)}</small>` : ''}</span>`;
+}
+
 /** Contracts taken at station boards: listed inside the missions pop-up, each one tap from the chart. */
 function contractsBox() {
   if (!S.contracts.length) return '<h3>맡은 의뢰</h3><p class="meta">맡은 의뢰가 없다. 정거장 의뢰 게시판에서 일을 맡을 수 있다.</p>';
@@ -577,7 +598,7 @@ function contractsBox() {
     const warn = c.kind === 'escort' ? (c.ambushed ? ' · 매복 격퇴함' : ' · 도중에 매복 위험') : '';
     const raid = c.kind === 'bounty' && c.system === S.system ? `<button class="danger block" data-raid="${c.id}">은신처 습격</button>` : '';
     const sys = c.kind === 'survey' ? SYSTEM_OF[c.body!] : c.kind === 'bounty' ? c.system! : SYSTEM_OF[c.to!];
-    return `<li><button class="goal-hit contract-hit" data-goto="${sys}"><span class="gt"><b>${esc(c.title)}</b></span><span class="gpl"><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span>${warn}</small></span><span class="garrow">${sys === S.system ? '보기' : '항로'} ›</span></button>${raid}</li>`;
+    return `<li><button class="goal-hit contract-hit" data-goto="${sys}"><span class="gt"><b>${esc(c.title)}</b></span><span class="gpl"><small>${esc(where)} · 보수 ${c.reward} · <span class="${left < 6 ? 'warn-inline' : ''}">${left}일 남음</span>${warn}</small>${dangerTags(c) || (intactOf(c) < 100 ? `<small>${esc(gaugeOf(c))} ${intactOf(c)}%</small>` : '')}</span><span class="garrow">${sys === S.system ? '보기' : '항로'} ›</span></button>${raid}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -632,6 +653,8 @@ function tipList(): string[] {
   t.push(`별을 누르면 정보와 도약 비용이 보인다. 지금 엔진으로는 ${jumpRange(S)}광년까지 한 번에 뛸 수 있다.${deepRange(S) ? ` 심우주 도약 엔진으로는 41광년 바깥으로 ${ly1(deepRange(S))}광년까지 뛸 수 있다.` : ''}`);
   t.push('마우스 휠이나 오른쪽 위 단추로 은하 전체까지 멀리 보거나, 별 하나의 항성계까지 가까이 볼 수 있다.');
   if (!S.contracts.length) t.push('정거장 의뢰 게시판에서 일을 맡을 수 있다. 맡은 의뢰는 위쪽 미션 단추에 모이고, 누르면 그 별까지 항로가 잡힌다.');
+  if (S.faults.length) t.unshift(`배에 고장이 있다: ${S.faults.map((f) => `${FAULTS[f.id].name} (${FAULTS[f.id].effect})`).join(', ')}. 정거장 보급소에서 고치거나, 항성도의 「배 고장」 단추에서 며칠 들여 직접 고칠 수 있다.`);
+  t.push(`별을 고르면 항로 위험이 보인다. 위험한 의뢰를 맡았거나, 처음 가는 별이거나, 먼 도약일수록 높다. 「신중 항해」를 켜면 기간이 ${Math.round(CARE * 100)}% 늘지만 난관을 만날 확률이 절반이 된다.`);
   const free = berths(S) - S.crew.length;
   t.push(free > 0 ? `빈 선실이 ${free}칸 있다. 정거장 주점에서 새 동료를 만날 수 있다.` : '선실이 꽉 찼다. 새 동료는 정거장에서 대기한다. 조선소에서 선실을 넓힐 수 있다.');
   const here = placesIn(S, S.system);
@@ -699,6 +722,8 @@ function refresh() {
   map.placeBodies = new Map(placesIn(S, S.system).map((p) => [p.body, !!placeStory(S, p.id)]));
   renderStats();
   renderLeads();
+  $('#btn-faults').hidden = !S.faults.length;
+  $('#faults-n').textContent = String(S.faults.length);
   renderSystem();
   renderTarget();
   renderCrew();
@@ -776,7 +801,8 @@ function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts 
       const choiceHtml = open.length
         ? visible.map((ch, i) => {
             const ok = check(S, ch.cond);
-            return `<button class="choice${ok ? '' : ' locked'}" data-i="${i}" ${ok ? '' : 'disabled'}>${esc(ch.text)}${ok ? '' : `<small>${esc(ch.lockedHint ?? '')}</small>`}</button>`;
+            const o = ok && ch.roll ? odds(S, ch.roll) : undefined;
+            return `<button class="choice${ok ? '' : ' locked'}" data-i="${i}" ${ok ? '' : 'disabled'}>${esc(ch.text)}${ok ? '' : `<small>${esc(ch.lockedHint ?? '')}</small>`}${o ? `<small class="odds ${o.p >= 65 ? 'good' : o.p >= 45 ? 'even' : 'bad'}"><b>성공 ${o.p}%</b>${o.why.length ? ` · ${o.why.map(esc).join(' · ')}` : ''}</small>` : ''}</button>`;
           }).join('')
         : `<button class="choice cont" data-cont="1">${node.next ? '계속' : '닫기'} ▸</button>`;
       box.innerHTML = `<div class="dialogue">
@@ -791,6 +817,7 @@ function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts 
         b.onclick = async () => {
           if (b.dataset.cont) return show(node.next);
           const ch = visible[Number(b.dataset.i)];
+          const won = tryRoll(S, ch);
           toast(apply(S, ch.effect));
           if (ch.battle) {
             box.hidden = true;
@@ -810,7 +837,8 @@ function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts 
             refresh();
             return show(o.win ? ch.next : (ch.lose ?? ch.next));
           }
-          show(ch.next);
+          if (ch.roll) toast([won ? '성공!' : '실패…']);
+          show(won ? ch.next : ch.fail);
         };
       });
       (box.querySelector('.choice:not([disabled])') as HTMLButtonElement | null)?.focus({ preventScroll: true });
@@ -856,7 +884,9 @@ async function doJump(id: string) {
   $('#station').hidden = true;
   const from = S.system;
   const deep = jumpCost(S, id).deep;
-  const event = pickTravelEvent(S, Math.random, id);
+  const told = pickTravelEvent(S, Math.random, id);
+  // story events that must play come first; otherwise a hardship of the road takes the place of the usual small event
+  const event = (told?.priority ?? 0) > 0 ? told : pickHazard(S, id) ?? told;
   map.selected = null;
   setPop(null);
   renderJumpbar();
@@ -870,8 +900,25 @@ async function doJump(id: string) {
   tutorial.did('jump');
   toast(notes);
   const before = scenesPlayed;
-  if (event) await playScene(event, '도약 중 · ');
+  let hull = S.res.hull;
+  /** Hull lost since the last look shakes the touchy cargo. */
+  const jolt = () => {
+    toast(joltCargo(S, hull - S.res.hull));
+    hull = S.res.hull;
+  };
+  if (event) await playScene(event, event.trigger === 'hazard' ? '항해 난관 · ' : '도약 중 · ');
+  jolt();
   if (S.res.hull <= 0) return afterScenes();
+  for (const t of contractTroubles(S)) {
+    if (!S.contracts.includes(t.contract)) continue; // lost on the way
+    t.contract.struck = true;
+    S.trouble = t.contract.id;
+    await playScene(t.scene, `${t.contract.title} · `);
+    delete S.trouble;
+    save(S);
+    jolt();
+    if (S.res.hull <= 0) return afterScenes();
+  }
   await playAll(arrivalScenes(S));
   await storyWaits(S.system);
   const bounty = bountyHere(S);
@@ -886,6 +933,7 @@ async function doJump(id: string) {
     save(S);
     refresh();
   }
+  jolt();
   if (scenesPlayed === before && S.res.hull > 0) {
     const star = skyOfStar(S);
     const watch = star || Math.random() < 0.5 ? undefined : skyWatch(S, deep ? 'deep' : 'jump');
@@ -1212,6 +1260,7 @@ function renderStation() {
         <div class="row"><span>연료 <small>${fuelP}/단위${priceMark(fuelP, PRICES.fuel)}</small></span><span class="btns"><button data-fuel="10" ${fuelNeed < 1 ? 'disabled' : ''}>+10</button><button data-fuel="${fuelNeed}" ${fuelNeed < 1 ? 'disabled' : ''}>가득 (${fuelNeed * fuelP})</button></span></div>
         <div class="row"><span>식량 <small>${foodP}/단위${priceMark(foodP, PRICES.food)}</small></span><span class="btns"><button data-food="20" ${foodNeed < 1 ? 'disabled' : ''}>+20</button><button data-food="${foodNeed}" ${foodNeed < 1 ? 'disabled' : ''}>가득 (${foodNeed * foodP})</button></span></div>
         <div class="row"><span>선체 수리 <small>${rp}/포인트</small></span><span class="btns"><button data-repair="1" ${repairNeed < 1 ? 'disabled' : ''}>전부 (${Math.ceil(repairNeed * rp)})</button></span></div>
+        ${S.faults.map((f) => `<div class="row fault"><span>${FAULTS[f.id].icon} ${esc(FAULTS[f.id].name)} <small>${esc(FAULTS[f.id].effect)}</small></span><span class="btns"><button data-mend="${f.id}" ${S.res.credits < faultPrice(S, f.id) ? 'disabled' : ''}>${f.id === 'sick' ? '치료' : '수리'} (${faultPrice(S, f.id)}) <small>${HOURS.fault}시간</small></button></span></div>`).join('')}
         <p class="hint">보급 한 번에 ${HOURS.supply}시간, 수리는 1시간에 ${HOURS.repairPer}포인트. 하루에 식량 ${foodPerDay(S)}. 도약 연료는 거리 1광년마다 약 1.2${perk(S, 'fuel') ? ` (${esc(CREW[perkSource(S, 'fuel')!].name)} 덕분에 ${Math.round(perk(S, 'fuel') * 100)}% 절약)` : ''}. 심우주 도약은 거리가 열 배로 늘 때 연료가 9쯤 더 든다.</p>
       </div>
       <div class="card">
@@ -1222,7 +1271,7 @@ function renderStation() {
       </div>
       ${st.services.includes('contracts') ? `<div class="card" id="st-contracts">
         ${art(contractsScene(civ.tier, civ.look))}<h3>${R.contracts} ${styleMark('contracts', 'allies', 'wins')}</h3>
-        ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}${k.kind === 'escort' || k.kind === 'bounty' ? ' · <span class="warn-inline">전투 있음</span>' : ''}</small></div><button data-accept="${k.id}">맡기 <small>${HOURS.contract}시간</small></button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
+        ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}</small>${dangerTags(k, true)}</div><button data-accept="${k.id}">맡기 <small>${HOURS.contract}시간</small></button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
       </div>` : ''}
       <div class="card market-card" id="st-market">
         ${art(marketScene(civ.tier, civ.look))}<h3>${R.market} ${styleMark('profit', 'haul')}</h3>${tradeTip(body.id)}
@@ -1327,6 +1376,11 @@ function renderStation() {
     save(S);
     refresh();
     tutorial.did('trade');
+  }));
+  P.querySelectorAll<HTMLButtonElement>('[data-mend]').forEach((b) => (b.onclick = () => {
+    toast(mendFault(S, b.dataset.mend as FaultId, 'station'));
+    save(S);
+    refresh();
   }));
   P.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach((b) => (b.onclick = () => {
     const err = acceptContract(S, body.id, b.dataset.accept!);
@@ -1495,6 +1549,27 @@ function openCaptain() {
 }
 
 type JTab = 'log' | 'sky' | 'lore' | 'codex' | 'stars' | 'mates' | 'rep';
+/** Breakdowns aboard: what they do and how to be rid of them here and now. */
+function openFaults() {
+  if (!S.faults.length) {
+    $('#modal').hidden = true;
+    return;
+  }
+  const here = docked(S);
+  openModal(`<h2>배 고장</h2>
+    <p class="hint">${here ? '정거장에 맡기면 몇 시간이면 된다. 돈이 아깝다면 직접 고칠 수도 있다.' : '정거장에 들르면 크레딧으로 금방 고친다. 지금 여기서 직접 고치면 돈은 안 들지만 며칠이 걸린다.'}</p>
+    ${S.faults.map((f) => { const d = FAULTS[f.id], p = faultPrice(S, f.id); return `<div class="row fault"><span>${d.icon} <b>${esc(d.name)}</b> <small>${esc(d.effect)}</small></span><span class="btns">
+      ${here ? `<button data-fix="station" data-id="${f.id}" ${S.res.credits < p ? 'disabled' : ''}>정거장에 맡기기 (${p})</button>` : ''}
+      ${f.id === 'sick' && S.cargo.medicine > 0 ? `<button data-fix="medicine" data-id="${f.id}">의약품 1칸 쓰기</button>` : ''}
+      <button data-fix="field" data-id="${f.id}">${f.id === 'sick' ? '쉬며 돌보기' : '직접 고치기'} (${fieldDays(S, f.id)}일)</button></span></div>`; }).join('')}`);
+  $('#modal').querySelectorAll<HTMLButtonElement>('[data-fix]').forEach((b) => (b.onclick = () => {
+    toast(mendFault(S, b.dataset.id as FaultId, b.dataset.fix as 'station' | 'field' | 'medicine'));
+    save(S);
+    refresh();
+    openFaults();
+  }));
+}
+
 function openJournal(tab: JTab = 'log') {
   const total = Object.keys(BODY_BY_ID).length;
   const nHired = CREW_ORDER.filter((id) => hired(S, id)).length;
@@ -1700,6 +1775,8 @@ function openHowTo() {
       <li>연료는 정거장에서 사거나 가스 행성·얼음 원반에서 <b>채집</b>한다. 식량은 정거장에서만 살 수 있다.</li>
       <li>정거장의 <b>의뢰 게시판</b>, <b>교역소</b> 시세 차익, 탐사 자료로 돈을 벌어 <b>조선소</b>에서 엔진과 탱크를 개조하면 더 먼 별에 닿는다.</li>
       <li><b>시간은 돈이다.</b> 정거장 안의 일도 시간이 든다: 짐 한 칸 싣기 15분, 보급 1시간, 주점 이야기 2시간, 부두 일 한 교대 8시간, 조선소 개조는 며칠. 하루가 지날 때마다 식량이 줄고 급료가 쌓이며, 7일마다 <b>급료일</b>이 온다(처음 넷은 하루 1, 다른 동료 2, 호위함 4). 의뢰 기한도 흘러간다.</li>
+      <li><b>항해의 난관</b>: 도약 중에는 성간 먼지, 코일 과열, 열병, 화재 같은 어려움을 만난다. 어떻게 넘길지 고르자. 성공 확률이 적힌 선택은 실패할 수도 있고, 알맞은 동료와 개조가 확률을 올린다. 물·의약품·합금을 조금 싣고 다니면 요긴하다. 남은 <b>고장</b>은 정거장 보급소에서 고치거나 며칠 들여 직접 고친다.</li>
+      <li><b>위험한 의뢰</b>: 보수가 높은 의뢰에는 꼭 까닭이 있다. 깨지기 쉬운 화물, 쫓기는 승객, 기뢰밭 은신처처럼 가는 길에 고비가 한 번 오고, 잘못 넘기면 보수가 깎인다. 맡고 있는 동안에는 다른 난관도 잦아진다.</li>
       <li>행성마다 <b>특산품</b>과 <b>수요품</b>이 다르다. 달은 헬륨-3과 표토 벽돌, 화성은 과염소산염, 에리다니 소행성대는 백금족 금속, 궁수자리 B2는 라즈베리 향 유기분자… 실제로 알려진 그 세계의 성질을 따른다. 한꺼번에 많이 사고팔면 값이 움직이고, 주점에선 이웃 정거장의 <b>품귀·과잉 소문</b>을 들을 수 있다. 신선 작물은 날마다 조금씩 상한다.</li>
       <li><b>세계관</b>: 2341년, 도약 시대. 지구연합·화성 상업동맹·목성권 자유항이 바너드 조약 갱신을 앞두고 다투고, 울림회와 정적회가 고리의 노래를 두고 갈라서며, 사라진 선대 문명 "여울인"의 유적이 별 곳곳에 남아 있다. 정거장 소식과 주점 이야기, 유적을 찾을 때마다 <b>기록 &gt; 세계관</b>이 채워진다.</li>
       <li><b>별지식</b>: 새로운 별에 닿거나 천체를 탐사하면, 또 조용한 항해 당직이면 동료들이 별자리와 신화, 우주의 과학, 하늘을 읽은 사람들의 이야기를 들려준다. 놓친 이야기는 <b>현재 항성계</b>에서 다시 물어볼 수 있고, 들은 것은 <b>항해일지 &gt; 별지식</b>에 모인다. 정거장에서는 별 문답을 걸어 오는 사람이 있고, 학회에서는 글귀만으로 별을 찾아내는 <b>별 수수께끼</b>를 맡을 수 있다.</li>

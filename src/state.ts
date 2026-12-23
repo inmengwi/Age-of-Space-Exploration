@@ -1,4 +1,4 @@
-import type { Body, Cond, Contract, CrewId, Effect, FactionId, GameState, GoodId, HeroId, PerkKind, Place, ResourceId, Scene, UnitKey, UpgradeId } from './types';
+import type { Body, Choice, Cond, Contract, CrewId, Effect, FactionId, FaultId, GameState, GoodId, HeroId, PerkKind, Place, ResourceId, Roll, Scene, TraitId, UnitKey, UpgradeId } from './types';
 import { PLACES, PLACE_BY_ID, PLACE_LEADS, PLACE_SCENES } from './data/places';
 import { tierOf } from './data/civ';
 import { CREW, CREW_ORDER, FLAG_PERKS, WHOLE_PERKS } from './data/crew';
@@ -17,9 +17,10 @@ import { LORE, anyOf, type LoreEntry } from './data/lore';
 import { HEROES, type HeroStep } from './data/heroes';
 import { HERO_SCENES } from './data/herostory';
 import { GATED, METERS, STYLES, type MeterId, type TallyId } from './data/styles';
+import { DANGER_PAY, FAULTS, HAZARDS, HAZARD_FAULTS, PLAIN_MAX, TRAITS, TROUBLES } from './data/hazards';
 import { questLeads } from './almanac';
 
-export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES, ...PLACE_SCENES];
+export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES, ...PLACE_SCENES, ...HAZARDS, ...TROUBLES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
 
 /** The single save of earlier versions; moved into slot 1 on first boot. */
@@ -173,6 +174,9 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
     heroPaid: [],
     tally: {},
     basis: {},
+    faults: [],
+    care: false,
+    hazardsMet: [],
   };
   for (const [k, v] of Object.entries(h.start.res ?? {}) as [ResourceId, number][]) s.res[k] = v;
   for (const [k, v] of Object.entries(h.start.up ?? {}) as [UpgradeId, number][]) s.up[k] = v;
@@ -232,6 +236,12 @@ function upgradeSave(s: GameState): GameState | null {
     // saves from before the ways of play
     s.tally ??= {};
     s.basis ??= {};
+    // saves from before the hardships of the road
+    s.faults ??= [];
+    s.care ??= false;
+    s.hazardsMet ??= [];
+    delete s.trouble;
+    for (const id of [...s.crew, ...s.reserve]) keepBond(s, id);
     // saves from before the protagonists: the original captain
     s.hero ??= 'voyager';
     // saves from before the hero's steps paid: what is already behind the captain stays unpaid
@@ -273,8 +283,14 @@ export const upValue = (s: GameState, id: UpgradeId) => UPGRADES[id].levels[s.up
 /** Battle level record of the captain or a crew member (created on first use). */
 export const lvOf = (s: GameState, k: UnitKey) => (s.lv[k] ??= { lv: 1, xp: 0 });
 
-/** A shipmate's own story is done: their perk grows by half. The four of chapter 1 bond at trust 6. */
-export const bonded = (s: GameState, id: CrewId) => (CREW[id].core ? trust(s, id) >= 6 : has(s, `bond_${id}`));
+/** A shipmate's own story is done: their perk grows by half. The four of chapter 1 bond at trust 6,
+ *  and keep the bond if trust dips later: a reach that shrinks could trap the ship among stars it can no longer leave. */
+export const bonded = (s: GameState, id: CrewId) => (CREW[id].core && trust(s, id) >= 6) || has(s, `bond_${id}`);
+
+/** Notes the bond of a chapter 1 friend once it is reached. */
+function keepBond(s: GameState, id: CrewId): void {
+  if (CREW[id].core && trust(s, id) >= 6 && !has(s, `bond_${id}`)) s.flags.push(`bond_${id}`);
+}
 
 const PERK_CAP: Partial<Record<PerkKind, number>> = { fuel: 0.45, food: 0.5, deep: 0.45, repair: 0.6, shipyard: 0.3, flare: 0.9, trade: 0.15, xp: 0.5 };
 /** The best value of a perk among the crew aboard (perks of one kind do not stack). */
@@ -312,7 +328,7 @@ export const caps = (s: GameState) => ({
 });
 export const rank = (s: GameState) => [...RANKS].reverse().find((r) => s.fame >= r.fame)!;
 /** The captain, one ration per three crew, and escort crews. */
-export const foodPerDay = (s: GameState) => Math.max(1, Math.round(((HEROES[s.hero]?.noFood ? 0 : 1) + Math.ceil(s.crew.length / 3) + s.fleet.length) * (1 - perk(s, 'food'))));
+export const foodPerDay = (s: GameState) => Math.max(1, Math.round(((HEROES[s.hero]?.noFood ? 0 : 1) + Math.ceil(s.crew.length / 3) + s.fleet.length) * (1 - perk(s, 'food')) * (faulty(s, 'life') ? 1.5 : 1)));
 
 /** Where a travel event happens: the destination region and whether it is a deep-space jump. */
 export interface TravelCtx { region: string; deep: boolean }
@@ -338,6 +354,7 @@ export function check(s: GameState, c?: Cond, ctx?: TravelCtx): boolean {
   if (c.fame !== undefined && s.fame < c.fame) return false;
   if (c.upgrade && s.up[c.upgrade.id] < c.upgrade.min) return false;
   if (c.cargo && s.cargo[c.cargo] < 1) return false;
+  if (c.hold && cargoUsed(s) - contractUnits(s) < c.hold) return false;
   if (c.rep && ((c.rep.min !== undefined && (s.rep[c.rep.id] ?? 0) < c.rep.min) || (c.rep.max !== undefined && (s.rep[c.rep.id] ?? 0) > c.rep.max))) return false;
   return true;
 }
@@ -394,6 +411,7 @@ export function apply(s: GameState, e?: Effect): string[] {
     for (const [k, v] of Object.entries(e.affinity) as [CrewId, number][]) {
       if (!hired(s, k) || !v) continue;
       s.affinity[k] = Math.max(-5, Math.min(10, trust(s, k) + v));
+      keepBond(s, k);
       out.push(`${CREW[k].name} 신뢰 ${v > 0 ? '▲' : '▼'}`);
     }
   }
@@ -422,6 +440,23 @@ export function apply(s: GameState, e?: Effect): string[] {
     out.push(`명성 ${sign(e.fame)}`);
   }
   if (e.log) addLog(s, e.log);
+  if (e.morale && s.crew.length) {
+    for (const id of s.crew) {
+      s.affinity[id] = Math.max(-5, Math.min(10, trust(s, id) + e.morale));
+      keepBond(s, id);
+    }
+    out.push(`모두의 신뢰 ${e.morale > 0 ? '▲' : '▼'}`);
+  }
+  if (e.spill) out.push(...spillCargo(s, e.spill));
+  if (e.fault && !faulty(s, e.fault)) {
+    s.faults.push({ id: e.fault, day: s.day });
+    out.push(`${FAULTS[e.fault].name}! ${FAULTS[e.fault].effect}`);
+  }
+  if (e.contract) out.push(...hurtContracts(s, e.contract));
+  if (e.days) {
+    passDays(s, e.days, out);
+    out.push(`${e.days}일이 지났다`);
+  }
   if (e.data) {
     s.dataUnsold += e.data;
     out.push(`탐사 자료 +${e.data}`);
@@ -437,6 +472,13 @@ function passDays(s: GameState, days: number, out: string[], eat = 1): void {
   s.wagesOwed += days * dailyWages(s);
   if (Math.floor(s.day / PAYDAY) > Math.floor(before / PAYDAY)) payWages(s, out);
   spoil(s, days, out);
+  for (const f of [...s.faults]) {
+    const heals = FAULTS[f.id].heals;
+    if (heals && s.day - f.day >= heals) {
+      s.faults = s.faults.filter((x) => x !== f);
+      out.push(`${FAULTS[f.id].name}이(가) 가라앉았다`);
+    }
+  }
   // markets the captain pushed drift back to normal
   const fade = Math.pow(MARKET_FADE, days);
   for (const k of Object.keys(s.market)) {
@@ -478,6 +520,7 @@ export const HOURS = {
   data: 2, // haggling over survey data
   swap: 1, // moving a shipmate's things between ship and station
   shift: 8, // a shift of dock work
+  fault: 4, // a breakdown mended by the station's hands
   quiz: 0.5, // answering someone's question about the stars
 };
 
@@ -566,6 +609,17 @@ export const deepRange = (s: GameState) => upValue(s, 'deep');
 /** Share of the food eaten while the crew hibernate on a deep-space jump. */
 export const HIBERNATE = 0.25;
 
+/** Extra share of time a careful voyage takes. */
+export const CARE = 0.4;
+/** Jump days with a skewed compass and at the careful pace. */
+const slowed = (s: GameState, days: number) => {
+  const d = faulty(s, 'nav') ? Math.ceil(days * 1.3) : days;
+  return s.care ? Math.ceil(d * (1 + CARE)) : d;
+};
+/** Jump fuel with a cracked coil or a leaking pipe, never past a full tank (a breakdown must not maroon the ship). */
+const worn = (s: GameState, fuel: number) =>
+  Math.max(fuel, Math.min(caps(s).fuel, Math.ceil(fuel * (faulty(s, 'drive') ? 1.2 : 1)) + (faulty(s, 'leak') ? 2 : 0)));
+
 export interface JumpCost { ly: number; days: number; fuel: number; food: number; deep: boolean }
 
 export function jumpCost(s: GameState, to: string, from = s.system): JumpCost {
@@ -573,14 +627,14 @@ export function jumpCost(s: GameState, to: string, from = s.system): JumpCost {
   // inside the 41 ly zone ships use the ordinary drive; the deep drive is for leaving or crossing the deep sky
   const inZone = regionOf(from) === 'local' && regionOf(to) === 'local';
   if (ly <= jumpRange(s) || !deepRange(s) || inZone) {
-    const days = Math.max(1, Math.round(ly * 0.8));
-    const fuel = Math.ceil(ly * 1.2 * (1 - perk(s, 'fuel')));
+    const days = slowed(s, Math.max(1, Math.round(ly * 0.8)));
+    const fuel = worn(s, Math.ceil(ly * 1.2 * (1 - perk(s, 'fuel'))));
     return { ly, days, fuel, food: days * foodPerDay(s), deep: false };
   }
   // deep-space jump: fuel grows with the logarithm of the distance, time with its square root
   const cut = 1 - perk(s, 'deep');
-  const days = Math.max(3, Math.round((4 + Math.sqrt(ly) * 0.45) * cut));
-  const fuel = Math.max(8, Math.round((10 + 9 * Math.log10(ly)) * cut * (1 - perk(s, 'fuel') / 2)));
+  const days = slowed(s, Math.max(3, Math.round((4 + Math.sqrt(ly) * 0.45) * cut)));
+  const fuel = worn(s, Math.max(8, Math.round((10 + 9 * Math.log10(ly)) * cut * (1 - perk(s, 'fuel') / 2))));
   return { ly, days, fuel, food: Math.ceil(days * foodPerDay(s) * HIBERNATE), deep: true };
 }
 
@@ -638,7 +692,7 @@ export function jump(s: GameState, to: string, rnd = Math.random): string[] {
     const dmg = Math.round((6 + rnd() * 8) * (s.up.hull ? 0.6 : 1) * (1 - perk(s, 'flare')));
     if (dmg > 0) {
       s.res.hull = Math.max(0, s.res.hull - dmg);
-      out.push(`항성 플레어! 선체 -${dmg}`);
+      out.push(`항성 플레어! 선체 -${dmg}`, ...joltCargo(s, dmg));
     } else out.push('항성 플레어를 미리 읽고 피했다.');
   }
   return out;
@@ -659,7 +713,7 @@ export function moveTo(s: GameState, body: string): string[] {
 }
 
 export const surveyDays = (s: GameState, b: Body) => Math.max(1, b.surveyDays - (s.up.sensor > 0 ? 1 : 0) - perk(s, 'surveyDays'));
-export const surveyValue = (s: GameState, b: Body) => Math.round(b.value * upValue(s, 'sensor') * (1 + perk(s, 'survey')));
+export const surveyValue = (s: GameState, b: Body) => Math.round(b.value * upValue(s, 'sensor') * (1 + perk(s, 'survey')) * (faulty(s, 'sensor') ? 0.75 : 1));
 
 export function survey(s: GameState, bodyId: string): string[] {
   const body = BODY_BY_ID[bodyId];
@@ -717,6 +771,7 @@ export function rescue(s: GameState): void {
   s.res.hull = Math.max(s.res.hull, Math.round(caps(s).hull * 0.4));
   s.res.fuel = Math.max(s.res.fuel, 15);
   s.res.food = Math.max(s.res.food, 20);
+  s.faults = []; // the towing crew patch what they can
   s.day += 8;
   if (!perk(s, 'trust')) for (const id of s.crew) s.affinity[id] = Math.max(-5, trust(s, id) - 1);
   addLog(s, `조난 끝에 화물선에 예인되어 ${BODY_BY_ID[s.lastStation].station!.name}(으)로 돌아왔다. 예인비로 크레딧 30%를 잃었다.`);
@@ -896,7 +951,8 @@ function rng(seed: number) {
 
 /**
  * Contracts are the captain's living. The pay grows with the trouble: plain deliveries least,
- * then surveys off the lanes, then escorts and bounties, which mean a battle.
+ * then surveys off the lanes, then escorts and bounties, which mean a battle. Whatever pays above
+ * PLAIN_MAX comes with a catch (data/hazards TRAITS), and a catch raises the pay (DANGER_PAY).
  */
 export function contractBoard(s: GameState, station: string): Contract[] {
   const b = s.board[station];
@@ -915,10 +971,24 @@ export function contractBoard(s: GameState, station: string): Contract[] {
     return far ? 6 + Math.sqrt(ly) * 0.35 : ly;
   };
   const others = STATIONS.filter((x) => x !== station && near(SYSTEM_OF[x]));
+  const abroad = others.filter((x) => SYSTEM_OF[x] !== here); // a convoy that never jumps needs no escort
   const targets = Object.values(BODY_BY_ID).filter(
     (x) => !x.station && !s.surveyed.includes(x.id) && SYSTEM_OF[x.id] !== 'trappist1' && SYSTEM_OF[x.id] !== 'sgra' && near(SYSTEM_OF[x.id]),
   );
   const hideouts = SYSTEMS.filter((x) => x.id !== here && x.id !== 'trappist1' && x.id !== 'sol' && x.id !== 'sgra' && !x.bodies.some((b) => b.station) && near(x.id, 12)).map((x) => x.id);
+  /** Danger, catch, pay and deadline of a job: the further and better paid, the likelier it is dangerous. */
+  const graded = (kind: Contract['kind'], base: number, days: number, away = true) => {
+    const fights = kind === 'escort' || kind === 'bounty';
+    const score = r() + base / 2600;
+    let danger: 1 | 2 | 3 = score > 1.15 ? 3 : score > 0.7 ? 2 : 1;
+    if (base >= PLAIN_MAX && danger === 1) danger = 2;
+    if (fights) danger = score > 1.05 ? 3 : 2; // a battle is danger enough
+    if (!away) danger = 1; // no jump, no trouble
+    const pool = (Object.keys(TRAITS) as TraitId[]).filter((t) => TRAITS[t].kind === kind && TRAITS[t].danger === danger);
+    const trait = pool.length ? pool[Math.floor(r() * pool.length)] : undefined;
+    const more = fights ? (trait ? 1.2 : 1) : DANGER_PAY[danger];
+    return { danger, trait, reward: Math.round(base * more), deadline: s.day + Math.round(days * ((trait && TRAITS[trait].haste) || 1)) };
+  };
   for (let i = 0; i < 3; i++) {
     const roll = r();
     const id = `c${s.seq++}`;
@@ -929,7 +999,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'cargo', from: station, to, units, faction: st.faction,
         title: `화물 ${units}칸 → ${BODY_BY_ID[to].station!.name}`,
-        reward: Math.round(70 + ly * 70 + units * 30), deadline: s.day + Math.round(14 + ly * 3),
+        ...graded('cargo', 70 + ly * 70 + units * 30, 14 + ly * 3, SYSTEM_OF[to] !== here),
       });
     } else if (roll < 0.6 && others.length) {
       const to = others[Math.floor(r() * others.length)];
@@ -937,15 +1007,15 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'passenger', from: station, to, faction: st.faction,
         title: `승객 수송 → ${BODY_BY_ID[to].station!.name}`,
-        reward: Math.round(80 + ly * 85), deadline: s.day + Math.round(12 + ly * 2.5),
+        ...graded('passenger', 80 + ly * 85, 12 + ly * 2.5, SYSTEM_OF[to] !== here),
       });
-    } else if (roll < 0.7 && others.length) {
-      const to = others[Math.floor(r() * others.length)];
+    } else if (roll < 0.7 && abroad.length) {
+      const to = abroad[Math.floor(r() * abroad.length)];
       const ly = pay(SYSTEM_OF[to]);
       list.push({
         id, kind: 'escort', from: station, to, faction: st.faction,
         title: `호송: 화물선 → ${BODY_BY_ID[to].station!.name}`,
-        reward: Math.round(300 + ly * 110 + s.fame * 4), deadline: s.day + Math.round(12 + ly * 2.5),
+        ...graded('escort', 300 + ly * 110 + s.fame * 4, 12 + ly * 2.5),
       });
     } else if (roll > (STYLES[s.hero]?.meters.includes('wins') ? 0.7 : 0.86) && hideouts.length) {
       const sys = hideouts[Math.floor(r() * hideouts.length)];
@@ -954,7 +1024,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'bounty', from: station, system: sys, faction: st.faction,
         title: `현상금: 해적 두목 「${name}」 (${SYSTEM_BY_ID[sys].name})`,
-        reward: Math.round(480 + ly * 70 + s.fame * 5), deadline: s.day + Math.round(25 + ly * 3),
+        ...graded('bounty', 480 + ly * 70 + s.fame * 5, 25 + ly * 3),
       });
     } else if (targets.length) {
       const t = targets[Math.floor(r() * targets.length)];
@@ -962,7 +1032,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'survey', from: station, body: t.id, faction: st.faction,
         title: `탐사 의뢰: ${t.name} (${SYSTEM_BY_ID[SYSTEM_OF[t.id]].name})`,
-        reward: Math.round(t.value * 1.8 + ly * 60), deadline: s.day + Math.round(25 + ly * 3),
+        ...graded('survey', t.value * 1.8 + ly * 60, 25 + ly * 3, SYSTEM_OF[t.id] !== here),
       });
     }
   }
@@ -1008,13 +1078,14 @@ export function acceptContract(s: GameState, station: string, id: string): strin
 }
 
 function payContract(s: GameState, c: Contract): string[] {
-  const reward = Math.round(c.reward * (1 + Math.max(0, s.rep[c.faction] ?? 0) * 0.03 + perk(s, 'contract')));
+  const reward = Math.round(c.reward * (1 + Math.max(0, s.rep[c.faction] ?? 0) * 0.03 + perk(s, 'contract')) * intactOf(c) / 100);
+  const fame = dangerOf(c);
   s.res.credits += reward;
   s.rep[c.faction] += 1;
-  s.fame += 1;
+  s.fame += fame;
   count(s, 'contracts');
   addLog(s, `의뢰 완료: ${c.title} (+${reward})`);
-  return [`의뢰 완료 +${reward}`, `${FACTIONS[c.faction].name} 평판 +1`];
+  return [`의뢰 완료 +${reward}`, `${FACTIONS[c.faction].name} 평판 +1`, `명성 +${fame}`];
 }
 
 function completeDeliveries(s: GameState, station: string): string[] {
@@ -1093,7 +1164,7 @@ export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[
 
 // ───────────────────────────── scene selection
 
-const isOnce = (sc: Scene) => sc.once ?? sc.trigger !== 'travel';
+const isOnce = (sc: Scene) => sc.once ?? !['travel', 'hazard', 'contract'].includes(sc.trigger);
 export const sceneAvailable = (s: GameState, sc: Scene, ctx?: TravelCtx) =>
   !(isOnce(sc) && s.scenesDone.includes(sc.id)) && check(s, sc.cond, ctx) && !heldBack(s, sc.id);
 const byPriority = (a: Scene, b: Scene) => (b.priority ?? 0) - (a.priority ?? 0);
@@ -1182,6 +1253,155 @@ export function pickTravelEvent(s: GameState, rnd = Math.random, to?: string): S
     if (r <= 0) return sc;
   }
   return pool[pool.length - 1];
+}
+
+// ───────────────────────────── hardships of the road (data/hazards)
+
+/** Is this breakdown still aboard? */
+export const faulty = (s: GameState, id: FaultId) => s.faults.some((f) => f.id === id);
+
+function spillCargo(s: GameState, n: number): string[] {
+  const lost: Partial<Record<GoodId, number>> = {};
+  for (let i = 0; i < n; i++) {
+    const g = GOOD_ORDER.reduce((a, b) => (s.cargo[b] > s.cargo[a] ? b : a));
+    if (!s.cargo[g]) break;
+    s.cargo[g]--;
+    lost[g] = (lost[g] ?? 0) + 1;
+  }
+  return (Object.entries(lost) as [GoodId, number][]).map(([g, v]) => `${GOODS[g].name} -${v}`);
+}
+
+/** Danger of a contract; old saves know only that escorts and bounties mean a battle. */
+export const dangerOf = (c: Contract): 1 | 2 | 3 => c.danger ?? (c.kind === 'escort' || c.kind === 'bounty' ? 2 : 1);
+export const intactOf = (c: Contract) => c.intact ?? 100;
+export const gaugeOf = (c: Contract) => (c.trait ? TRAITS[c.trait].gauge : '화물 상태');
+
+function failContract(s: GameState, c: Contract): string[] {
+  s.contracts = s.contracts.filter((x) => x !== c);
+  s.rep[c.faction] = (s.rep[c.faction] ?? 0) - 1;
+  addLog(s, `의뢰를 망쳤다: ${c.title}`);
+  return [`의뢰 실패: ${c.title}`, `${FACTIONS[c.faction].name} 평판 -1`];
+}
+
+function hurt(s: GameState, c: Contract, by: number): string[] {
+  c.intact = Math.max(0, intactOf(c) + by);
+  return c.intact ? [`${gaugeOf(c)} ${c.intact}% (보수가 그만큼 준다)`] : failContract(s, c);
+}
+/** A mishap costs the contract in trouble, or any cargo carried for others, part of its pay. */
+function hurtContracts(s: GameState, by: number): string[] {
+  const list = s.trouble ? s.contracts.filter((c) => c.id === s.trouble) : s.contracts.filter((c) => c.kind === 'cargo');
+  return list.flatMap((c) => hurt(s, c, by));
+}
+/** Touchy cargo suffers with the hull: a percent for every point lost on the way. */
+export function joltCargo(s: GameState, hullLost: number): string[] {
+  if (hullLost <= 0) return [];
+  return s.contracts.filter((c) => c.trait && TRAITS[c.trait].jolts).flatMap((c) => hurt(s, c, -Math.round(hullLost)));
+}
+
+export interface Odds { p: number; why: string[] }
+/** Chance (percent) of a risky choice, with what moves it. */
+export function odds(s: GameState, roll: Roll): Odds {
+  let p = roll.base;
+  const why: string[] = [];
+  const used = new Set<string>();
+  for (const h of roll.helps) {
+    if (h.upgrade) {
+      const lv = s.up[h.upgrade];
+      if (lv) { p += h.add * lv; why.push(`${UPGRADES[h.upgrade].name} +${h.add * lv}`); }
+      continue;
+    }
+    // each companion helps once, so a second kind of skill needs a second pair of hands
+    const kind = h.perks?.find((k) => perk(s, k) > 0 && !used.has(perkSource(s, k) ?? 'captain'));
+    const who = h.crew && aboard(s, h.crew) && !used.has(h.crew) ? h.crew : kind ? perkSource(s, kind) ?? 'captain' : undefined;
+    if (!who) continue;
+    used.add(who);
+    p += h.add;
+    why.push(`${CREW[who]?.name ?? '함장'} +${h.add}`);
+  }
+  if (s.care) { p += 5; why.push('신중 항해 +5'); }
+  if (faulty(s, 'sick')) { p -= 15; why.push('선내 열병 -15'); }
+  return { p: Math.max(5, Math.min(95, Math.round(p))), why };
+}
+/** Tries a risky choice. */
+export const tryRoll = (s: GameState, ch: Choice, rnd = Math.random): boolean => !ch.roll || rnd() * 100 < odds(s, ch.roll).p;
+
+export interface Risk { p: number; level: 0 | 1 | 2 | 3; name: string; why: string[] }
+const RISK_NAMES = ['낮음', '보통', '높음', '매우 높음'];
+/** How likely a hazard strikes on the jump to `to`, and what makes it so. */
+export function jumpRisk(s: GameState, to: string): Risk {
+  const c = jumpCost(s, to);
+  const why: string[] = [];
+  let p = c.deep ? 0.32 : 0.08 + Math.min(c.ly, 16) * 0.012;
+  const add = (v: number, text: string) => { p += v; why.push(text); };
+  if (c.deep) why.push('심우주');
+  const job = Math.max(1, ...s.contracts.map(dangerOf));
+  if (job > 1) add(job === 3 ? 0.25 : 0.12, job === 3 ? '매우 위험한 의뢰' : '위험한 의뢰');
+  if (!s.visited.includes(to)) add(0.06, '처음 가는 별');
+  if (SYSTEM_BY_ID[to].flare) add(0.05, '플레어 별');
+  if (regionOf(to) === 'core') add(0.1, '은하 중심');
+  if (s.res.hull < caps(s).hull * 0.4) add(0.1, '상한 선체');
+  if (faulty(s, 'sensor')) add(0.08, '흐린 센서');
+  p -= s.up.sensor * 0.03;
+  if (s.care) p *= 0.5;
+  p = Math.max(0.03, Math.min(0.85, p));
+  const level = p < 0.18 ? 0 : p < 0.34 ? 1 : p < 0.55 ? 2 : 3;
+  return { p, level, name: RISK_NAMES[level], why };
+}
+
+/** The hazard of this jump, if one strikes. The very first jump of a voyage is always calm. */
+export function pickHazard(s: GameState, to: string, rnd = Math.random): Scene | undefined {
+  if (!s.tally.ly || rnd() >= jumpRisk(s, to).p) return undefined;
+  const ctx: TravelCtx = { region: regionOf(to), deep: jumpCost(s, to).deep };
+  const pool = HAZARDS.filter((sc) => check(s, sc.cond, ctx) && !s.hazardsMet.includes(sc.id) && !HAZARD_FAULTS[sc.id].some((f) => faulty(s, f)));
+  if (!pool.length) return undefined;
+  let r = rnd() * pool.reduce((a, sc) => a + (sc.weight ?? 1), 0);
+  const sc = pool.find((x) => (r -= x.weight ?? 1) < 0) ?? pool[pool.length - 1];
+  s.hazardsMet = [...s.hazardsMet, sc.id].slice(-3);
+  return sc;
+}
+
+/** Where a contract ends: star system of the destination. */
+export const contractGoal = (c: Contract) => (c.to ? SYSTEM_OF[c.to] : c.body ? SYSTEM_OF[c.body] : c.system!);
+/** Contracts whose catch strikes on arriving here: surely at the destination, sometimes on the way (one at a time). */
+export function contractTroubles(s: GameState, rnd = Math.random): { contract: Contract; scene: Scene }[] {
+  const open = s.contracts.filter((c) => c.trait && !c.struck);
+  const due = open.filter((c) => contractGoal(c) === s.system);
+  if (!due.length) {
+    const early = open.find((c) => !TRAITS[c.trait!].atGoal);
+    if (early && rnd() < 0.5) due.push(early);
+  }
+  return due.map((contract) => ({ contract, scene: SCENE_BY_ID[`ct_${contract.trait}`] }));
+}
+
+/** Hands aboard who know how to mend this: the ship's engineers, or a healer for the fever. */
+const mender = (s: GameState, id: FaultId) =>
+  id === 'sick' ? perk(s, 'food') > 0 || perk(s, 'trust') > 0 : aboard(s, 'miro') || perk(s, 'mend') > 0 || perk(s, 'repair') > 0;
+/** Days to mend a breakdown with the ship's own hands, anywhere. */
+export const fieldDays = (s: GameState, id: FaultId) => (mender(s, id) ? 2 : 3);
+/** Price of the repair at a station (done in hours). */
+export const faultPrice = (s: GameState, id: FaultId) => Math.round(FAULTS[id].price * (id === 'sick' ? 1 : 1 - perk(s, 'repair')));
+export const docked = (s: GameState) => !!s.body && !!BODY_BY_ID[s.body].station;
+/** Mend a breakdown: for credits at a station, for days with own hands, or medicine for the fever. */
+export function mendFault(s: GameState, id: FaultId, how: 'station' | 'field' | 'medicine'): string[] {
+  if (!faulty(s, id)) return [];
+  const out: string[] = [];
+  if (how === 'station') {
+    const price = faultPrice(s, id);
+    if (!docked(s)) return ['정거장에서만 맡길 수 있다'];
+    if (s.res.credits < price) return ['크레딧이 부족하다'];
+    s.res.credits -= price;
+    out.push(`크레딧 -${price}`, ...spendHours(s, HOURS.fault));
+  } else if (how === 'medicine') {
+    if (id !== 'sick' || s.cargo.medicine < 1) return ['의약품이 없다'];
+    s.cargo.medicine--;
+    out.push(`${GOODS.medicine.name} -1`);
+  } else {
+    const days = fieldDays(s, id);
+    passDays(s, days, out);
+    out.push(`${days}일이 지났다`);
+  }
+  s.faults = s.faults.filter((f) => f.id !== id);
+  return [`${FAULTS[id].name} 해결`, ...out];
 }
 
 export function markDone(s: GameState, sc: Scene): void {

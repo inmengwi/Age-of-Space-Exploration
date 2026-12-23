@@ -30,7 +30,7 @@ import { FACTIONS } from '../src/data/economy';
 import { HEROES, HERO_ORDER, isHero } from '../src/data/heroes';
 import { heroEnding, heroProgress, meter, nextNeeds, jobsLeft, errandOpen, payHeroSteps, hired } from '../src/state';
 import { GATED, STYLES, type MeterId } from '../src/data/styles';
-import type { GoodId } from '../src/types';
+import type { GoodId, TraitId } from '../src/types';
 import { EVENT_ART_IDS, PLACE_ART_IDS, eventLook, placeLook } from '../src/art/eventart';
 import { PLACES, PLACE_BY_ID, PLACE_LEADS } from '../src/data/places';
 import { placeEvent, placeStory, placesIn, visitPlace, supplyPrice, repairPrice } from '../src/state';
@@ -39,6 +39,9 @@ import { SKY, QUIZ_EVERY, answerQuiz, portQuiz, questLeads, questOffers, questTa
 import { SKY_QUESTS, TELLERS, type SkyCard } from '../src/data/skylore';
 import { SKY_FIGURES } from '../src/data/skychart';
 import { CON_NAME } from '../src/art/constellation';
+
+import { HAZARDS, PLAIN_MAX, TRAITS, TROUBLES } from '../src/data/hazards';
+import { contractTroubles, dangerOf, faultPrice, joltCargo, jumpRisk, mendFault, pickHazard, tryRoll } from '../src/state';
 
 const skyless: string[] = [];
 const errors: string[] = [];
@@ -81,6 +84,8 @@ for (const sc of ALL_SCENES) {
       if (ch.next && !sc.nodes[ch.next]) err(`${where}: choice next ${ch.next} missing`);
       if (ch.battle && !BATTLES[ch.battle]) err(`${where}: unknown battle ${ch.battle}`);
       if (ch.fleet && !FLEETS[ch.fleet]) err(`${where}: unknown fleet battle ${ch.fleet}`);
+      if (!ch.roll !== !ch.fail) err(`${where}: a risky choice needs both roll and fail`);
+      if (ch.fail && !sc.nodes[ch.fail]) err(`${where}: fail ${ch.fail} missing`);
       if (ch.lose && !sc.nodes[ch.lose]) err(`${where}: lose ${ch.lose} missing`);
       ce(where, ch.effect);
     }
@@ -273,6 +278,7 @@ function rng(seed: number) {
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 }
 
+const mishaps = { jumps: 0, hazards: 0, troubles: 0, tried: 0, won: 0, faults: 0, spoiled: 0, wrecked: 0 };
 function play(s: GameState, sc: Scene, rnd: () => number) {
   markDone(s, sc);
   let id: string | undefined = sc.start;
@@ -285,8 +291,10 @@ function play(s: GameState, sc: Scene, rnd: () => number) {
     if (!open.length) { id = n.next; continue; }
     // mostly take the first open choice (usually the generous one), sometimes random
     const ch = rnd() < 0.6 ? open[0] : open[Math.floor(rnd() * open.length)];
+    const won = tryRoll(s, ch, rnd);
+    if (ch.roll) { mishaps.tried++; if (won) mishaps.won++; }
     apply(s, ch.effect);
-    id = ch.battle && !fight(s, ch.battle, rnd) ? ch.lose : ch.fleet && !fleetFight(s, ch.fleet, rnd) ? ch.lose ?? ch.next : ch.next;
+    id = ch.roll && !won ? ch.fail : ch.battle && !fight(s, ch.battle, rnd) ? ch.lose : ch.fleet && !fleetFight(s, ch.fleet, rnd) ? ch.lose ?? ch.next : ch.next;
   }
   payHeroSteps(s);
 }
@@ -364,6 +372,7 @@ function atStation(s: GameState, rnd: () => number) {
       if (cls) buyEscort(s, body.id, cls);
     }
   }
+  for (const f of [...s.faults]) mendFault(s, f.id, s.res.credits > faultPrice(s, f.id) + 60 ? 'station' : 'field');
   const c = caps(s);
   const skimmer = nextNeeds(s)?.rows.some((r) => r.id === 'skim' && !r.ok) && s.res.fuel >= 14 && SYSTEM_BY_ID[s.system].bodies.some((b) => b.skim);
   const pf = supplyPrice(s.body!, 'fuel'), pd = supplyPrice(s.body!, 'food'), pr = repairPrice(s);
@@ -482,19 +491,46 @@ function sailGalaxy(s: GameState, rnd: () => number): void {
   else { const k = `deep${s.up.deep} chart=${s.flags.includes('galactic_chart')} at ${s.system}`; galaxyStuck[k] = (galaxyStuck[k] ?? 0) + 1; }
 }
 
-function travel(s: GameState, hop: string, rnd: () => number): void {
-  const deep = jumpCost(s, hop).deep;
-  const ev = pickTravelEvent(s, rnd, hop);
-  if (deep) deepJumps++;
-  if (ev && ev.cond?.deep) deepEvents++;
+/** One jump with everything that can happen on it, in the order the game plays it (main.ts doJump). */
+function sail(s: GameState, hop: string, rnd: () => number): Scene | undefined {
+  s.care = s.res.hull < caps(s).hull * 0.5;
+  const told = pickTravelEvent(s, rnd, hop);
+  const ev = (told?.priority ?? 0) > 0 ? told : pickHazard(s, hop, rnd) ?? told;
   jump(s, hop, rnd);
-  if (ev) play(s, ev, rnd);
+  mishaps.jumps++;
+  let hull = s.res.hull;
+  const had = s.faults.length;
+  const jolt = () => { joltCargo(s, hull - s.res.hull); hull = s.res.hull; };
+  if (ev) { play(s, ev, rnd); if (ev.trigger === 'hazard') { mishaps.hazards++; } }
+  jolt();
+  for (const t of s.res.hull > 0 ? contractTroubles(s, rnd) : []) {
+    if (!s.contracts.includes(t.contract) || s.res.hull <= 0) continue;
+    t.contract.struck = true;
+    s.trouble = t.contract.id;
+    play(s, t.scene, rnd);
+    delete s.trouble;
+    mishaps.troubles++;
+    if ((t.contract.intact ?? 100) < 100) mishaps.spoiled++;
+    jolt();
+  }
+  mishaps.faults += Math.max(0, s.faults.length - had);
+  if (s.res.hull <= 0) { mishaps.wrecked++; return ev; }
   for (const sc of arrivalScenes(s)) play(s, sc, rnd);
   const bounty = bountyHere(s);
   if (bounty && fight(s, 'bounty', rnd)) completeBounty(s, bounty);
   const convoy = convoyAmbush(s, rnd);
   if (convoy) { if (fleetFight(s, 'convoy_ambush', rnd)) convoy.ambushed = true; else convoyLost(s, convoy); }
+  jolt();
+  return ev;
+}
+
+function travel(s: GameState, hop: string, rnd: () => number): void {
+  const deep = jumpCost(s, hop).deep;
+  if (deep) deepJumps++;
+  const ev = sail(s, hop, rnd);
+  if (ev && ev.cond?.deep) deepEvents++;
   const st = SYSTEM_BY_ID[s.system].bodies.find((b) => b.station);
+  if (s.res.hull <= 0) { rescue(s); rescues++; atStation(s, rnd); return; }
   if (st && rnd() < 0.5) { moveTo(s, st.id); atStation(s, rnd); }
 }
 
@@ -692,14 +728,7 @@ for (let run = 0; run < RUNS; run++) {
       if (stationHere) { moveTo(s, stationHere.id); atStation(s, rnd); continue; }
       rescue(s); rescues++; atStation(s, rnd); continue;
     }
-    const ev = pickTravelEvent(s, rnd, hop);
-    jump(s, hop, rnd);
-    if (ev) play(s, ev, rnd);
-    for (const sc of arrivalScenes(s)) play(s, sc, rnd);
-    const bounty = bountyHere(s);
-    if (bounty && fight(s, 'bounty', rnd)) completeBounty(s, bounty);
-    const convoy = convoyAmbush(s, rnd);
-    if (convoy) { if (fleetFight(s, 'convoy_ambush', rnd)) convoy.ambushed = true; else convoyLost(s, convoy); }
+    sail(s, hop, rnd);
     if (s.res.hull <= 0) { rescue(s); rescues++; atStation(s, rnd); }
   }
   if (heroProgress(s).done) {
@@ -724,6 +753,7 @@ for (let run = 0; run < RUNS; run++) {
     if (s.crew.length > berths(s)) err(`run ${run}: ${s.crew.length} aboard but ${berths(s)} berths`);
     if (perk(s, 'fuel') > 0.45) err(`run ${run}: fuel perk over cap`);
   } else {
+    if (process.env.DEBUG) console.log('stuck', hero, run, s.system, s.body, s.day, JSON.stringify(s.res), s.crew.length, JSON.stringify(s.up), JSON.stringify(s.faults), s.contracts.length, nextNeeds(s)?.rows, heroProgress(s).next?.goal);
     const k = `drive${s.up.drive} bp=${s.flags.includes('resonance_blueprint')} cr=${Math.round(s.res.credits / 500) * 500}`;
     stuckAt[k] = (stuckAt[k] ?? 0) + 1;
   }
@@ -760,6 +790,67 @@ for (const hero of HERO_ORDER) for (const st of STATIONS) {
   for (const g of GOOD_ORDER) s.cargo[g] = 0;
   for (let k = 0; k < 5 && errandOpen(s, st); k++) oddJob(s, st);
   if (s.res.credits < supplyPrice(st, 'fuel') * 10) err(`${hero} is stuck broke at ${st} with ${s.res.credits}`);
+}
+console.log(`hardships: ${mishaps.hazards} hazards and ${mishaps.troubles} contract troubles on ${mishaps.jumps} jumps, ${Math.round((mishaps.won / Math.max(1, mishaps.tried)) * 100)}% of ${mishaps.tried} risky tries worked, ${mishaps.faults} breakdowns, ${mishaps.spoiled} contracts paid less, ${mishaps.wrecked} wrecks`);
+{
+  // every hazard can strike somewhere: ordinary jumps, deep jumps, and the jump into the core
+  const rnd = rng(77);
+  const s = newGame();
+  s.up.deep = 3; s.tally.ly = 1;
+  const met = new Set<string>();
+  for (let i = 0; i < 3000; i++) { const h = pickHazard(s, ['alphacen', 'crab', 'sgrb2'][i % 3], rnd); if (h) met.add(h.id); }
+  for (const sc of HAZARDS) if (!met.has(sc.id)) err(`${sc.id}: can never happen`);
+}
+for (const sc of [...HAZARDS, ...TROUBLES]) {
+  if (!eventLook(sc.id)) err(`${sc.id}: no event art`);
+  // a captain with an empty hold and purse always has a way on
+  for (const [nid, n] of Object.entries(sc.nodes)) if (n.choices && !n.choices.some((c) => !c.cond)) err(`${sc.id}.${nid}: every choice has a condition`);
+}
+// every catch strikes once at the destination, can cost pay, and leaves the contract settled either way
+for (const t of Object.keys(TRAITS) as TraitId[]) {
+  const scene = TROUBLES.find((sc) => sc.at === t);
+  if (!scene) { err(`catch ${t} has no scene`); continue; }
+  let cut = 0;
+  for (let i = 0; i < 60; i++) {
+    const rnd = rng(i * 31 + 5);
+    rnd(); rnd(); // the first numbers of small seeds are alike
+    const s = newGame();
+    s.system = 'epseri';
+    const kind = TRAITS[t].kind;
+    s.contracts = [{ id: 'x', kind, title: t, from: 'luna', reward: 1000, deadline: 99, faction: 'earth', danger: TRAITS[t].danger, trait: t, ...(kind === 'bounty' ? { system: 'epseri' } : kind === 'survey' ? { body: SYSTEM_BY_ID.epseri.bodies[0].id } : { to: STATIONS.find((x) => SYSTEM_OF[x] === 'epseri')! }) }];
+    const due = contractTroubles(s, rnd);
+    if (due.length !== 1 || due[0].scene !== scene) { err(`catch ${t} does not strike at the destination`); break; }
+    due[0].contract.struck = true;
+    s.trouble = 'x';
+    play(s, scene, rnd);
+    delete s.trouble;
+    if (contractTroubles(s, rnd).length) err(`catch ${t} strikes twice`);
+    const left = s.contracts[0]?.intact ?? (s.contracts.length ? 100 : 0);
+    if (left < 100) cut++;
+  }
+  if (!cut) err(`catch ${t} never costs any pay`);
+}
+// better pay means more trouble: on every board plain work stays cheap, and danger pays more on average
+{
+  const sum: Record<number, [number, number]> = { 1: [0, 0], 2: [0, 0], 3: [0, 0] };
+  for (const st of STATIONS.filter((x) => regionOf(SYSTEM_OF[x]) === 'local')) for (let day = 1; day < 900; day += 30) {
+    const s = newGame();
+    s.day = day;
+    for (const c of contractBoard(s, st)) {
+      const d = dangerOf(c);
+      sum[d][0]++; sum[d][1] += c.reward;
+      if (d === 1 && c.reward > PLAIN_MAX) err(`${c.title}: pays ${c.reward} without any danger`);
+      if (d === 3 && !c.trait) err(`${c.title}: dangerous without a catch`);
+    }
+  }
+  const avg = [1, 2, 3].map((d) => Math.round(sum[d][1] / sum[d][0]));
+  console.log(`contracts in the zone: plain ${sum[1][0]} (avg ${avg[0]}), risky ${sum[2][0]} (avg ${avg[1]}), dangerous ${sum[3][0]} (avg ${avg[2]})`);
+  if (!(avg[0] < avg[1] && avg[1] < avg[2])) err(`pay does not grow with danger: ${avg}`);
+  // sailing carefully halves the risk and takes longer
+  const s = newGame();
+  const p = jumpRisk(s, 'alphacen').p, days = jumpCost(s, 'alphacen').days;
+  s.care = true;
+  if (jumpRisk(s, 'alphacen').p >= p || jumpCost(s, 'alphacen').days <= days) err('careful sailing changes nothing');
 }
 // deep-space stations post contracts without errors
 {

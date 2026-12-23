@@ -12,6 +12,10 @@ export type GoodId =
   | 'regolith' | 'nitrogen' | 'perchlorate' | 'deuterium' | 'pgm' | 'seeds' | 'tholin' | 'nanodust' | 'proplyd' | 'organics' | 'pulsar' | 'carbon' | 'souvenir'
   | 'gravsteel' | 'tidesilk' | 'choirglass';
 export type UpgradeId = 'drive' | 'deep' | 'tank' | 'cargo' | 'sensor' | 'hull' | 'quarters' | 'arms' | 'guns';
+/** Breakdowns a voyage leaves on the ship until somebody mends them (data/hazards). */
+export type FaultId = 'drive' | 'nav' | 'life' | 'sensor' | 'leak' | 'sick';
+/** The catch of a dangerous contract (data/hazards). */
+export type TraitId = 'fragile' | 'cold' | 'volatile' | 'sealed' | 'vip' | 'patient' | 'hunted' | 'storm' | 'debris' | 'mines' | 'limping';
 /** A unit in tactical battles: the captain or a crew member. */
 export type UnitKey = string; // 'captain' or a crew id
 export type Economy = 'core' | 'mining' | 'agri' | 'research' | 'frontier';
@@ -31,6 +35,7 @@ export interface Cond {
   fame?: number; // fame at least
   upgrade?: { id: UpgradeId; min: number };
   cargo?: GoodId; // holding at least one
+  hold?: number; // units of the captain's own cargo at least
   rep?: { id: FactionId; min?: number; max?: number };
   hired?: CrewId; // aboard or waiting ashore
   notHired?: CrewId;
@@ -57,6 +62,31 @@ export interface Effect {
   /** Survey data worth this many credits at an academy. */
   data?: number;
   endChapter?: boolean;
+  /** Days lost on the way (food, wages and deadlines run on). */
+  days?: number;
+  /** Something breaks (or falls ill) until mended. */
+  fault?: FaultId;
+  /** Units of the captain's own cargo lost, from the biggest pile. */
+  spill?: number;
+  /** Trust of everyone aboard. */
+  morale?: number;
+  /** Percent of the pay at stake: of the contract in trouble, else of every cargo contract aboard. */
+  contract?: number;
+}
+
+/** Something that makes a risky choice likelier: a companion or talent (counted once), or a fitting (per level). */
+export interface Help {
+  perks?: PerkKind[];
+  crew?: CrewId;
+  upgrade?: UpgradeId;
+  /** Points of percent. */
+  add: number;
+}
+
+export interface Roll {
+  /** Chance in percent before any help. */
+  base: number;
+  helps: Help[];
 }
 
 export interface Choice {
@@ -70,6 +100,9 @@ export interface Choice {
   /** Starts a fleet battle (id in data/fleets). Continues at `next` on victory, `lose` on defeat or retreat. */
   fleet?: string;
   lose?: string;
+  /** A risky try: continues at `next` on success, `fail` otherwise. The odds are shown on the button. */
+  roll?: Roll;
+  fail?: string;
 }
 
 export interface SceneNode {
@@ -91,12 +124,14 @@ export interface Scene {
    * survey: when body `at` is surveyed
    * crew: crew conversation  ·  travel: random event during a jump
    * visit: on visiting the special place `at` (data/places): once scenes first, else a repeatable one at random
+   * hazard: a hardship of the road during a jump (data/hazards)
+   * contract: the trouble of a contract with the catch `at` (data/hazards)
    */
-  trigger: 'arrive' | 'dock' | 'survey' | 'crew' | 'travel' | 'visit';
+  trigger: 'arrive' | 'dock' | 'survey' | 'crew' | 'travel' | 'visit' | 'hazard' | 'contract';
   at?: string;
   crew?: CrewId;
   cond?: Cond;
-  once?: boolean; // default true except travel
+  once?: boolean; // default true except travel, hazard and contract
   weight?: number;
   priority?: number;
   start: string;
@@ -214,6 +249,14 @@ export interface Contract {
   reward: number;
   deadline: number; // day
   faction: FactionId;
+  /** 1 plain, 2 risky, 3 dangerous. Better pay always means more trouble. Missing on old saves (state.dangerOf). */
+  danger?: 1 | 2 | 3;
+  /** The catch of a dangerous contract. */
+  trait?: TraitId;
+  /** The catch has already struck (once per contract). */
+  struck?: boolean;
+  /** Percent of the pay still due after mishaps (100 when missing). */
+  intact?: number;
 }
 
 export interface GameState {
@@ -266,4 +309,12 @@ export interface GameState {
   tally: Partial<Record<string, number>>;
   /** Average price paid per unit of each good in the hold (for trade profit). */
   basis: Partial<Record<GoodId, number>>;
+  /** Breakdowns not mended yet. */
+  faults: { id: FaultId; day: number }[];
+  /** Sailing carefully: jumps take longer but hazards are rarer. */
+  care: boolean;
+  /** The last few hazards met, so the same one doesn't come twice in a row. */
+  hazardsMet: string[];
+  /** The contract whose trouble is playing right now. */
+  trouble?: string;
 }
