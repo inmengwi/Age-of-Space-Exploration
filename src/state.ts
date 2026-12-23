@@ -17,6 +17,7 @@ import { LORE, anyOf, type LoreEntry } from './data/lore';
 import { HEROES, type HeroStep } from './data/heroes';
 import { HERO_SCENES } from './data/herostory';
 import { GATED, METERS, STYLES, type MeterId, type TallyId } from './data/styles';
+import { questLeads } from './almanac';
 
 export const ALL_SCENES: Scene[] = [...STORY, ...TALKS, ...EVENTS, ...FIGHTS, ...DEEP_STORY, ...MATE_SCENES, ...LORE_SCENES, ...ALIEN_SCENES, ...HERO_SCENES, ...PLACE_SCENES];
 export const SCENE_BY_ID: Record<string, Scene> = Object.fromEntries(ALL_SCENES.map((s) => [s.id, s]));
@@ -474,6 +475,7 @@ export const HOURS = {
   data: 2, // haggling over survey data
   swap: 1, // moving a shipmate's things between ship and station
   shift: 8, // a shift of dock work
+  quiz: 0.5, // answering someone's question about the stars
 };
 
 /** Spend hours at the station (or in the system). Every full day eats food and earns wages. */
@@ -1207,6 +1209,8 @@ export function leads(s: GameState): Lead[] {
     add('world', 'GJ 1061의 침묵석', 'gj1061', has(s, 'mute_gj'));
     add('world', '티가든 별의 침묵석', 'teegarden', has(s, 'mute_tee'));
   }
+  // riddles of the academies
+  for (const l of questLeads(s)) add('world', l.text, l.at);
   // errands from the special places
   for (const l of PLACE_LEADS) if (check(s, l.cond)) add('world', l.text, l.at);
   // shipmates' own stories, nearest first (the panel folds the rest away)

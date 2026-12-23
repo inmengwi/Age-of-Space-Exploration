@@ -35,7 +35,12 @@ import { EVENT_ART_IDS, PLACE_ART_IDS, eventLook, placeLook } from '../src/art/e
 import { PLACES, PLACE_BY_ID, PLACE_LEADS } from '../src/data/places';
 import { placeEvent, placeStory, placesIn, visitPlace, supplyPrice, repairPrice } from '../src/state';
 import { PORT_CIV } from '../src/data/civ';
+import { SKY, QUIZ_EVERY, answerQuiz, portQuiz, questLeads, questOffers, questTaken, skyHeard, skyHere, skyNews, skyOfBody, skyOfStar, skyScene, skyWatch, solveQuest, takeQuest } from '../src/almanac';
+import { SKY_QUESTS, TELLERS, type SkyCard } from '../src/data/skylore';
+import { SKY_FIGURES } from '../src/data/skychart';
+import { CON_NAME } from '../src/art/constellation';
 
+const skyless: string[] = [];
 const errors: string[] = [];
 const err = (m: string) => errors.push(m);
 
@@ -740,6 +745,57 @@ if (galaxyHeart < galaxyRuns * 0.9) err(`only ${galaxyHeart}/${galaxyRuns} galax
   for (const l of PLACE_LEADS) if (check(s, l.cond)) err(`place errand never finished: ${l.text}`);
   for (const sc of ALL_SCENES.filter((x) => x.id.startsWith('pl_') && x.once !== false)) if (!s.scenesDone.includes(sc.id) && !['pl_proxima_2', 'pl_proxima_hello', 'pl_k186_2'].includes(sc.id)) err(`place scene ${sc.id} never played`);
   console.log(`places: ${PLACES.length} places, ${ALL_SCENES.filter((x) => x.trigger === 'visit').length} visit scenes, all errands finish`);
+}
+// 별지식: cards point at real places, every card can be heard, every quiz answered and every riddle solved
+{
+  const seen = new Set<string>();
+  for (const c of SKY) {
+    if (seen.has(c.id)) err(`sky card ${c.id} twice`);
+    seen.add(c.id);
+    if ('arrive' in c.on && !SYSTEM_BY_ID[c.on.arrive]) err(`sky card ${c.id}: no star ${c.on.arrive}`);
+    if ('survey' in c.on && !BODY_BY_ID[c.on.survey]) err(`sky card ${c.id}: no body ${c.on.survey}`);
+    const { on } = c;
+    if ('kind' in on && !Object.values(BODY_BY_ID).some((b) => b.kind === on.kind)) err(`sky card ${c.id}: no body of kind ${on.kind}`);
+    if (c.con && (!SKY_FIGURES[c.con] || !CON_NAME[c.con])) err(`sky card ${c.id}: no chart for ${c.con}`);
+    if (c.con && 'arrive' in c.on && /자리$/.test(SYSTEM_BY_ID[c.on.arrive]?.constellation ?? '') && SYSTEM_BY_ID[c.on.arrive].constellation !== CON_NAME[c.con]) err(`sky card ${c.id}: ${c.con} but the star is in ${SYSTEM_BY_ID[c.on.arrive].constellation}`);
+    if (new Set([c.quiz.a, ...c.quiz.wrong]).size !== 3) err(`sky card ${c.id}: quiz options repeat`);
+    if (!c.text || !c.ask || !c.quiz.why) err(`sky card ${c.id}: empty text`);
+  }
+  for (const x of SYSTEMS) if (!SKY.some((c) => 'arrive' in c.on && c.on.arrive === x.id)) skyless.push(x.id);
+  for (const t of TELLERS) if (!CREW[t.id]) err(`sky teller ${t.id} unknown`);
+  const s = newGame();
+  const hear = (c?: SkyCard) => { if (c) play(s, skyScene(s, c), rng(1)); return !!c; };
+  const all = [...SKY_QUESTS];
+  for (const q of all) for (const g of q.goals) if (g.visit ? !SYSTEM_BY_ID[g.visit] : !BODY_BY_ID[g.survey!]) err(`riddle ${q.id}: unknown goal`);
+  s.up.deep = 1;
+  let taken = 0;
+  while (questOffers(s).length && !takeQuest(s, questOffers(s)[0])) taken++;
+  if (taken !== 3) err(`took ${taken} riddles at once`);
+  for (const x of SYSTEMS) {
+    s.system = x.id;
+    if (!s.visited.includes(x.id)) s.visited.push(x.id);
+    hear(skyOfStar(s));
+    for (const b of x.bodies) { if (!s.surveyed.includes(b.id)) s.surveyed.push(b.id); while (hear(skyOfBody(s, b.id))); }
+    if (skyHere(s).length) err(`stories left unheard at ${x.id}`);
+  }
+  while (hear(skyWatch(s, 'skim')));
+  while (hear(skyWatch(s, 'deep')));
+  while (hear(skyWatch(s, 'jump')));
+  for (const c of SKY) if (!skyHeard(s, c.id)) err(`sky card ${c.id} can never be heard`);
+  skyNews(s);
+  for (const q of all) {
+    if (!questTaken(s, q) && takeQuest(s, q)) err(`riddle ${q.id} cannot be taken`);
+    if (!solveQuest(s, q).length || solveQuest(s, q).length) err(`riddle ${q.id} should be solved exactly once`);
+  }
+  if (questLeads(s).length) err('solved riddles still in the goals');
+  for (let i = 0; i < SKY.length * 3 && SKY.some((c) => !s.flags.includes(`sqz:${c.id}`)); i++) {
+    s.day += QUIZ_EVERY;
+    const q = portQuiz(s, 'mars');
+    if (!q || !answerQuiz(s, 'mars', q.card, q.card.quiz.a).ok) err('port quiz cannot be answered');
+    if (portQuiz(s, 'mars')) err('port quiz comes back at once');
+  }
+  if (SKY.some((c) => !s.flags.includes(`sqz:${c.id}`))) err('some quiz is never asked');
+  console.log(`별지식: ${SKY.length} stories, ${Object.keys(SKY_FIGURES).length} constellations, ${all.length} riddles, all can be heard and solved${skyless.length ? ` · stars without a story: ${skyless.join(' ')}` : ''}`);
 }
 if (finished < RUNS * 0.9) err(`only ${finished}/${RUNS} bot runs finished`);
 if (!opened) err('no bot run reached the best ending');
