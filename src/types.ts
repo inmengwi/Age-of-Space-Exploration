@@ -258,7 +258,9 @@ export interface GameState {
   wagesOwed: number;
   /** Market pressure `${station}:${good}`: units the captain bought (+) or sold (−) lately. Fades day by day. */
   market: Record<string, number>;
-  /** Dock work left at each station and the day it was counted. */
+  /** Steps of the protagonist's story already paid for (indexes). */
+  heroPaid: number[];
+  /** Dock work left at each station and the day it was counted (while the ship was last there). */
   jobs: Record<string, { left: number; day: number }>;
   /** Running counts of how the captain has played (data/styles TallyId): trade profit, shifts worked, battles won… */
   tally: Partial<Record<string, number>>;
