@@ -170,6 +170,7 @@ export function newGame(hero: HeroId = 'voyager'): GameState {
     wagesOwed: 0,
     market: {},
     jobs: {},
+    heroPaid: [],
     tally: {},
     basis: {},
   };
@@ -233,6 +234,8 @@ function upgradeSave(s: GameState): GameState | null {
     s.basis ??= {};
     // saves from before the protagonists: the original captain
     s.hero ??= 'voyager';
+    // saves from before the hero's steps paid: what is already behind the captain stays unpaid
+    s.heroPaid ??= heroProgress(s).steps.flatMap((st, i) => (st.ok ? [i] : []));
     // saves from before every captain had a ship of their own: they kept 여명호
     s.ship ??= '여명호';
     // saves from before the other civilizations
@@ -616,7 +619,7 @@ export function jump(s: GameState, to: string, rnd = Math.random): string[] {
   s.res.fuel -= c.fuel;
   count(s, 'ly', Math.round(c.ly * 10) / 10);
   passDays(s, c.days, out, c.deep ? HIBERNATE : 1);
-  s.system = to;
+  sailTo(s, to);
   s.body = null;
   if (!s.visited.includes(to)) {
     s.visited.push(to);
@@ -708,7 +711,7 @@ export function isStranded(s: GameState): boolean {
 }
 
 export function rescue(s: GameState): void {
-  s.system = SYSTEM_OF[s.lastStation];
+  sailTo(s, SYSTEM_OF[s.lastStation]);
   s.body = s.lastStation;
   s.res.credits = Math.floor(s.res.credits * 0.7);
   s.res.hull = Math.max(s.res.hull, Math.round(caps(s).hull * 0.4));
@@ -891,6 +894,10 @@ function rng(seed: number) {
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 }
 
+/**
+ * Contracts are the captain's living. The pay grows with the trouble: plain deliveries least,
+ * then surveys off the lanes, then escorts and bounties, which mean a battle.
+ */
 export function contractBoard(s: GameState, station: string): Contract[] {
   const b = s.board[station];
   if (b && s.day - b.day < 15) return b.list;
@@ -922,7 +929,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'cargo', from: station, to, units, faction: st.faction,
         title: `화물 ${units}칸 → ${BODY_BY_ID[to].station!.name}`,
-        reward: Math.round(90 + ly * 55 + units * 25), deadline: s.day + Math.round(14 + ly * 3),
+        reward: Math.round(70 + ly * 70 + units * 30), deadline: s.day + Math.round(14 + ly * 3),
       });
     } else if (roll < 0.6 && others.length) {
       const to = others[Math.floor(r() * others.length)];
@@ -930,7 +937,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'passenger', from: station, to, faction: st.faction,
         title: `승객 수송 → ${BODY_BY_ID[to].station!.name}`,
-        reward: Math.round(110 + ly * 65), deadline: s.day + Math.round(12 + ly * 2.5),
+        reward: Math.round(80 + ly * 85), deadline: s.day + Math.round(12 + ly * 2.5),
       });
     } else if (roll < 0.7 && others.length) {
       const to = others[Math.floor(r() * others.length)];
@@ -938,7 +945,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'escort', from: station, to, faction: st.faction,
         title: `호송: 화물선 → ${BODY_BY_ID[to].station!.name}`,
-        reward: Math.round(220 + ly * 75 + s.fame * 3), deadline: s.day + Math.round(12 + ly * 2.5),
+        reward: Math.round(300 + ly * 110 + s.fame * 4), deadline: s.day + Math.round(12 + ly * 2.5),
       });
     } else if (roll > (STYLES[s.hero]?.meters.includes('wins') ? 0.7 : 0.86) && hideouts.length) {
       const sys = hideouts[Math.floor(r() * hideouts.length)];
@@ -947,7 +954,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'bounty', from: station, system: sys, faction: st.faction,
         title: `현상금: 해적 두목 「${name}」 (${SYSTEM_BY_ID[sys].name})`,
-        reward: Math.round(280 + ly * 40 + s.fame * 4), deadline: s.day + Math.round(25 + ly * 3),
+        reward: Math.round(480 + ly * 70 + s.fame * 5), deadline: s.day + Math.round(25 + ly * 3),
       });
     } else if (targets.length) {
       const t = targets[Math.floor(r() * targets.length)];
@@ -955,7 +962,7 @@ export function contractBoard(s: GameState, station: string): Contract[] {
       list.push({
         id, kind: 'survey', from: station, body: t.id, faction: st.faction,
         title: `탐사 의뢰: ${t.name} (${SYSTEM_BY_ID[SYSTEM_OF[t.id]].name})`,
-        reward: Math.round(t.value * 1.5 + ly * 35), deadline: s.day + Math.round(25 + ly * 3),
+        reward: Math.round(t.value * 1.8 + ly * 60), deadline: s.day + Math.round(25 + ly * 3),
       });
     }
   }
@@ -1036,37 +1043,52 @@ export function sellData(s: GameState, broker = false): number {
   return v;
 }
 
-/** Dock work: a safety net so a broke captain can earn their way back out, but each port has only so much of it. */
-export const ODD_JOB = { shifts: 3, regen: 2, pay: 55 };
-/** Shifts of dock work open now at a station (one more every `regen` days, up to `shifts`). */
+/**
+ * Dock work: pocket money between voyages, never a living. A port's shifts run out, and new ones pile up
+ * only while the ship is away among other stars (one per `regen` days), so nobody gets rich by staying put.
+ */
+export const ODD_JOB = { regen: 6, pay: 40 };
+/** A day's errand for a captain with nothing left to sell: enough for the fuel to sail out, open only while under `below` credits. */
+export const ERRAND = { below: 120, pay: 45, hours: 24 };
+/** Shifts of dock work open now at a station. */
 export function jobsLeft(s: GameState, station: string): number {
   const j = s.jobs[station];
   const max = jobsMax(s, station);
   if (!j) return max;
-  return Math.min(max, j.left + Math.floor((s.day - j.day) / ODD_JOB.regen));
+  const away = SYSTEM_OF[station] === s.system ? 0 : Math.floor((s.day - j.day) / ODD_JOB.regen);
+  return Math.min(max, j.left + away);
 }
 /** Dock shifts a port can offer at most: few at a camp, more at a capital (data/civ). */
 export const jobsMax = (s: GameState, station: string) => tierOf(station).shifts + perk(s, 'labor');
 export function jobPay(s: GameState, station: string): number {
   const eco = BODY_BY_ID[station].station!.economy;
-  return Math.round((ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) * tierOf(station).pay + Math.min(40, s.fame * 0.2)) * (perk(s, 'labor') ? 1.2 : 1));
+  return Math.round(ODD_JOB.pay * (eco === 'mining' || eco === 'frontier' ? 1.25 : 1) * tierOf(station).pay * (perk(s, 'labor') ? 1.2 : 1));
 }
-/** A shift of dock work. With no work left the captain waits a day for some. */
+/** Moves the ship to another star. Ports left behind start gathering dock work; those ahead stop at what they have. */
+function sailTo(s: GameState, to: string): void {
+  if (to === s.system) return;
+  for (const [station, j] of Object.entries(s.jobs)) {
+    if (SYSTEM_OF[station] === to) s.jobs[station] = { left: jobsLeft(s, station), day: s.day };
+    else if (SYSTEM_OF[station] === s.system) j.day = s.day;
+  }
+  s.system = to;
+}
+/** Out of shifts, money and anything this port would buy. */
+export const errandOpen = (s: GameState, station: string) =>
+  jobsLeft(s, station) < 1 && s.res.credits < ERRAND.below && !s.dataUnsold && !GOOD_ORDER.some((g) => s.cargo[g] > 0 && sellPrice(s, station, g) !== undefined);
+/** A shift of dock work, or an errand when the captain is broke. Nothing happens when the port has neither. */
 export function oddJob(s: GameState, station = s.body ?? s.lastStation): string[] {
   const left = jobsLeft(s, station);
   if (left < 1) {
-    const out = spendHours(s, 24);
-    out.unshift('일감이 없어 하루를 기다렸다');
-    return out;
+    if (!errandOpen(s, station)) return ['남은 일감이 없다'];
+    s.res.credits += ERRAND.pay;
+    return [`크레딧 +${ERRAND.pay}`, ...spendHours(s, ERRAND.hours)];
   }
   const pay = jobPay(s, station);
   s.res.credits += pay;
   count(s, 'shifts');
-  const out = spendHours(s, HOURS.shift);
-  out.unshift(`크레딧 +${pay}`, `${HOURS.shift}시간 일했다`);
-  // the count restarts from the day the shift ended
   s.jobs[station] = { left: left - 1, day: s.day };
-  return out;
+  return [`크레딧 +${pay}`, `${HOURS.shift}시간 일했다`, ...spendHours(s, HOURS.shift)];
 }
 
 // ───────────────────────────── scene selection
@@ -1320,6 +1342,21 @@ export function heroProgress(s: GameState): { steps: (HeroStep & { ok: boolean }
   const next = steps.find((st) => !st.ok);
   return { steps, next, done: !next };
 }
+/** Credits for each step of the protagonist's story, the last one for every step past it. */
+const HERO_PAY = [200, 400, 700, 1000, 1500];
+export const heroPay = (index: number) => HERO_PAY[Math.min(index, HERO_PAY.length - 1)];
+/** Pays for the steps finished since the last look, once each. Returns notices. */
+export function payHeroSteps(s: GameState): string[] {
+  const out: string[] = [];
+  heroProgress(s).steps.forEach((st, i) => {
+    if (!st.ok || s.heroPaid.includes(i)) return;
+    s.heroPaid.push(i);
+    s.res.credits += heroPay(i);
+    addLog(s, `주인공의 길 ${i + 1}단계를 마쳤다: ${st.goal} (+${heroPay(i)})`);
+    out.push(`주인공의 길 ${i + 1}단계 완료 · 크레딧 +${heroPay(i)}`);
+  });
+  return out;
+}
 /** The ending the protagonist reached, once their story is over (the voyager's is chapter 1 itself). */
 export function heroEnding(s: GameState) {
   const h = HEROES[s.hero];
@@ -1385,10 +1422,10 @@ function styleStart(s: GameState): void {
     case 'clan': load('gravsteel', 8); break;
     case 'nomad': s.res.fuel = Math.round(caps(s).fuel / 2); break;
     case 'union':
-      s.contracts.push({ id: `c${s.seq++}`, kind: 'passenger', from: s.body!, to: 'luna', faction: st.faction, title: '승객 수송 → 루나 정거장 (약속호 후손 대표단)', reward: 300, deadline: 45 });
+      s.contracts.push({ id: `c${s.seq++}`, kind: 'passenger', from: s.body!, to: 'luna', faction: st.faction, title: '승객 수송 → 루나 정거장 (약속호 후손 대표단)', reward: 450, deadline: 45 });
       break;
     case 'freeport':
-      s.contracts.push({ id: `c${s.seq++}`, kind: 'bounty', from: s.body!, system: 'wolf359', faction: st.faction, title: '현상금: 해적 두목 「녹슨 닻」 (울프 359)', reward: 450, deadline: 70 });
+      s.contracts.push({ id: `c${s.seq++}`, kind: 'bounty', from: s.body!, system: 'wolf359', faction: st.faction, title: '현상금: 해적 두목 「녹슨 닻」 (울프 359)', reward: 900, deadline: 70 });
       break;
   }
 }
@@ -1450,7 +1487,7 @@ export function styleHint(s: GameState): { text: string; at?: string } | undefin
     case 'shifts': {
       if (docked && jobsLeft(s, docked) > 0) return { text: `지금 이 정거장 「부두 일거리」에 일감이 ${jobsLeft(s, docked)}교대 남아 있다.` };
       const at = nearest(STATIONS.filter((x) => regionOf(SYSTEM_OF[x]) === regionOf(s.system) && x !== docked && jobsLeft(s, x) > 0), (x) => SYSTEM_OF[x]);
-      return { text: at ? `${stName(at)}에 일감이 남아 있다. 들러서 「부두 일거리」로 일하자.` : '일감은 이틀마다 하나씩 다시 생긴다.', at };
+      return { text: at ? `${stName(at)}에 일감이 남아 있다. 들러서 「부두 일거리」로 일하자.` : `일감은 다른 별에 다녀오는 동안 ${ODD_JOB.regen}일마다 하나씩 다시 생긴다.`, at };
     }
     case 'crew': {
       const at = nearest(STATIONS.filter((x) => CREW_ORDER.some((c) => CREW[c].home === x && !hired(s, c))), (x) => SYSTEM_OF[x]);

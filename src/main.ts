@@ -16,7 +16,7 @@ import {
   aboard, acceptContract, apply, arrivalScenes, buyUpgrade, canJump, caps, cargoFree, cargoUsed, check, deleteSlot, freeSlot, latestSlot, listSlots, currentSlot, playTime, useSlot, SLOT_COUNT, type SlotInfo,
   contractBoard, crewTalk, dockAutoScenes, dockNews, foodPerDay, isStranded, jump, jumpCost, jumpRange, leads, load, markDone,
   moveTo, newGame, pickTravelEvent, price, rank, rescue, save as saveState, sellData, sellPrice, skim, skimAmount, skimDays, storyBodies,
-  survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, oddJob, nextLevel, bountyHere, completeBounty,
+  survey, surveyDays, surveyScenes, surveyValue, upgradeBlock, upgradePrice, ODD_JOB, ERRAND, errandOpen, oddJob, heroPay, payHeroSteps, nextLevel, bountyHere, completeBounty,
   convoyAmbush, convoyLost, SCENE_BY_ID, inRange, berths, bonded, brokerRate, deepRange, hired, lvOf, perk, perkSource, repairPrice, squadOf,
   swapCrew, tavernScenes, trust, shipFit, supplyPrice, jobsMax, placesIn, placeStory, placeEvent, visitPlace,
   loreKnown, loreMore, loreNews, loreOpen,
@@ -339,6 +339,7 @@ function renderLeads() {
         ? `<button class="hero-next goal-hit" data-goto="${nextPlace.sys}"><span class="gt">▶ ${esc(pr.next.goal)}</span><span class="gpl">${nextPlace.html}</span><span class="garrow">${nextPlace.sys === S.system ? '보기' : '항로'} ›</span></button>`
         : `<p class="hero-next">▶ ${esc(pr.next.goal)} <small>${esc(placeName(pr.next.where))}</small></p>`)
       : '<p class="hero-next done">✓ 이야기의 끝에 닿았다</p>'}
+    ${pr.next && !end ? `<p class="hero-pay">이 단계를 마치면 크레딧 +${heroPay(pr.steps.findIndex((x) => !x.ok)).toLocaleString()}</p>` : ''}
     ${needBox()}
     <div class="hero-steps">${pr.steps.map((st) => `<i class="${st.ok ? 'ok' : st === pr.next ? 'now' : ''}" title="${esc(st.goal)}"></i>`).join('')}</div></div>`;
   const all = leads(S);
@@ -688,6 +689,11 @@ function watchNeeds() {
 
 function refresh() {
   watchNeeds();
+  const paid = inGame ? payHeroSteps(S) : [];
+  if (paid.length) {
+    save(S);
+    toast(paid);
+  }
   map.hint = new Set(perk(S, 'story') ? [...storyBodies(S)].map((b) => SYSTEM_OF[b]) : []);
   map.hintBodies = new Set(perk(S, 'story') ? [...storyBodies(S)] : []);
   map.placeBodies = new Map(placesIn(S, S.system).map((p) => [p.body, !!placeStory(S, p.id)]));
@@ -1210,12 +1216,13 @@ function renderStation() {
       </div>
       <div class="card">
         ${art(dockScene(civ.tier, civ.look))}<h3>${R.dock} 일거리 ${styleMark('shifts')}</h3>
-        <p>${R.dock}에서 짐을 나르면 품삯을 받는다. 다만 일감은 한정되어 있고(${ODD_JOB.regen}일마다 한 교대씩 생긴다), 일하는 동안에도 식량과 급료는 나간다.</p>
-        <div class="row"><span>짐 나르기 <small>${HOURS.shift}시간 · 남은 일감 ${jobsLeft(S, body.id)}/${jobsMax(S, body.id)}</small></span><span class="btns">${jobsLeft(S, body.id) ? `<button data-job="1">일하기 (+${jobPay(S, body.id)})</button>` : '<button data-job="1">일감 기다리기 (하루)</button>'}</span></div>
+        <p>${R.dock}에서 짐을 나르면 품삯을 받는다. 일감이 떨어지면 다른 별에 다녀오는 동안 ${ODD_JOB.regen}일마다 한 교대씩 다시 생긴다. 큰돈은 의뢰와 미션으로 벌자.</p>
+        <div class="row"><span>짐 나르기 <small>${HOURS.shift}시간 · 남은 일감 ${jobsLeft(S, body.id)}/${jobsMax(S, body.id)}</small></span><span class="btns">${jobsLeft(S, body.id) ? `<button data-job="1">일하기 (+${jobPay(S, body.id)})</button>` : errandOpen(S, body.id) ? `<button data-job="1">급한 심부름 (하루, +${ERRAND.pay})</button>` : '<button disabled>일감 없음</button>'}</span></div>
+        ${!jobsLeft(S, body.id) && errandOpen(S, body.id) ? '<p class="hint">주머니가 빈 함장에게 부두 반장이 심부름을 내준다. 떠날 연료값은 된다.</p>' : ''}
       </div>
       ${st.services.includes('contracts') ? `<div class="card" id="st-contracts">
         ${art(contractsScene(civ.tier, civ.look))}<h3>${R.contracts} ${styleMark('contracts', 'allies', 'wins')}</h3>
-        ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}</small></div><button data-accept="${k.id}">맡기 <small>${HOURS.contract}시간</small></button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
+        ${board.length ? board.map((k) => `<div class="contract"><div><b>${esc(k.title)}</b><small>보수 ${k.reward} · 기한 ${k.deadline - S.day}일${k.units ? ` · 화물 ${k.units}칸` : ''}${k.kind === 'escort' || k.kind === 'bounty' ? ' · <span class="warn-inline">전투 있음</span>' : ''}</small></div><button data-accept="${k.id}">맡기 <small>${HOURS.contract}시간</small></button></div>`).join('') : '<p class="hint">지금은 의뢰가 없다. 며칠 뒤 다시 들러 보자.</p>'}
       </div>` : ''}
       <div class="card market-card" id="st-market">
         ${art(marketScene(civ.tier, civ.look))}<h3>${R.market} ${styleMark('profit', 'haul')}</h3>${tradeTip(body.id)}

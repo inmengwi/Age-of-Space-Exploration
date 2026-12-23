@@ -28,7 +28,7 @@ import { FACTION_LORE, GOOD_LORE, LORE, MATE_ORIGIN, STATION_LORE } from '../src
 import { loreKnown } from '../src/state';
 import { FACTIONS } from '../src/data/economy';
 import { HEROES, HERO_ORDER, isHero } from '../src/data/heroes';
-import { heroEnding, heroProgress, meter, nextNeeds, jobsLeft, hired } from '../src/state';
+import { heroEnding, heroProgress, meter, nextNeeds, jobsLeft, errandOpen, payHeroSteps, hired } from '../src/state';
 import { GATED, STYLES, type MeterId } from '../src/data/styles';
 import type { GoodId } from '../src/types';
 import { EVENT_ART_IDS, PLACE_ART_IDS, eventLook, placeLook } from '../src/art/eventart';
@@ -288,6 +288,7 @@ function play(s: GameState, sc: Scene, rnd: () => number) {
     apply(s, ch.effect);
     id = ch.battle && !fight(s, ch.battle, rnd) ? ch.lose : ch.fleet && !fleetFight(s, ch.fleet, rnd) ? ch.lose ?? ch.next : ch.next;
   }
+  payHeroSteps(s);
 }
 
 /** Shortest-hop route using jumps the ship can make with a full tank. */
@@ -321,6 +322,8 @@ const STORY_STOPS: [string, string][] = [
 ];
 const UP_ORDER: UpgradeId[] = ['drive', 'tank', 'cargo', 'sensor', 'arms', 'guns', 'drive', 'tank', 'hull', 'arms', 'guns', 'drive', 'quarters'];
 let recruits = 0;
+/** Credits the bot is putting by for a deep drive: other fittings and escorts wait. */
+let nestEgg = 0;
 
 function atStation(s: GameState, rnd: () => number) {
   const body = BODY_BY_ID[s.body!];
@@ -338,10 +341,13 @@ function atStation(s: GameState, rnd: () => number) {
   if (st.services.includes('academy')) sellData(s);
   else if (s.res.credits < 300) sellData(s, true);
   const saving = s.flags.includes('resonance_blueprint') && s.up.drive < 4 && (st.shipyardTier ?? 0) >= 3;
-  while ((s.res.credits < 300 || (saving && s.res.credits < (upgradePrice(s, 'drive') ?? 0) + 400)) && s.day < 5000) oddJob(s);
   for (const g of ['relic', 'he3', 'electronics'] as const) {
     if (s.cargo[g] > 0 && sellPrice(s, body.id, g) !== undefined) trade(s, body.id, g, -s.cargo[g]);
   }
+  // a broke captain lets the whole hold go, whatever it fetches
+  if (s.res.credits < 120) for (const g of GOOD_ORDER) if (s.cargo[g] > 0 && sellPrice(s, body.id, g) !== undefined) trade(s, body.id, g, -s.cargo[g]);
+  // dock work while it lasts, errands only when broke
+  while ((s.res.credits < 300 || (saving && s.res.credits < (upgradePrice(s, 'drive') ?? 0) + 400)) && (jobsLeft(s, body.id) > 0 || errandOpen(s, body.id))) oddJob(s);
   if (st.services.includes('contracts')) {
     for (const c of contractBoard(s, body.id)) if (s.contracts.length < 3 && c.kind !== 'survey' && rnd() < 0.8) acceptContract(s, body.id, c.id);
   }
@@ -350,11 +356,11 @@ function atStation(s: GameState, rnd: () => number) {
   if (st.services.includes('shipyard')) {
     for (const u of UP_ORDER) {
       const p = upgradePrice(s, u);
-      if (p !== undefined && !upgradeBlock(s, body.id, u) && s.res.credits - p > (trader && u !== 'cargo' ? 1500 : 350)) buyUpgrade(s, body.id, u);
+      if (p !== undefined && !upgradeBlock(s, body.id, u) && s.res.credits - p > Math.max(nestEgg, trader && u !== 'cargo' ? 1500 : 350)) buyUpgrade(s, body.id, u);
     }
     for (const e of s.fleet) if (s.res.credits > 600) repairEscort(s, e.id);
     if (s.fleet.length < maxEscorts(s)) {
-      const cls = [...ESCORTS].reverse().find((c) => !escortBlock(s, body.id, c) && s.res.credits > HULLS[c].price! + (trader ? 1500 : 500));
+      const cls = [...ESCORTS].reverse().find((c) => !escortBlock(s, body.id, c) && s.res.credits > HULLS[c].price! + Math.max(nestEgg, trader ? 1500 : 500));
       if (cls) buyEscort(s, body.id, cls);
     }
   }
@@ -394,7 +400,26 @@ const nearestStation = (s: GameState, ok: (st: string) => boolean) =>
 
 let galaxyRuns = 0, galaxyHeart = 0, galaxyDays = 0, deepJumps = 0, deepEvents = 0;
 const galaxyStuck: Record<string, number> = {};
+/** One step of making money: finish a delivery here, survey something new, or sail for the next contract or port. */
+function earn(s: GameState, rnd: () => number): void {
+  const sys = SYSTEM_BY_ID[s.system];
+  const station = sys.bodies.find((b) => b.station);
+  const due = s.contracts.find((c) => c.to && SYSTEM_OF[c.to] === s.system && c.to !== s.body);
+  if (due) { moveTo(s, due.to!); atStation(s, rnd); return; }
+  const fresh = sys.bodies.find((b) => !b.station && !s.surveyed.includes(b.id));
+  if (fresh && s.res.food >= 30) { survey(s, fresh.id); for (const sc of surveyScenes(s, fresh.id)) play(s, sc, rnd); return; }
+  if (station && s.body !== station.id) { moveTo(s, station.id); atStation(s, rnd); return; }
+  const job = s.contracts.map((c) => (c.to ? SYSTEM_OF[c.to] : c.system)).find((x) => x && x !== s.system && deepRoute(s, x));
+  const port = nearestStation(s, (x) => SYSTEM_OF[x] !== s.system);
+  const hop = deepRoute(s, job ?? (port ? SYSTEM_OF[port] : ''));
+  if (hop && s.res.fuel >= jumpCost(s, hop).fuel) { travel(s, hop, rnd); return; }
+  const ice = sys.bodies.find((b) => b.skim);
+  if (ice && s.res.fuel < caps(s).fuel) { skim(s, ice.id, rnd); return; }
+  if (station && (jobsLeft(s, station.id) > 0 || errandOpen(s, station.id))) { oddJob(s, station.id); atStation(s, rnd); return; }
+  rescue(s); rescues++; atStation(s, rnd);
+}
 function sailGalaxy(s: GameState, rnd: () => number): void {
+  nestEgg = 0;
   galaxyRuns++;
   const start = s.day;
   for (let step = 0; step < 1500 && !s.flags.includes('galaxy_heart'); step++) {
@@ -405,19 +430,17 @@ function sailGalaxy(s: GameState, rnd: () => number): void {
     const wantDeep = !s.flags.includes('galactic_chart') ? (s.up.deep < 1 ? 1 : 0) : s.up.deep < 3 ? s.up.deep + 1 : 0;
     const wantDeep2 = s.up.deep === 1 && s.flags.includes('galactic_chart') ? 2 : wantDeep;
     const need = wantDeep2 || (s.up.tank < 2 ? -1 : 0);
+    nestEgg = 0;
     let goalSys: string | undefined, goalBody: string | undefined;
     if (need) {
       const id: UpgradeId = need === -1 ? 'tank' : 'deep';
+      const price = (upgradePrice(s, id) ?? 0) + 600;
+      // the docks don't pay for a deep drive: carry contracts and survey new worlds until it is paid for
+      nestEgg = price;
+      if (s.res.credits < price) { earn(s, rnd); continue; }
       const st = nearestStation(s, (x) => !upgradeBlock(s, x, id));
       if (st) {
         if (s.body === st) {
-          // a broke captain leaves most of the crew ashore (no wages) while they work the docks
-          const ashore = s.crew.length > 4 && s.res.credits < (upgradePrice(s, id) ?? 0) + 600 ? s.crew.slice(4) : [];
-          for (const c of ashore) swapCrew(s, undefined, c);
-          // escorts draw wages too: a broke captain sells them first
-          if (ashore.length) for (const e of [...s.fleet]) sellEscort(s, e.id);
-          while (s.res.credits < (upgradePrice(s, id) ?? 0) + 600 && s.day < 30000) oddJob(s);
-          for (const c of ashore) swapCrew(s, c);
           buyUpgrade(s, st, id);
           atStation(s, rnd);
           continue;
@@ -467,6 +490,10 @@ function travel(s: GameState, hop: string, rnd: () => number): void {
   jump(s, hop, rnd);
   if (ev) play(s, ev, rnd);
   for (const sc of arrivalScenes(s)) play(s, sc, rnd);
+  const bounty = bountyHere(s);
+  if (bounty && fight(s, 'bounty', rnd)) completeBounty(s, bounty);
+  const convoy = convoyAmbush(s, rnd);
+  if (convoy) { if (fleetFight(s, 'convoy_ambush', rnd)) convoy.ambushed = true; else convoyLost(s, convoy); }
   const st = SYSTEM_BY_ID[s.system].bodies.find((b) => b.station);
   if (st && rnd() < 0.5) { moveTo(s, st.id); atStation(s, rnd); }
 }
@@ -587,6 +614,7 @@ declare const process: { env: Record<string, string | undefined> };
 let finished = 0, opened = 0, totalDays = 0, rescues = 0, maxDays = 0;
 const stuckAt: Record<string, number> = {};
 for (let run = 0; run < RUNS; run++) {
+  nestEgg = 0;
   const rnd = rng(run * 7 + 3);
   const pool = process.env.HEROES ? HERO_ORDER.filter((h) => process.env.HEROES!.split(',').includes(h)) : HERO_ORDER;
   const hero = pool[run % pool.length];
@@ -681,7 +709,7 @@ for (let run = 0; run < RUNS; run++) {
   }
   const hr = (heroRuns[hero] ??= [0, 0, 0, 0]);
   hr[0]++;
-  if (heroProgress(s).done) hr[1]++;
+  if (heroProgress(s).done) { hr[1]++; if (new Set(s.heroPaid).size !== heroProgress(s).steps.length || s.heroPaid.length !== heroProgress(s).steps.length) err(`run ${run}: hero steps paid ${s.heroPaid}`); }
   if (s.chapterEnded) hr[2]++;
   hr[3] += HERO_ORDER.filter((o) => s.flags.includes(`met_${o}`)).length;
   const he = heroEnding(s);
@@ -715,6 +743,24 @@ console.log(`lore: ${LORE.length} codex entries, avg ${(loreSum / Math.max(1, fi
 console.log(`galaxy: ${galaxyHeart}/${galaxyRuns} runs reached the heart of the galaxy (avg ${Math.round(galaxyDays / Math.max(1, galaxyHeart))} more days), ${deepJumps} deep jumps, ${deepEvents} deep-space events`);
 if (Object.keys(galaxyStuck).length) console.log('galaxy unfinished:', galaxyStuck);
 if (galaxyHeart < galaxyRuns * 0.9) err(`only ${galaxyHeart}/${galaxyRuns} galaxy runs reached Sagittarius A*`);
+// dock work never becomes a living: a captain who stays in port runs out of it, and a broke one can still earn the fare out
+for (const hero of HERO_ORDER) for (const st of STATIONS) {
+  const s = newGame(hero);
+  s.system = SYSTEM_OF[st]; s.body = st; s.lastStation = st;
+  s.res.credits = 500;
+  let earned = 0;
+  for (let day = 0; day < 100; day++) {
+    const before = s.res.credits;
+    if (jobsLeft(s, st) > 0 || errandOpen(s, st)) oddJob(s, st);
+    earned += Math.max(0, s.res.credits - before);
+    s.day++;
+  }
+  if (earned > 500) err(`${hero} earns ${earned} by staying at ${st}`);
+  s.res.credits = 0; s.dataUnsold = 0;
+  for (const g of GOOD_ORDER) s.cargo[g] = 0;
+  for (let k = 0; k < 5 && errandOpen(s, st); k++) oddJob(s, st);
+  if (s.res.credits < supplyPrice(st, 'fuel') * 10) err(`${hero} is stuck broke at ${st} with ${s.res.credits}`);
+}
 // deep-space stations post contracts without errors
 {
   const s = newGame();

@@ -907,6 +907,7 @@ button.link, .roster-btn { clip-path: none; }
 .hero-path .hero-goal { font-size: 12px; margin: 2px 0 6px; }
 .hero-next { margin: 4px 0; font-size: 13px; line-height: 1.5; }
 .hero-next small { display: block; color: var(--accent); font-family: var(--mono, monospace); font-size: 11px; }
+.hero-pay { margin: 2px 0 6px; font-size: 12px; color: var(--accent2); }
 .hero-next.done { color: var(--accent2); }
 .hero-steps { display: flex; gap: 4px; margin-top: 6px; }
 .hero-style { font-size: 11px; color: var(--muted); margin: 0; }
