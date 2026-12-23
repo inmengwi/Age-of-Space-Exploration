@@ -33,6 +33,12 @@ import { type BattleOpts, runBattle } from './battle/ui';
 import { createTutorial } from './tutorial';
 import { CLASSES, MAX_LEVEL, SKILLS, XP_PER_LEVEL, statsAt } from './battle/units';
 import { StarMap } from './map';
+import {
+  HINT_PRICE, QUEST_MAX, SKY, SKY_BY_ID, answerQuiz, buyHint, goalMet, portQuiz, questHinted, questOffers, questReady, questSolved, questsOpen, skyHeard, skyHere, skyKnown,
+  skyNews, skyOfBody, skyOfStar, skyScene, skyTitle, skyWatch, skyWhere, solveQuest, takeQuest,
+} from './almanac';
+import { SKY_CATS, SKY_QUESTS, SKY_QUEST_BY_ID, SKY_TITLES, type SkyCard, type SkyCat, type SkyQuest } from './data/skylore';
+import { constellationArt } from './art/constellation';
 import { initPwa, installOption, onInstallChange, promptInstall } from './pwa';
 import { portrait } from './art/portraits';
 import { academyScene, brokerScene, contractsScene, dockScene, eventArt, marketScene, placeArt, planetArt, prewarmArt, shipyardScene, stationExterior, supplyScene, tavernScene } from './art/scenes';
@@ -393,6 +399,25 @@ function placeRows(body: string): string {
   }).join('')}</ul>`;
 }
 
+/** The picture for a story of the sky: its constellation (with the star marked), or the body it is about. */
+function skyPicture(c: SkyCard): string {
+  const at = 'arrive' in c.on ? c.on.arrive : 'survey' in c.on ? SYSTEM_OF[c.on.survey] : undefined;
+  const sys = at ? SYSTEM_BY_ID[at] : undefined;
+  if (c.con) return constellationArt(c.con, sys && sys.id !== 'sol' ? { ra: sys.ra, dec: sys.dec, name: sys.name.replace(/ \(.+\)/, '') } : undefined);
+  const on = c.on;
+  const b = 'survey' in on ? BODY_BY_ID[on.survey] : 'kind' in on ? BODY_BY_ID[S.surveyed.find((x) => BODY_BY_ID[x].kind === on.kind) ?? ''] : sys?.bodies[0];
+  return b ? planetArt(b.kind, hash(b.id), b.id) : '';
+}
+
+const tellSky = (c: SkyCard, prefix = '') => playScene(skyScene(S, c), prefix, skyPicture(c));
+
+/** Questions this star and its surveyed bodies raise, waiting to be asked. */
+function skyRows(): string {
+  const list = skyHere(S);
+  return list.length ? `<div class="sky-asks"><h3>별 이야기 <small>${list.length}</small></h3>${list.map((c) =>
+    `<button class="sky-ask" data-sky="${c.id}" ${busy ? 'disabled' : ''}><i aria-hidden="true">${SKY_CATS[c.cat].icon}</i><span>${esc(c.ask)}</span></button>`).join('')}</div>` : '';
+}
+
 function renderSystem() {
   const sys = SYSTEM_BY_ID[S.system];
   const rows = sys.bodies.map((b) => {
@@ -417,6 +442,7 @@ function renderSystem() {
     <p class="loc">${esc(sys.name)} <small>${esc(sys.nameEn)} · ${esc(sys.spectral)}</small></p>
     <p class="meta"><span class="tag" style="--c:${REGIONS[regionOf(sys.id) as RegionId].color}">${esc(regionName(sys.id))}</span> 태양에서 ${ly1(sys.dist)}광년</p>
     <p class="desc">${esc(sys.facts)}</p>
+    ${skyRows()}
     <ul class="bodies">${rows}</ul>
     ${isStranded(S) && !busy ? '<p class="warn">연료가 바닥났고 이곳엔 채집할 곳도 없다.</p><button class="danger block" id="btn-rescue">구조 요청</button>' : ''}`;
   const P = $('#system');
@@ -425,6 +451,7 @@ function renderSystem() {
   P.querySelectorAll<HTMLButtonElement>('[data-dock]').forEach((b) => (b.onclick = () => showStation()));
   P.querySelectorAll<HTMLButtonElement>('[data-survey]').forEach((b) => (b.onclick = () => doSurvey(b.dataset.survey!)));
   P.querySelectorAll<HTMLButtonElement>('[data-skim]').forEach((b) => (b.onclick = () => doSkim(b.dataset.skim!)));
+  P.querySelectorAll<HTMLButtonElement>('[data-sky]').forEach((b) => (b.onclick = () => { if (!busy) tellSky(SKY_BY_ID[b.dataset.sky!]); }));
   P.querySelectorAll<HTMLButtonElement>('[data-visit]').forEach((b) => (b.onclick = () => doVisit(b.dataset.visit!)));
   P.querySelectorAll<HTMLButtonElement>('[data-info]').forEach((b) => (b.onclick = () => openBody(b.dataset.info!)));
   $('#btn-rescue')?.addEventListener('click', () => doRescue());
@@ -610,6 +637,10 @@ function tipList(): string[] {
   t.push(here.length
     ? `이 항성계에는 명소가 ${here.length}곳 있다 (${here.map((p) => p.name).join(', ')}). 「현재 항성계」 단추에서 방문할 수 있다. 사람을 만나거나 작은 사건이 일어난다.`
     : `정거장 말고도 별 곳곳에 명소가 있다 (모두 ${PLACES.length}곳). 도약 목적지의 「명소」 표시를 찾아보자.`);
+  const asks = skyHere(S);
+  t.push(asks.length
+    ? `이곳에 얽힌 별 이야기가 ${asks.length}편 있다. 「현재 항성계」에서 물어보자: ${asks[0].ask}`
+    : `새로운 별에 닿거나 천체를 탐사하면 동료들이 별자리와 신화, 과학 이야기를 들려준다. 들은 이야기는 항해일지 「별지식」에 모인다 (${skyKnown(S).length}/${SKY.length}).`);
   if (maxEscorts(S) && !S.fleet.length) t.push('조선소에서 호위함을 들일 수 있다. 호위함은 함대전에서 함께 싸운다.');
   return t;
 }
@@ -668,7 +699,13 @@ function refresh() {
   renderTips();
   if (view === 'station') renderStation();
   tutorial.sync();
-  const news = $('#title').hidden === false ? [] : loreNews(S);
+  const onTitle = $('#title').hidden === false;
+  const sky = onTitle ? [] : skyNews(S);
+  if (sky.length) {
+    save(S);
+    toast(sky);
+  }
+  const news = onTitle ? [] : loreNews(S);
   if (news.length) {
     save(S);
     toast(news.length > 3 ? [...news.slice(0, 2), `세계관 기록 ${news.length - 2}건 더 (기록 > 세계관)`] : news);
@@ -704,10 +741,13 @@ function speakerHtml(node: SceneNode) {
 /** Result of the last battle a scene choice started (bounty raids read it). */
 type BattleResult = { id: string; win: boolean };
 let lastBattle: BattleResult | null = null;
+/** Counts scenes, so a jump tells a story of the sky only when nothing else happened. */
+let scenesPlayed = 0;
 
 function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts = {}): Promise<void> {
   return new Promise((resolve) => {
     busy = true;
+    scenesPlayed++;
     markDone(S, sc);
     const pic = picture || eventArt(sc.id, sc.title);
     const box = $('#dialogue');
@@ -767,7 +807,10 @@ function playScene(sc: Scene, prefix = '', picture = '', battleOpts: BattleOpts 
           show(ch.next);
         };
       });
-      (box.querySelector('.choice:not([disabled])') as HTMLButtonElement | null)?.focus();
+      (box.querySelector('.choice:not([disabled])') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+      // long pages start at the picture, not at the button
+      box.scrollTop = 0;
+      box.querySelector('.dialogue')!.scrollTop = 0;
     };
     show(sc.start);
   });
@@ -820,6 +863,7 @@ async function doJump(id: string) {
   refresh();
   tutorial.did('jump');
   toast(notes);
+  const before = scenesPlayed;
   if (event) await playScene(event, '도약 중 · ');
   if (S.res.hull <= 0) return afterScenes();
   await playAll(arrivalScenes(S));
@@ -835,6 +879,12 @@ async function doJump(id: string) {
     else toast(convoyLost(S, convoy));
     save(S);
     refresh();
+  }
+  if (scenesPlayed === before && S.res.hull > 0) {
+    const star = skyOfStar(S);
+    const watch = star || Math.random() < 0.5 ? undefined : skyWatch(S, deep ? 'deep' : 'jump');
+    if (star) await tellSky(star);
+    else if (watch) await tellSky(watch, '항해 당직 · ');
   }
   await afterScenes();
 }
@@ -937,7 +987,13 @@ async function doSurvey(body: string) {
   save(S);
   refresh();
   tutorial.did('survey');
-  await notice(`탐사 보고 · ${b.name}`, `${b.facts}\n\n현장 기록: ${b.note}`, notes, planetArt(b.kind, hash(b.id), b.id));
+  const report = { title: `탐사 보고 · ${b.name}`, text: `${b.facts}\n\n현장 기록: ${b.note}` };
+  const pic = planetArt(b.kind, hash(b.id), b.id);
+  const story = skyOfBody(S, body);
+  if (story) {
+    await playScene(skyScene(S, story, report), '', pic);
+    toast(notes);
+  } else await notice(report.title, report.text, notes, pic);
   await playAll(surveyScenes(S, body));
   await afterScenes();
   // surveying the station's own world can be what the story was waiting for
@@ -949,6 +1005,8 @@ async function doSkim(body: string) {
   toast(skim(S, body));
   save(S);
   refresh();
+  const story = S.res.hull > 0 ? skyWatch(S, 'skim') : undefined;
+  if (story) await tellSky(story);
   await afterScenes();
 }
 
@@ -996,6 +1054,53 @@ function tradeTip(station: string): string {
   return bt ? `<p class="style-tip">💡 지금 시세로는 ${esc(GOODS[bt.good].name)}을(를) 사서 ${esc(BODY_BY_ID[bt.to].station!.name)}에 팔면 칸당 약 +${bt.gain}.</p>` : '';
 }
 
+/** Riddles of the sky: open ones with their clues, then what the academy still offers. */
+function questCard(q: SkyQuest, where: 'academy' | 'journal'): string {
+  const ready = questReady(S, q);
+  const hinted = questHinted(S, q);
+  const goals = q.goals.map((g) => {
+    const at = g.visit ? SYSTEM_BY_ID[g.visit].name : BODY_BY_ID[g.survey!].name;
+    const met = goalMet(S, g);
+    return `<li class="${met ? 'ok' : ''}">${esc(g.clue)}${met || hinted ? ` <b>${esc(at)}</b>` : ''} <small>${g.visit ? '찾아가기' : '탐사하기'}</small></li>`;
+  }).join('');
+  const btn = where === 'journal' ? '' : ready
+    ? `<button class="primary" data-sq="solve" data-id="${q.id}">답 알리기 (+${q.reward})</button>`
+    : hinted ? '' : `<button data-sq="hint" data-id="${q.id}" ${S.res.credits < HINT_PRICE ? 'disabled' : ''}>사서에게 별 이름 묻기 (${HINT_PRICE})</button>`;
+  return `<div class="riddle${ready ? ' ready' : ''}"><b>${esc(q.title)}</b><p>${esc(q.clue)}</p><ul>${goals}</ul>${btn}</div>`;
+}
+
+function questBoard(): string {
+  const open = questsOpen(S);
+  const offers = questOffers(S);
+  const full = open.length >= QUEST_MAX;
+  if (!open.length && !offers.length) return '';
+  return `<h4 class="riddle-head">별 수수께끼 <small>${SKY_QUESTS.filter((q) => questSolved(S, q)).length}/${SKY_QUESTS.length} 풀이</small></h4>
+    <p class="hint">글귀가 가리키는 별을 알아내 찾아갔다가, 어느 학회에든 답을 알리면 된다.</p>
+    ${open.map((q) => questCard(q, 'academy')).join('')}
+    ${offers.map((q) => `<details class="riddle offer"><summary><b>${esc(q.title)}</b> <small>보수 ${q.reward} · 명성 ${q.fame}</small></summary><p>${esc(q.clue)}</p><button data-sq="take" data-id="${q.id}" ${full ? 'disabled' : ''}>${full ? `한 번에 ${QUEST_MAX}개까지` : '이 수수께끼 맡기'}</button></details>`).join('')}`;
+}
+
+/** A question about a story already heard; a wrong answer costs nothing and gets explained. */
+async function playQuiz(station: string) {
+  const quiz = portQuiz(S, station);
+  if (!quiz) return;
+  toast(spendHours(S, HOURS.quiz));
+  const { card } = quiz;
+  S.flags = S.flags.filter((f) => !f.startsWith('_quiz:'));
+  const nodes: Record<string, SceneNode> = {
+    a: { speaker: quiz.who, text: `${quiz.line}\n${card.quiz.q}`, choices: quiz.options.map((o, i) => ({ text: o, next: `r${i}` })) },
+  };
+  quiz.options.forEach((o, i) => {
+    nodes[`r${i}`] = { text: `${o === card.quiz.a ? '"맞아요! 정말 별을 보고 다니는 사람이네."' : `"아깝네요. 답은 「${card.quiz.a}」."`}\n${card.quiz.why}`, effect: { set: [`_quiz:${i}`] } };
+  });
+  await playScene({ id: '_quiz', title: '별 문답', trigger: 'travel', once: false, start: 'a', nodes });
+  const i = quiz.options.findIndex((_, k) => S.flags.includes(`_quiz:${k}`));
+  S.flags = S.flags.filter((f) => !f.startsWith('_quiz:'));
+  toast(answerQuiz(S, station, card, quiz.options[i]).notes);
+  save(S);
+  refresh();
+}
+
 function showStation() {
   if (!S.body || !BODY_BY_ID[S.body].station) return;
   view = 'station';
@@ -1028,6 +1133,7 @@ function renderStation() {
   const foodNeed = c.food - S.res.food;
   const repairNeed = c.hull - S.res.hull;
   const news = dockNews(S);
+  const quiz = portQuiz(S, body.id);
   const tavern = tavernScenes(S);
   const edge = perk(S, 'trade');
   const rp = repairPrice(S);
@@ -1089,9 +1195,10 @@ function renderStation() {
         const c = CREW[sc.recruit!];
         return `<button class="mate-meet" data-meet="${sc.id}" style="--c:${c.color}">${face(c.id, c.portrait)}<span><b>${esc(sc.title)}</b><small>${esc(c.role)} ${esc(c.name)} · ${esc(c.perk)} · ${HOURS.scene}시간</small></span></button>`;
       }).join('')}
+      ${quiz ? `<button class="sky-ask" id="btn-quiz"><i aria-hidden="true">?</i><span>${esc(quiz.who)}${iga(quiz.who)} 별에 대해 묻는다 <small>${HOURS.quiz * 60}분</small></span></button>` : ''}
       ${rumours.length ? `<p class="hint rumour">${rumours.map((m) => `소문: ${esc(BODY_BY_ID[m.home].station!.name)}(${esc(SYSTEM_BY_ID[SYSTEM_OF[m.home]].name)})에 ${esc(m.role)}${iga(m.role)} 있다던데…`).join('<br>')}</p>` : ''}
       ${rumourNews.length ? `<p class="hint rumour">${rumourNews.map((n) => `시장 소문: ${esc(newsText(n))}`).join('<br>')}</p>` : ''}
-      ${!news.length && !tavern.length && !rumours.length && !rumourNews.length ? '<p class="hint">주점이 조용하다.</p>' : ''}
+      ${!news.length && !quiz && !tavern.length && !rumours.length && !rumourNews.length ? '<p class="hint">주점이 조용하다.</p>' : ''}
     </div></div>
     <div class="port-grid">
       <div class="card" id="st-supply">
@@ -1137,10 +1244,24 @@ function renderStation() {
         <p class="hint">호위함은 함대전에서 함께 싸운다. 승무원이 늘어 하루 식량이 한 척당 1씩 더 든다. 격침되면 잃는다(이긴 전투라면 예인해 온다).</p></div>` : ''}
       ${st.services.includes('academy') ? `<div class="card">${art(academyScene(civ.tier, civ.look))}<h3>${R.academy} ${styleMark('data')}</h3>
         ${S.dataUnsold ? `<p>팔지 않은 탐사 자료: <b>${S.dataUnsold}</b> 크레딧어치</p><button class="primary" id="btn-sell-data">자료 넘기기 <small>${HOURS.data}시간</small></button>` : '<p class="hint">넘길 탐사 자료가 없다. 아직 아무도 탐사하지 않은 천체를 찾아가 보자.</p>'}
+        ${questBoard()}
       </div>` : S.dataUnsold ? `<div class="card">${art(brokerScene(civ.tier, civ.look))}<h3>${R.broker}</h3><p>학회가 없는 곳이라 제값의 ${Math.round(brokerRate(S) * 100)}%만 쳐 준다.</p><button id="btn-broker">자료 넘기기 (+${Math.round(S.dataUnsold * brokerRate(S))}) <small>${HOURS.data}시간</small></button><p class="hint">학회가 있는 정거장(화성, 에리다니 연구소, 끝등불, 그리고 41광년 바깥의 관측소들)에서는 제값을 받는다.</p></div>` : ''}
     </div>`;
 
   const P = $('#station');
+  P.querySelector<HTMLButtonElement>('#btn-quiz')?.addEventListener('click', () => { if (!busy) playQuiz(body.id); });
+  P.querySelectorAll<HTMLButtonElement>('[data-sq]').forEach((b) => (b.onclick = async () => {
+    const q = SKY_QUEST_BY_ID[b.dataset.id!];
+    if (busy) return;
+    if (b.dataset.sq === 'take') toast([takeQuest(S, q) ?? `별 수수께끼 「${q.title}」을(를) 받았다`]);
+    if (b.dataset.sq === 'hint') toast([buyHint(S, q) ?? '사서가 별의 이름을 짚어 주었다. 미션에 항로가 잡힌다']);
+    if (b.dataset.sq === 'solve') {
+      const notes = solveQuest(S, q);
+      await notice(`별 수수께끼 · ${q.title}`, `사서가 두꺼운 책을 펼쳐 답을 견주어 보고 고개를 끄덕인다.\n${q.answer}`, notes, academyScene(civ.tier, civ.look));
+    }
+    save(S);
+    refresh();
+  }));
   P.querySelector<HTMLButtonElement>('#btn-undock')!.onclick = showMap;
   P.querySelectorAll<HTMLButtonElement>('[data-scene]').forEach((b) => (b.onclick = async () => {
     const sc = dockNews(S).find((x) => x.id === b.dataset.scene);
@@ -1366,15 +1487,31 @@ function openCaptain() {
   <p class="hint">전투에서 싸우면 경험치가 쌓여 레벨이 오른다. 조선소의 「승무원 장비」 개조는 모두의 체력, 공격, 방어를 올려 준다.</p>`);
 }
 
-type JTab = 'log' | 'lore' | 'codex' | 'stars' | 'mates' | 'rep';
+type JTab = 'log' | 'sky' | 'lore' | 'codex' | 'stars' | 'mates' | 'rep';
 function openJournal(tab: JTab = 'log') {
   const total = Object.keys(BODY_BY_ID).length;
   const nHired = CREW_ORDER.filter((id) => hired(S, id)).length;
   const nLore = loreKnown(S).length;
-  const tabs: [JTab, string][] = [['log', '항해일지'], ['lore', `세계관 (${nLore}/${LORE.length})`], ['codex', `천체 도감 (${S.surveyed.length}/${total})`], ['stars', `항성 (${S.visited.length}/${SYSTEMS.length})`], ['mates', `동료 명부 (${nHired}/${CREW_ORDER.length})`], ['rep', '기록과 평판']];
+  const tabs: [JTab, string][] = [['log', '항해일지'], ['sky', `별지식 (${skyKnown(S).length}/${SKY.length})`], ['lore', `세계관 (${nLore}/${LORE.length})`], ['codex', `천체 도감 (${S.surveyed.length}/${total})`], ['stars', `항성 (${S.visited.length}/${SYSTEMS.length})`], ['mates', `동료 명부 (${nHired}/${CREW_ORDER.length})`], ['rep', '기록과 평판']];
   let body = '';
   if (tab === 'log') {
     body = S.journal.length ? `<ol class="journal">${[...S.journal].reverse().map((j) => `<li><b>${dateStamp(j.day)}</b><small class="jday">${j.day}일째</small> ${esc(j.text)}</li>`).join('')}</ol>` : '<p class="hint">아직 기록이 없다.</p>';
+  } else if (tab === 'sky') {
+    const title = skyTitle(S);
+    const next = SKY_TITLES.find((t) => t.n > skyKnown(S).length);
+    const open = questsOpen(S);
+    body = `<p class="hint">별을 찾아가고, 천체를 탐사하고, 조용한 항해 당직을 서며 들은 이야기들. 여기 적힌 천문학과 신화, 역사는 지어낸 것이 아니라 2025년까지 알려진 실제 지식이다.</p>
+      <p class="sky-title">${title ? `칭호 <b>「${esc(title.name)}」</b>` : ''}${next ? ` <small>${next.n}편을 모으면 「${esc(next.name)}」</small>` : ''}</p>
+      ${open.length ? `<h3>풀고 있는 별 수수께끼 <small>${open.length}</small></h3>${open.map((q) => questCard(q, 'journal')).join('')}` : ''}
+      ${(Object.keys(SKY_CATS) as SkyCat[]).map((cat) => {
+        const list = SKY.filter((c) => c.cat === cat);
+        const known = list.filter((c) => skyHeard(S, c.id));
+        const rest = list.filter((c) => !skyHeard(S, c.id));
+        return `<h3>${SKY_CATS[cat].icon} ${esc(SKY_CATS[cat].name)} <small>${known.length}/${list.length}</small></h3><p class="hint">${esc(SKY_CATS[cat].desc)}</p>
+          <ul class="codex lore sky">${known.map((c) => `<li><details data-card="${c.id}"><summary><b>${esc(c.title)}</b>${S.flags.includes(`sqz:${c.id}`) ? ' <small class="ok">문답 풀이</small>' : ''}</summary><div class="sky-pic"></div>${paras(c.text)}</details></li>`).join('')}</ul>
+          ${rest.length ? `<details class="sky-rest"><summary>아직 듣지 못한 이야기 ${rest.length}편</summary><ul>${rest.map((c) => `<li>${esc(c.ask)} <small>${esc(skyWhere(S, c, { system: (id) => SYSTEM_BY_ID[id].name, kind: (k) => KIND_NAME[k as Body['kind']] }))}</small></li>`).join('')}</ul></details>` : ''}`;
+      }).join('')}
+      ${SKY_QUESTS.some((q) => questSolved(S, q)) ? `<h3>풀어낸 별 수수께끼</h3><ul class="codex lore sky">${SKY_QUESTS.filter((q) => questSolved(S, q)).map((q) => `<li><details><summary><b>${esc(q.title)}</b></summary><p class="note">${esc(q.clue)}</p>${paras(q.answer)}</details></li>`).join('')}</ul>` : ''}`;
   } else if (tab === 'lore') {
     body = `<p class="hint">2341년, 도약력 40년. 들은 이야기와 찾아낸 것들이 여기 쌓인다. 잠긴 기록에는 어디서 알 수 있을지 적혀 있다.</p>` + (Object.keys(LORE_CATS) as LoreCat[]).map((cat) => {
       const list = LORE.filter((e) => e.cat === cat);
@@ -1411,6 +1548,12 @@ function openJournal(tab: JTab = 'log') {
   tutorial.did('journal');
   openModal(`<h2>${esc(HEROES[S.hero].name)}의 기록</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}`);
   $('#modal').querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => (b.onclick = () => openJournal(b.dataset.tab as JTab)));
+  // the charts are drawn when an entry is opened
+  $('#modal').querySelectorAll<HTMLDetailsElement>('[data-card]').forEach((d) => (d.ontoggle = () => {
+    const box = d.querySelector<HTMLElement>('.sky-pic')!;
+    const pic = d.open && !box.innerHTML ? skyPicture(SKY_BY_ID[d.dataset.card!]) : '';
+    if (pic) box.innerHTML = `<div class="event-art">${pic}</div>`;
+  }));
   $('#modal').querySelectorAll<HTMLButtonElement>('[data-mate]').forEach((b) => (b.onclick = () => openCrew(b.dataset.mate!)));
 }
 
@@ -1552,6 +1695,7 @@ function openHowTo() {
       <li><b>시간은 돈이다.</b> 정거장 안의 일도 시간이 든다: 짐 한 칸 싣기 15분, 보급 1시간, 주점 이야기 2시간, 부두 일 한 교대 8시간, 조선소 개조는 며칠. 하루가 지날 때마다 식량이 줄고 급료가 쌓이며, 7일마다 <b>급료일</b>이 온다(처음 넷은 하루 1, 다른 동료 2, 호위함 4). 의뢰 기한도 흘러간다.</li>
       <li>행성마다 <b>특산품</b>과 <b>수요품</b>이 다르다. 달은 헬륨-3과 표토 벽돌, 화성은 과염소산염, 에리다니 소행성대는 백금족 금속, 궁수자리 B2는 라즈베리 향 유기분자… 실제로 알려진 그 세계의 성질을 따른다. 한꺼번에 많이 사고팔면 값이 움직이고, 주점에선 이웃 정거장의 <b>품귀·과잉 소문</b>을 들을 수 있다. 신선 작물은 날마다 조금씩 상한다.</li>
       <li><b>세계관</b>: 2341년, 도약 시대. 지구연합·화성 상업동맹·목성권 자유항이 바너드 조약 갱신을 앞두고 다투고, 울림회와 정적회가 고리의 노래를 두고 갈라서며, 사라진 선대 문명 "여울인"의 유적이 별 곳곳에 남아 있다. 정거장 소식과 주점 이야기, 유적을 찾을 때마다 <b>기록 &gt; 세계관</b>이 채워진다.</li>
+      <li><b>별지식</b>: 새로운 별에 닿거나 천체를 탐사하면, 또 조용한 항해 당직이면 동료들이 별자리와 신화, 우주의 과학, 하늘을 읽은 사람들의 이야기를 들려준다. 놓친 이야기는 <b>현재 항성계</b>에서 다시 물어볼 수 있고, 들은 것은 <b>항해일지 &gt; 별지식</b>에 모인다. 정거장에서는 별 문답을 걸어 오는 사람이 있고, 학회에서는 글귀만으로 별을 찾아내는 <b>별 수수께끼</b>를 맡을 수 있다.</li>
       <li>이야기는 별과 행성 곳곳에 숨어 있다. "이야기 실마리"에 들은 소문이 쌓이고, 어떤 순서로 찾아도 된다.</li>
       <li>동료마다 능력이 있다. 승무원 카드에 <b>대화</b>가 뜨면 이야기를 나눠 보자. 처음 넷 말고도 은하 곳곳의 정거장 <b>주점</b>에서 동료 36명을 더 만날 수 있다. 각자의 이야기가 기다리는 별에 함께 가면 유대가 깊어져 능력이 1.5배가 된다.</li>
       <li>배의 <b>선실</b>은 처음엔 6명까지다. 조선소에서 넓힐 수 있고(최대 24명), 자리가 없으면 새 동료는 정거장에서 기다린다. 정박 중에는 누가 배에 탈지 바꿀 수 있다. 같은 종류의 능력은 겹치지 않고 가장 좋은 것 하나만 쓰인다.</li>
@@ -1568,6 +1712,7 @@ function openScience() {
     <p>그 바깥의 45곳도 실제 천체다. 케플러 망원경의 행성들, 플레이아데스, 베텔게우스, 오리온 대성운, 게 성운, 백조자리 X-1 블랙홀, 오메가 센타우리, 은하 중심의 궁수자리 A*, 은하 반대편의 W49A까지. 적경·적위와 발표된 거리를 은하 좌표로 바꿔 은하 원반 위에서 내려다본 지도에 찍었고, 도약 거리도 이 실제 3차원 거리로 계산한다.</p>
     <p>베텔게우스의 동반성 시와르하(2025), 오메가 센타우리의 중간질량 블랙홀(2024), K2-18 b의 대기 논쟁(2023~2025), 게자리 55 e의 대기(2024), HR 8799 행성들의 이산화탄소(2025) 같은 최근 관측도 반영했다.</p>
     <p>행성과 천체의 "알려진 사실"은 2025년까지 발표된 관측 결과를 따른다. 바너드 별의 네 행성(2025년 확인), 인디언자리 엡실론 A b의 JWST 직접 촬영(2024), YZ 고래 b의 반복 전파 신호(2023), 루이텐 별로 보낸 2017년 음악 메시지 같은 것들이다. "미확인 후보"로 표시된 행성은 실제로 존재가 확정되지 않았다.</p>
+    <p>항해일지의 <b>별지식</b>과 별 수수께끼, 별 문답의 내용은 실제 천문학과 과학사, 세계 여러 곳에서 전해 온 신화와 옛이야기다. 신화는 전하는 곳마다 이야기가 조금씩 다르고, 과학은 새로운 관측으로 바뀔 수 있다. 별자리 그림은 실제 별의 위치와 밝기로 그렸다(자료: d3-celestial, © 2015 Olaf Frohn, BSD-3-Clause). 이야기를 들려주는 동료들의 말머리만 허구다.</p>
     <p>위상 도약 엔진과 심우주 도약 엔진, 정거장과 개척지, 고대 유적과 고리, 동료들, 그리고 "현장 기록"은 2341년을 무대로 한 허구다.</p>
     <p>세계관(대이주 이후의 역사, 세력, 울림회와 정적회, 여울인과 그 유적)도 이 게임을 위해 새로 지은 허구다. 다만 그 바탕에 깔린 실제 사건, 1974년 아레시보 메시지, 1995년 첫 외계행성 발견, 2017년 루이텐 별로 보낸 음악 메시지, 1054년 초신성 기록 같은 것은 모두 실제 역사다.</p>`);
 }
