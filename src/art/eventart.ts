@@ -118,6 +118,35 @@ const ART: Record<string, L> = {
   he_exile_4: { m: 'hall', a: VIOLET, b: '#1a1428', holo: 'crystal', n: 8 },
   he_exile_5: { m: 'ringshadow', lit: true, n: 9, seed: 5 },
   lr_silen_port: { m: 'ringshadow', n: 4, seed: 7 },
+
+  // ── hardships of the road
+  hz_dust: { m: 'deep', kind: 'nebula', seed: 31 },
+  hz_coil: { m: 'signal', a: '#ff7a3a', seed: 32 },
+  hz_cosmic: { m: 'signal', v: 'song', a: '#7ab8ff', seed: 33 },
+  hz_air: { m: 'hall', v: 'cave', a: '#7adf8a', b: '#12301c', holo: 'none', n: 3 },
+  hz_fever: { m: 'hall', v: 'windows', a: '#ff9a7a', b: '#22161a', holo: 'wave', n: 3 },
+  hz_nav: { m: 'hall', v: 'windows', a: CYAN, b: '#12202e', holo: 'map', n: 3 },
+  hz_leak: { m: 'signal', kind: 'ice', a: ICE, seed: 37 },
+  hz_fire: { m: 'hall', v: 'cave', a: '#ff7a3a', b: '#3a1408', holo: 'none', n: 3 },
+  hz_dwarf: { m: 'signal', kind: 'browndwarf', a: '#c86aa8', seed: 39 },
+  hz_nerves: { m: 'hall', v: 'windows', a: '#9aa6bc', b: '#1a1e28', holo: 'none', n: 4 },
+  hz_capsule: { m: 'hall', v: 'cave', a: ICE, b: '#14303e', holo: 'wave', n: 2 },
+  hz_shock: { m: 'deep', kind: 'nebula', seed: 42 },
+  hz_shear: { m: 'deep', kind: 'neutron', seed: 43 },
+  hz_lens: { m: 'deep', kind: 'blackhole', seed: 44 },
+  hz_glare: { m: 'deep', kind: 'cluster', seed: 45 },
+  // ── troubles of dangerous contracts
+  ct_fragile: { m: 'hall', v: 'cave', a: ICE, b: '#14303e', holo: 'crystal', n: 2 },
+  ct_cold: { m: 'hall', v: 'cave', a: '#a8e8ff', b: '#1a3a4e', holo: 'none', n: 2 },
+  ct_volatile: { m: 'signal', a: RED, seed: 53 },
+  ct_sealed: { m: 'dock', n: 3, seed: 54 },
+  ct_vip: { m: 'hall', v: 'windows', a: GOLD, b: '#2a2218', holo: 'none', n: 3 },
+  ct_patient: { m: 'hall', v: 'windows', a: JADE, b: '#0e2420', holo: 'wave', n: 3 },
+  ct_hunted: { m: 'battle', a: '#7a8aa8', n: 1, seed: 57 },
+  ct_storm: { m: 'signal', v: 'song', kind: 'gas', a: VIOLET, seed: 58 },
+  ct_debris: { m: 'battle', v: 'belt', n: 0, seed: 59 },
+  ct_mines: { m: 'battle', v: 'belt', a: RED, n: 2, seed: 60 },
+  ct_limping: { m: 'wreck', lit: true, seed: 61 },
 };
 
 /** Stable small number from a scene id, so each scene keeps its own picture. */
