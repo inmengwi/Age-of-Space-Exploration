@@ -54,6 +54,9 @@ export function eventArt(sceneId: string, alt = ''): string {
 
 /** Painting of a special place (data/places), or '' when it has none. */
 export function placeArt(placeId: string, alt = ''): string {
+  // A primitive-civilisation world (gj1061_fire, toi700_towers, …) may have a painted view `civ_<world>`.
+  const ai = `civ_${placeId.split('_')[0]}`;
+  if (AI_SCENES.has(ai)) return `<img src="./art/s/${ai}.webp" alt="${alt || '관찰'}" decoding="async">`;
   const look = placeLook(placeId);
   return look ? img(`place:${placeId}`, () => eventScene(look), alt || '명소') : '';
 }
