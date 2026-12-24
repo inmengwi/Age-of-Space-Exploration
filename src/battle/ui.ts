@@ -3,10 +3,11 @@ import type { GameState } from '../types';
 import { shipText } from '../data/ships';
 import {
   type Battle, type Ev, type Unit, aiAct, alive, attack, autoBattle, canEscape, dist, endAllyPhase, escape, foesInRange, forecast,
-  isCover, moveRange, moveUnit, objectiveText, skillTargets, tile, undoMove, unitAt, useSkill, wait,
+  clearShot, dangerTiles, isCover, moveRange, movOf, objectiveText, shoves, skillTargets, specialOf, step, tile, undoMove, unitAt, useSkill, wait,
 } from './engine';
+import { buzz, play as sfx, setSfx, sfxOn } from '../sfx';
 import { type Outcome, settleBattle, startBattle } from './outcome';
-import { CLASSES, MACHINES, MAX_LEVEL, SKILLS, type SkillId, XP_PER_LEVEL } from './units';
+import { CLASSES, MACHINES, MAX_LEVEL, SKILLS, SPECIALS, type SkillId, XP_PER_LEVEL } from './units';
 import { paintBoard } from './paint';
 import { tokenFace } from './icons';
 
@@ -32,12 +33,14 @@ type TargetKind = 'attack' | SkillId;
 interface Target { x: number; y: number; unit?: Unit }
 
 const TILE_INFO: Record<string, string> = {
-  c: '엄폐물 · 이 칸에 선 유닛은 회피 +20, 방어 +1',
-  h: '위험 지대 · 자기 차례가 시작될 때 4 피해 (비행 유닛은 무시)',
-  v: '열린 우주 · 날 수 있는 유닛만 지나간다',
+  c: '엄폐물 · 이 칸에 선 유닛은 멀리서 쏜 공격에 명중 -20, 피해 -25%. 바로 옆에서 치는 공격은 막지 못한다',
+  h: '위험 지대 · 자기 차례가 시작될 때 4 피해, 밀려 들어와도 4 피해 (비행 유닛은 무시)',
+  v: '열린 우주 · 날 수 있는 유닛만 지나간다. 밀려 떨어지면 그대로 쓰러진다',
   x: '출구 · 이 칸에서 "탈출"할 수 있다',
-  '#': '벽 · 지나갈 수 없다',
+  '#': '벽 · 지나갈 수 없고, 사선을 막는다. 벽 너머로는 쏠 수 없다',
 };
+
+const PLAN_TEXT: Record<string, string> = { ring: '빛의 고리', blast: '산탄 조준', boom: '자폭', order: '돌격 명령' };
 
 class BattleScreen {
   private b: Battle;
@@ -123,6 +126,7 @@ class BattleScreen {
     const o = settleBattle(this.S, this.b);
     const r = this.b.result;
     const title = r === 'win' ? '승리' : r === 'retreat' ? '후퇴' : '패배';
+    sfx(r === 'win' ? 'win' : 'lose');
     const line = r === 'win'
       ? '여명호 승무원들이 숨을 몰아쉬며 서로를 돌아본다. 모두 살아 있다.'
       : r === 'retreat'
@@ -168,6 +172,7 @@ class BattleScreen {
         <div class="bt-actions">
           <button class="ghost" id="bt-danger" title="모든 적이 다음 차례에 닿을 수 있는 칸">위험 지역</button>
           <button class="ghost" id="bt-speed">빠르게</button>
+          <button class="ghost" id="bt-sound" title="효과음 켜기/끄기">소리</button>
           <button class="ghost" id="bt-auto" title="남은 동료들을 자동으로 움직이고 턴을 마친다">자동 행동</button>
           <button class="primary" id="bt-end">턴 종료</button>
           <button class="danger" id="bt-retreat">후퇴</button>
@@ -188,7 +193,7 @@ class BattleScreen {
           <div class="bt-card" id="bt-info"></div>
           <div class="bt-card" id="bt-fore" hidden></div>
           <div class="bt-card bt-log" id="bt-log"></div>
-          <p class="bt-help">동료를 눌러 이동할 칸을 고르고, 행동을 정한다. 적을 바로 누르면 알맞은 칸으로 다가가 공격 예측을 보여 준다. 오른쪽 클릭이나 Esc는 되돌리기.</p>
+          <p class="bt-help">동료를 눌러 이동할 칸을 고르고, 행동을 정한다. 적을 바로 누르면 알맞은 칸으로 다가가 공격 예측을 보여 준다. 오른쪽 클릭이나 Esc는 되돌리기.<br>붉게 깜빡이는 칸은 적이 다음 차례에 터뜨릴 곳이다. 벽은 사선을 막고, 동료와 함께 붙어 치면 협공이 된다.</p>
         </aside>
       </div>`;
     this.board = this.root.querySelector<HTMLDivElement>('#bt-board')!;
@@ -199,6 +204,11 @@ class BattleScreen {
       this.danger = !this.danger;
       $('#bt-danger').classList.toggle('on', this.danger);
       this.renderHl();
+    };
+    $('#bt-sound').classList.toggle('on', sfxOn());
+    $('#bt-sound').onclick = () => {
+      setSfx(!sfxOn());
+      $('#bt-sound').classList.toggle('on', sfxOn());
     };
     $('#bt-speed').classList.toggle('on', this.fast);
     $('#bt-speed').onclick = () => {
@@ -281,7 +291,7 @@ class BattleScreen {
     if (!el) {
       el = document.createElement('div');
       el.className = `bt-unit ${u.side}`;
-      el.innerHTML = `<div class="bt-face">${tokenFace(CLASSES[u.cls].face)}</div><span class="bt-lv"></span><span class="bt-st"></span><div class="bt-hp"><i></i></div>`;
+      el.innerHTML = `<div class="bt-face">${tokenFace(CLASSES[u.cls].face)}</div><span class="bt-lv"></span><span class="bt-st"></span><div class="bt-hp"><b></b><i></i></div>`;
       this.board.querySelector('.bt-units')!.appendChild(el);
       this.tokens.set(u.uid, el);
       this.place(el, u.x, u.y);
@@ -301,6 +311,7 @@ class BattleScreen {
     const pct = Math.max(0, Math.min(100, (hp / u.s.hp) * 100));
     const bar = el.querySelector<HTMLElement>('.bt-hp i')!;
     bar.style.width = `${pct}%`;
+    el.querySelector<HTMLElement>('.bt-hp b')!.style.width = `${pct}%`;
     bar.classList.toggle('low', pct <= 34);
   }
 
@@ -327,6 +338,10 @@ class BattleScreen {
       if (u.stun) st.push('<i class="stun" title="감전">⚡</i>');
       if (u.mark) st.push('<i class="mark" title="약점 노출">◎</i>');
       if (u.boss) st.push('<i class="crown" title="두목">♛</i>');
+      if (u.plan) st.push(`<i class="plan" title="${PLAN_TEXT[u.plan.kind]} 준비 중">!</i>`);
+      if (u.watch) st.push('<i class="watch" title="경계 사격 대기">⌖</i>');
+      if (u.rage) st.push('<i class="rage" title="돌격 명령 · 공격 +3, 이동 +1">▲</i>');
+      t.classList.toggle('planning', !!u.plan);
       t.querySelector('.bt-st')!.innerHTML = st.join('');
     }
   }
@@ -347,7 +362,8 @@ class BattleScreen {
             const d = Math.abs(dx) + Math.abs(dy);
             const x = m.x + dx, y = m.y + dy;
             if (d < u.s.rmin || d > u.s.rmax || tile(this.b, x, y) === '#') continue;
-            if (!move.has(key(x, y))) hit.add(key(x, y));
+            if (move.has(key(x, y)) || hit.has(key(x, y))) continue;
+            if (d === 1 || clearShot(this.b, m.x, m.y, x, y)) hit.add(key(x, y));
           }
         }
       }
@@ -366,6 +382,7 @@ class BattleScreen {
         for (const k of [...r.move, ...r.hit]) add(k, 'danger');
       }
     }
+    for (const [k, by] of dangerTiles(this.b)) add(k, `plan plan-${by.plan!.kind}${by.side === 'ally' ? ' plan-own' : ''}`);
     const hu = this.hover ? unitAt(this.b, ...this.hover) : undefined;
     const threat = this.mode !== 'target' && hu?.side === 'enemy' ? hu : this.pinned ? alive(this.b).find((u) => u.uid === this.pinned) : undefined;
     if (threat) {
@@ -397,7 +414,11 @@ class BattleScreen {
     const cover = isCover(this.b, u.x, u.y);
     const sk = c.skill ? SKILLS[c.skill] : undefined;
     const status: string[] = [];
-    if (cover) status.push('<span class="tag ok">엄폐 중</span>');
+    if (cover) status.push('<span class="tag ok">엄폐 중 · 원거리 명중 -20, 피해 -25%</span>');
+    if (u.plan) status.push(`<span class="tag bad">다음 차례 ${PLAN_TEXT[u.plan.kind]} · 붉은 칸</span>`);
+    if (u.watch) status.push('<span class="tag warn">경계 사격 · 사거리 안에 들어오면 먼저 쏜다</span>');
+    if (u.rage) status.push('<span class="tag warn">돌격 명령 · 공격 +3, 이동 +1</span>');
+    if (c.heavy) status.push('<span class="tag">육중함 · 밀리지 않는다</span>');
     if (u.stun) status.push(`<span class="tag warn">감전 ${u.stun}차례</span>`);
     if (u.mark) status.push('<span class="tag story">약점 노출 · 받는 피해 1.5배</span>');
     if (u.guard) status.push(`<span class="tag ok">방벽 · 방어 +${u.guard}</span>`);
@@ -410,13 +431,43 @@ class BattleScreen {
       </div>
       <div class="bt-hpline"><span>체력 ${hp}/${u.s.hp}</span><span class="bar hull${hp / u.s.hp <= 0.34 ? ' low' : ''}"><i style="width:${(hp / u.s.hp) * 100}%"></i></span></div>
       <div class="bt-stats">
-        <span>공격 <b>${u.s.atk}</b></span><span>방어 <b>${u.s.def}${cover ? '+1' : ''}${u.guard ? `+${u.guard}` : ''}</b></span><span>이동 <b>${u.s.mov}</b></span>
-        <span>사거리 <b>${u.s.rmax ? (u.s.rmin === u.s.rmax ? u.s.rmax : `${u.s.rmin}~${u.s.rmax}`) : '-'}</b></span><span>명중 <b>${u.s.acc}</b></span><span>회피 <b>${u.s.eva}${cover ? '+20' : ''}</b></span>
+        <span>공격 <b>${u.s.atk}${u.rage ? '+3' : ''}</b></span><span>방어 <b>${u.s.def}${u.guard ? `+${u.guard}` : ''}</b></span><span>이동 <b>${movOf(u)}</b></span>
+        <span>사거리 <b>${u.s.rmax ? (u.s.rmin === u.s.rmax ? u.s.rmax : `${u.s.rmin}~${u.s.rmax}`) : '-'}</b></span><span>명중 <b>${u.s.acc}</b></span><span>회피 <b>${u.s.eva}</b></span>
       </div>
       ${sk ? `<p class="bt-skill"><b>${sk.name}</b>${u.cd ? ` <small>(${u.cd}턴 뒤 사용 가능)</small>` : u.side === 'ally' ? ' <small>(사용 가능)</small>' : ''}<br><small>${esc(sk.desc)}</small></p>` : ''}
+      ${this.specialLine(u)}
       ${u.key === 'elias' ? '<p class="bt-skill"><small>분석 사격: 맞힌 적은 약점이 드러나 다음 공격에 1.5배 피해, 명중 +15.</small></p>' : ''}
       ${u.key === 'seoyun' ? '<p class="bt-skill"><small>정밀 조준: 치명타 확률 10%.</small></p>' : ''}
       ${status.length ? `<div class="bt-status">${status.join(' ')}</div>` : ''}`;
+  }
+
+  private specialLine(u: Unit): string {
+    const sp = specialOf(u);
+    const lines: string[] = [];
+    if (sp && sp !== 'shove') lines.push(`<b>${SPECIALS[sp].name}</b><br><small>${esc(SPECIALS[sp].desc)}</small>`);
+    if (shoves(u)) lines.push(`<b>${SPECIALS.shove.name}</b><br><small>${esc(SPECIALS.shove.desc)}</small>`);
+    return lines.map((l) => `<p class="bt-skill sp">${l}</p>`).join('');
+  }
+
+  /** Why the numbers are what they are: flank, cover, ambush, and where a shove lands. */
+  private forecastTags(a: Unit, d: Unit, f: { flank: boolean; cover: boolean; push: boolean; alone: boolean }): string {
+    const tags: string[] = [];
+    if (f.flank) tags.push('<span class="tag ok">협공 · 명중 +15, 피해 ×1.2</span>');
+    if (f.cover) tags.push('<span class="tag warn">엄폐 · 명중 -20, 피해 -25%</span>');
+    else if (dist(a, d) === 1 && isCover(this.b, d.x, d.y)) tags.push('<span class="tag ok">바로 옆이라 엄폐 무시</span>');
+    if (f.alone) tags.push('<span class="tag ok">기습 · 외톨이에게 피해 ×1.5</span>');
+    if (d.mark) tags.push('<span class="tag story">약점 노출 · 피해 ×1.5</span>');
+    if (f.push) {
+      const nx = d.x + Math.sign(d.x - a.x), ny = d.y + Math.sign(d.y - a.y);
+      const t = tile(this.b, nx, ny);
+      const fly = CLASSES[d.cls].flying;
+      const what = t === '#' || unitAt(this.b, nx, ny) ? '부딪혀 3 피해 더'
+        : t === 'v' && !fly ? '열린 우주로 떨어져 쓰러진다'
+          : t === 'h' && !fly ? '위험 지대로 밀려 4 피해 더' : '한 칸 밀려나고 반격하지 못한다';
+      tags.push(`<span class="tag ${t === 'v' && !fly ? 'story' : 'ok'}">밀치기 · ${what}</span>`);
+    } else if (dist(a, d) === 1 && shoves(a) && CLASSES[d.cls].heavy) tags.push('<span class="tag">육중해서 밀리지 않는다</span>');
+    if (d.plan) tags.push(`<span class="tag ok">쓰러뜨리면 ${PLAN_TEXT[d.plan.kind]}도 막는다</span>`);
+    return tags.length ? `<div class="bt-status">${tags.join(' ')}</div>` : '';
   }
 
   private renderSide() {
@@ -460,7 +511,7 @@ class BattleScreen {
         <div class="enemy"><span class="bt-mini">${tokenFace(CLASSES[d.cls].face)}</span><b>${esc(d.name)}</b>
           ${back ? `<p>반격 <b>${back.dmg}</b></p><p>명중 <b>${back.hit}%</b></p><p>치명 <b>${back.crit}%</b></p>` : `<p class="none">${after <= 0 ? '쓰러뜨릴 수 있다' : this.tkind === 'snipe' ? '저격엔 반격 못 함' : this.tkind === 'charge' ? '돌격엔 반격 못 함' : '반격할 수 없는 거리'}</p>`}
           <p class="hpc">체력 ${d.hp} → ${after}</p></div>
-      </div>`;
+      </div>${this.forecastTags(a, d, f.atk)}`;
     } else if (this.tkind === 'aid' && d) {
       const heal = Math.min(d.s.hp - d.hp, 10 + a.lv * 2);
       body = `<p>${esc(d.name)}의 체력을 <b>${heal}</b> 회복한다. (${d.hp} → ${d.hp + heal})</p>`;
@@ -530,13 +581,13 @@ class BattleScreen {
     if (u && this.canAct(u)) return this.select(u);
     const spot = this.range.get(key(x, y));
     if (spot) {
-      await this.walk(sel, x, y);
+      if (!(await this.walk(sel, x, y))) return;
       return this.openMenu();
     }
     if (u?.side === 'enemy') {
       const from = this.bestSpot(sel, u);
       if (from) {
-        if (from.x !== sel.x || from.y !== sel.y) await this.walk(sel, from.x, from.y);
+        if ((from.x !== sel.x || from.y !== sel.y) && !(await this.walk(sel, from.x, from.y))) return;
         return this.enterTarget('attack', u);
       }
       this.pinned = u.uid;
@@ -549,16 +600,19 @@ class BattleScreen {
     let best: { x: number; y: number; score: number } | null = null;
     for (const m of this.range.values()) {
       const d = dist(m, foe);
-      if (d < u.s.rmin || d > u.s.rmax) continue;
+      if (d < u.s.rmin || d > u.s.rmax || (d > 1 && !clearShot(this.b, m.x, m.y, foe.x, foe.y))) continue;
       const f = forecast(this.b, u, foe, m.x, m.y);
       const back = f.counter ? (f.counter.hit / 100) * f.counter.dmg : 0;
-      const score = (m.x === u.x && m.y === u.y ? 1.5 : 0) + (isCover(this.b, m.x, m.y) ? 3 : 0) - (tile(this.b, m.x, m.y) === 'h' ? 6 : 0) - back - m.path.length * 0.1;
+      const plan = dangerTiles(this.b).get(key(m.x, m.y));
+      const score = (m.x === u.x && m.y === u.y ? 1.5 : 0) + (isCover(this.b, m.x, m.y) ? 3 : 0) - (tile(this.b, m.x, m.y) === 'h' ? 6 : 0)
+        - (plan && plan.side !== u.side ? 8 : 0) + (f.atk.flank ? 2 : 0) + f.atk.dmg * (f.atk.hit / 100) * 0.3 - back - m.path.length * 0.1;
       if (!best || score > best.score) best = { x: m.x, y: m.y, score };
     }
     return best;
   }
 
   private select(u: Unit) {
+    if (this.sel !== u) sfx('select');
     this.sel = u;
     this.mode = 'idle';
     this.pinned = null;
@@ -592,13 +646,25 @@ class BattleScreen {
     this.renderHl();
   }
 
-  private async walk(u: Unit, x: number, y: number) {
-    const ev = moveUnit(this.b, u, x, y);
-    if (!ev) return;
+  /** Moves the selected unit; false when watch fire stopped it (or ended the battle). */
+  private async walk(u: Unit, x: number, y: number): Promise<boolean> {
+    const evs = step(this.b, u, x, y);
+    if (!evs.length) return false;
     this.mode = 'busy';
     this.renderTop();
-    await this.play([ev]);
+    await this.play(evs);
     this.mode = 'idle';
+    if (this.b.result) {
+      this.finish();
+      return false;
+    }
+    if (u.hp <= 0) {
+      this.deselect();
+      if (!alive(this.b).some((o) => this.canAct(o))) await this.endTurn();
+      return false;
+    }
+    if (evs.length > 1) this.range = new Map(); // shot at mid-step: the move can't be taken back
+    return true;
   }
 
   private hideMenu() {
@@ -740,11 +806,12 @@ class BattleScreen {
     return sleep(this.fast ? n * 0.5 : n);
   }
 
-  private fx(u: Unit, text: string, cls: string) {
+  private fx(u: Unit, text: string, cls: string, scale = 1) {
     const layer = this.board.querySelector('.bt-fx')!;
     const el = document.createElement('div');
     el.className = `bt-pop ${cls}`;
     el.textContent = text;
+    el.style.setProperty('--s', String(scale));
     const tok = this.tokens.get(u.uid);
     const x = tok ? Number(tok.style.getPropertyValue('--x')) : u.x;
     const y = tok ? Number(tok.style.getPropertyValue('--y')) : u.y;
@@ -767,6 +834,32 @@ class BattleScreen {
     el.style.transform = `rotate(${Math.atan2(dy - ay, dx - ax)}rad)`;
     layer.appendChild(el);
     setTimeout(() => el.remove(), 400);
+  }
+
+  private center(uid: number): [number, number] {
+    const u = this.unit(uid);
+    const tok = this.tokens.get(uid);
+    const x = tok ? Number(tok.style.getPropertyValue('--x')) : u.x;
+    const y = tok ? Number(tok.style.getPropertyValue('--y')) : u.y;
+    return [(x + 0.5) * this.T, (y + 0.5) * this.T];
+  }
+
+  private burst(x: number, y: number, cls: string, life = 500) {
+    const el = document.createElement('div');
+    el.className = `bt-burst ${cls}`;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    this.board.querySelector('.bt-fx')!.appendChild(el);
+    setTimeout(() => el.remove(), life);
+  }
+
+  /** Shakes the whole board; stronger for bigger moments. */
+  private quake(big = false) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.board.classList.remove('quake', 'quake-big');
+    void this.board.offsetWidth;
+    this.board.classList.add(big ? 'quake-big' : 'quake');
+    setTimeout(() => this.board.classList.remove('quake', 'quake-big'), 420);
   }
 
   private async banner(text: string, side: 'ally' | 'enemy') {
@@ -793,38 +886,160 @@ class BattleScreen {
         const a = this.unit(ev.a), d = this.unit(ev.d);
         const ae = this.tokens.get(a.uid), de = this.tokens.get(d.uid);
         const far = dist(a, d) > 1;
+        if (ev.watch) {
+          this.fx(a, '경계 사격!', 'warnpop');
+          sfx('alarm');
+          await this.ms(260);
+        }
         if (ae) {
           const nx = Math.sign(d.x - a.x), ny = Math.sign(d.y - a.y);
           ae.style.setProperty('--lx', `${nx * this.T * (far ? 0.08 : 0.3)}px`);
           ae.style.setProperty('--ly', `${ny * this.T * (far ? 0.08 : 0.3)}px`);
           ae.classList.add('lunge');
         }
-        if (far) this.tracer(a, d, ev.skill === 'snipe' ? 'snipe' : a.side);
-        await this.ms(160);
+        const [ax, ay] = this.center(a.uid), [dx, dy] = this.center(d.uid);
+        if (far) {
+          this.tracer(a, d, ev.skill === 'snipe' ? 'snipe' : a.side);
+          this.burst(ax + (dx - ax) * (0.4 / dist(a, d)), ay + (dy - ay) * (0.4 / dist(a, d)), `muzzle ${a.side}`, 200);
+          sfx(ev.skill === 'snipe' ? 'snipe' : CLASSES[a.cls].flying || MACHINES.includes(a.cls) ? 'laser' : 'shot');
+        } else sfx('melee');
+        await this.ms(far ? 110 : 140);
         ae?.classList.remove('lunge');
-        const what = ev.skill === 'snipe' ? '저격' : ev.skill === 'charge' ? '돌격' : ev.counter ? '반격' : '공격';
+        const what = ev.watch ? '경계 사격' : ev.skill === 'snipe' ? '저격' : ev.skill === 'charge' ? '돌격' : ev.counter ? '반격' : '공격';
         if (ev.hit) {
           const hp = Math.max(0, (this.shownHp.get(d.uid) ?? d.hp) - ev.dmg);
+          const share = Math.min(1, ev.dmg / d.s.hp);
           this.setHp(d, hp);
-          this.fx(d, ev.crit ? `치명타! -${ev.dmg}` : `-${ev.dmg}`, ev.crit ? 'crit' : 'dmg');
+          this.burst(dx, dy, ev.crit ? 'spark crit' : `spark ${a.side}`, 450);
+          this.fx(d, ev.crit ? `치명타! -${ev.dmg}` : `-${ev.dmg}`, ev.crit ? 'crit' : 'dmg', 0.9 + share * 0.9);
+          if (ev.flank) this.fx(a, '협공', 'buff', 0.8);
           de?.classList.add('hit');
           setTimeout(() => de?.classList.remove('hit'), 320);
-          this.log(`${a.name} ${what} → ${d.name} ${ev.dmg} 피해${ev.crit ? ' (치명타)' : ''}${ev.kill ? ' · 쓰러짐' : ''}`);
+          sfx(ev.crit ? 'crit' : 'hit', share * 2);
+          if (ev.crit || ev.kill) {
+            this.quake(ev.crit && ev.kill);
+            buzz(ev.kill ? 40 : 25);
+            await this.ms(90); // a beat of hit-stop so the big ones land
+          }
+          this.log(`${a.name} ${what} → ${d.name} ${ev.dmg} 피해${ev.crit ? ' (치명타)' : ''}${ev.flank ? ' · 협공' : ''}${ev.cover ? ' · 엄폐에 막힘' : ''}${ev.kill ? ' · 쓰러짐' : ''}`);
         } else {
-          this.fx(d, '빗나감', 'miss');
-          this.log(`${a.name} ${what} → ${d.name} 빗나감`);
+          this.fx(d, ev.cover ? '엄폐에 막힘' : '빗나감', 'miss');
+          sfx('miss');
+          this.log(`${a.name} ${what} → ${d.name} 빗나감${ev.cover ? ' (엄폐)' : ''}`);
         }
-        await this.ms(380);
+        await this.ms(340);
         if (ev.kill && de) {
+          sfx('kill');
+          this.burst(dx, dy, 'down', 700);
           de.classList.add('gone');
-          await this.ms(250);
+          await this.ms(280);
         }
+      } else if (ev.t === 'push') {
+        const u = this.unit(ev.uid);
+        const el = this.tokens.get(u.uid);
+        if (ev.crash) {
+          if (el) {
+            const [fx, fy] = ev.from, by = this.unit(ev.by);
+            el.style.setProperty('--lx', `${Math.sign(fx - by.x) * this.T * 0.22}px`);
+            el.style.setProperty('--ly', `${Math.sign(fy - by.y) * this.T * 0.22}px`);
+            el.classList.add('lunge');
+            await this.ms(110);
+            el.classList.remove('lunge');
+          }
+          sfx('thud');
+          this.quake();
+          this.setHp(u, Math.max(0, (this.shownHp.get(u.uid) ?? u.hp) - ev.dmg));
+          this.fx(u, `쾅! -${ev.dmg}`, 'dmg');
+          this.log(`${u.name} 벽에 부딪혀 ${ev.dmg} 피해${ev.kill ? ' · 쓰러짐' : ''}`);
+        } else {
+          if (el) this.place(el, ...ev.to);
+          sfx('thud', 0.3);
+          await this.ms(160);
+          if (ev.space) {
+            el?.classList.add('fall');
+            this.fx(u, '우주로 밀려남', 'crit');
+            sfx('kill');
+            buzz(40);
+            this.log(`${u.name} 열린 우주로 밀려나 쓰러짐`);
+          } else if (ev.dmg) {
+            this.setHp(u, Math.max(0, (this.shownHp.get(u.uid) ?? u.hp) - ev.dmg));
+            this.fx(u, `-${ev.dmg}`, 'burn');
+            this.log(`${u.name} 위험 지대로 밀려나 ${ev.dmg} 피해${ev.kill ? ' · 쓰러짐' : ''}`);
+          } else {
+            this.fx(u, '밀려남', 'miss');
+            this.log(`${u.name} 한 칸 밀려남`);
+          }
+        }
+        await this.ms(320);
+        if (ev.kill && el) {
+          el.classList.add('gone');
+          await this.ms(260);
+        }
+      } else if (ev.t === 'plan') {
+        const u = this.unit(ev.uid);
+        this.syncUnits();
+        this.renderHl();
+        this.fx(u, `${PLAN_TEXT[ev.kind]} 준비!`, 'warnpop');
+        sfx('alarm');
+        this.log(`${u.name}: ${PLAN_TEXT[ev.kind]} 준비 · 다음 차례에 붉은 칸을 친다`);
+        await this.ms(520);
+      } else if (ev.t === 'cancel') {
+        const u = this.unit(ev.uid);
+        this.syncUnits();
+        this.renderHl();
+        this.fx(u, `${PLAN_TEXT[ev.kind]} 끊김`, 'stun');
+        this.log(`${u.name}의 ${PLAN_TEXT[ev.kind]}이(가) 끊겼다`);
+        await this.ms(380);
+      } else if (ev.t === 'watch') {
+        const u = this.unit(ev.uid);
+        this.syncUnits();
+        this.fx(u, '경계 태세', 'warnpop', 0.8);
+        this.log(`${u.name} 총을 겨눈 채 기다린다`);
+        await this.ms(260);
+      } else if (ev.t === 'unleash') {
+        const u = this.unit(ev.uid);
+        const layer = this.board.querySelector('.bt-fx')!;
+        for (const [x, y] of ev.tiles) {
+          const el = document.createElement('div');
+          el.className = `bt-blast ${ev.kind}`;
+          el.style.setProperty('--x', String(x));
+          el.style.setProperty('--y', String(y));
+          layer.appendChild(el);
+          setTimeout(() => el.remove(), 700);
+        }
+        if (ev.kind === 'order') {
+          this.fx(u, '돌격하라!', 'warnpop');
+          sfx('foe');
+          this.log(`${u.name}: 돌격 명령 · 부하들 공격 +3, 이동 +1`);
+        } else {
+          sfx('boom', ev.kind === 'boom' ? 1 : 0.6);
+          this.quake(true);
+          buzz(60);
+          this.log(`${u.name}: ${PLAN_TEXT[ev.kind]}${ev.hits.length ? ` · ${ev.hits.map((h) => `${this.unit(h.uid).name} ${h.dmg}`).join(', ')}` : ' · 아무도 맞지 않았다'}`);
+        }
+        await this.ms(220);
+        for (const h of ev.hits) {
+          const t = this.unit(h.uid);
+          this.setHp(t, Math.max(0, (this.shownHp.get(t.uid) ?? t.hp) - h.dmg));
+          if (h.dmg) this.fx(t, `-${h.dmg}`, 'crit', 1 + Math.min(1, h.dmg / t.s.hp) * 0.8);
+          this.tokens.get(t.uid)?.classList.add('hit');
+        }
+        await this.ms(420);
+        for (const h of ev.hits) {
+          const el = this.tokens.get(h.uid);
+          el?.classList.remove('hit');
+          if (h.kill) el?.classList.add('gone');
+        }
+        this.syncUnits();
+        this.renderHl();
+        await this.ms(200);
       } else if (ev.t === 'skill') {
         const u = this.unit(ev.uid);
         const t = ev.target ? this.unit(ev.target) : u;
         if (ev.skill === 'turret') this.syncUnits();
         if (ev.skill === 'aid') this.setHp(t, t.hp);
         this.fx(t, ev.text, ev.skill === 'aid' ? 'heal' : ev.skill === 'jam' ? 'stun' : 'buff');
+        sfx(ev.skill === 'aid' ? 'heal' : ev.skill === 'jam' ? 'zap' : 'buff');
         this.log(`${u.name}: ${SKILLS[ev.skill].name}${t !== u ? ` → ${t.name}` : ''} (${ev.text})`);
         this.syncUnits();
         await this.ms(520);
@@ -832,11 +1047,13 @@ class BattleScreen {
         const u = this.unit(ev.uid);
         this.setHp(u, Math.max(0, (this.shownHp.get(u.uid) ?? u.hp) - ev.dmg));
         this.fx(u, `-${ev.dmg}`, 'burn');
+        sfx('hit', 0.2);
         this.log(`${u.name} 위험 지대에서 ${ev.dmg} 피해${ev.kill ? ' · 쓰러짐' : ''}`);
         await this.ms(380);
       } else if (ev.t === 'escape') {
         const u = this.unit(ev.uid);
         this.fx(u, '탈출!', 'heal');
+        sfx('heal');
         this.log(`${u.name} 탈출`);
         await this.ms(300);
         this.syncUnits();
@@ -850,6 +1067,8 @@ class BattleScreen {
         this.renderTop();
         if (ev.side === 'enemy') this.log(`── 적 차례`);
         else this.log(`── 턴 ${ev.turn} · 아군 차례`);
+        sfx(ev.side === 'enemy' ? 'foe' : 'turn');
+        this.renderHl();
         await this.banner(ev.side === 'enemy' ? '적 차례' : `턴 ${ev.turn} · 아군 차례`, ev.side);
       }
     }
