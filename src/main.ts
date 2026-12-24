@@ -245,11 +245,14 @@ function renderStats() {
   const r = S.res;
   const c = caps(S);
   const cal = calendar(S.day);
+  const mmdd = (d: { month: number; date: number }) => `${String(d.month).padStart(2, '0')}.${String(d.date).padStart(2, '0')}`;
+  const payday = nextPayday(S), owed = Math.round(S.wagesOwed);
   $('#chrono').innerHTML = `
     <div class="chrono-era"><b>${cal.year}</b><small>도약력 ${cal.leap}년</small></div>
-    <div class="chrono-date"><b>${String(cal.month).padStart(2, '0')}.${String(cal.date).padStart(2, '0')}<small>${cal.weekday}</small></b><small>항해 ${S.day}일째</small></div>
-    <div class="chrono-time"><b>${clock(S)}</b><small>급료일 D-${nextPayday(S) - S.day}</small></div>`;
-  $('#chrono').title = `${dateLabel(S.day)} (${cal.weekday}) ${clock(S)} · 지구 표준시 · 도약력 ${cal.leap}년`;
+    <div class="chrono-date"><b>${mmdd(cal)}<small>${cal.weekday}</small></b><small>항해 ${S.day}일째</small></div>
+    <div class="chrono-time"><b>${clock(S)}</b><small>표준시</small></div>
+    <div class="chrono-pay"><b><small>급료</small>${dailyWages(S)}<small>/일</small>${owed ? `<small class="owed">쌓임 ${owed}</small>` : ''}</b><small>급료일 ${mmdd(calendar(payday))} · D-${payday - S.day}</small></div>`;
+  $('#chrono').title = `${dateLabel(S.day)} (${cal.weekday}) ${clock(S)} · 지구 표준시 · 도약력 ${cal.leap}년\n하루 급료 ${dailyWages(S)} · 다음 급료일 ${dateLabel(payday)}${owed ? ` · 쌓인 급료 ${owed}` : ''}`;
   $('#stats').innerHTML = `
     <div class="stat"><label>크레딧</label><b>${r.credits.toLocaleString()}</b></div>
     <div class="stat"><label>연료</label><b>${r.fuel}<small>/${c.fuel}</small></b>${bar(r.fuel, c.fuel, 'fuel')}</div>
@@ -1240,8 +1243,7 @@ function renderStation() {
       <div class="civ-line"><span class="civ-tier" title="${esc(tier.desc)}"><span class="civ-pips" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= civ.tier ? 'on' : ''}"></i>`).join('')}</span><b>${esc(tier.name)}</b></span><span class="civ-pop">인구 ${esc(civ.pop)}</span></div>
       ${civ.scene ? `<p class="civ-scene">${esc(civ.scene)}</p>` : ''}
       <p class="desc">${esc(st.desc)} ${esc(SYSTEM_BY_ID[S.system].name)}, ${esc(body.name)}.</p>
-      ${STATION_LORE[body.id] ? `<p class="lore-line">${esc(STATION_LORE[body.id])}</p>` : ''}
-      <p class="clock">${dateLabel(S.day)} ${clock(S)} · 항해 ${S.day}일째 · 하루 급료 ${dailyWages(S)} · 다음 급료일 ${dateLabel(nextPayday(S))}${S.wagesOwed >= 1 ? ` (쌓인 급료 ${Math.round(S.wagesOwed)})` : ''}</p></div>
+      ${STATION_LORE[body.id] ? `<p class="lore-line">${esc(STATION_LORE[body.id])}</p>` : ''}</div>
     </div>
     <div class="port-news card">${art(tavernScene(civ.tier, civ.look), 'side')}<div><h3>소식 · ${R.tavern}</h3>
       ${news.map((sc) => `<button class="news" data-scene="${sc.id}">${esc(sc.title)} <small>${HOURS.scene}시간</small></button>`).join('')}
