@@ -522,7 +522,9 @@ function blastDmg(u: Unit, d: Unit, kind: PlanKind): number {
 function unleash(b: Battle, side: Side, out: Ev[]): void {
   for (const u of alive(b).filter((x) => x.side === side && x.plan)) {
     if (b.result) return;
-    const plan = u.plan!;
+    // An earlier blast this turn may have dropped this unit (and its plan).
+    const plan = u.plan;
+    if (!plan || u.hp <= 0) continue;
     u.plan = undefined;
     if (plan.kind === 'order') {
       const led = alive(b).filter((o) => o.side === side && o !== u && o.cls !== 'turret');
