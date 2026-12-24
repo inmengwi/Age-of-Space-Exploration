@@ -6,7 +6,10 @@
   "portrait_empire": "art/gen/chatgpt-05/portrait_empire.jpg",
   "portrait_union": "art/gen/chatgpt-05/portrait_union.jpg",
   "portrait_android": "art/gen/chatgpt-05/portrait_android.jpg",
-  "portrait_freeport": "art/gen/chatgpt-05/portrait_freeport.jpg"
+  "portrait_freeport": "art/gen/chatgpt-05/portrait_freeport.jpg",
+  "portrait_voyager": "art/gen/chatgpt-06/portrait_voyager.jpg",
+  "portrait_clan": "art/gen/chatgpt-06/portrait_clan.jpg",
+  "portrait_oracle": "art/gen/chatgpt-06/portrait_oracle.jpg"
  },
  "drafts": [
   "seoyun-v2"
