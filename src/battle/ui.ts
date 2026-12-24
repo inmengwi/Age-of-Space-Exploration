@@ -91,9 +91,14 @@ class BattleScreen {
 
   // ───────────────────────────── intro & result
 
+  /** Token picture: the captain wears the face of the protagonist being played. */
+  private face(cls: string): string {
+    return tokenFace(cls === 'captain' ? this.S.hero : CLASSES[cls as keyof typeof CLASSES].face);
+  }
+
   private roster(side: 'ally' | 'enemy') {
     return this.b.units.filter((u) => u.side === side).map((u) => `<li class="${side}${u.boss ? ' boss' : ''}">
-      <span class="bt-mini">${tokenFace(CLASSES[u.cls].face)}</span>
+      <span class="bt-mini">${this.face(u.cls)}</span>
       <b>${esc(u.name)}</b><small>Lv ${u.lv} · ${esc(CLASSES[u.cls].role)}</small></li>`).join('');
   }
 
@@ -136,7 +141,7 @@ class BattleScreen {
     const growth = o.growth.map((g) => {
       const rec = this.S.lv[g.key];
       const pct = rec.lv >= MAX_LEVEL ? 100 : Math.round((rec.xp / XP_PER_LEVEL) * 100);
-      return `<li><span class="bt-mini">${tokenFace(CLASSES[g.key].face)}</span>
+      return `<li><span class="bt-mini">${this.face(g.key)}</span>
         <div><b>${esc(g.name)}</b> <small>Lv ${g.lv} · 경험치 +${g.xp}</small><span class="bar xp"><i style="width:${pct}%"></i></span></div>
         ${g.up ? '<span class="bt-up">레벨 업!</span>' : ''}</li>`;
     }).join('');
@@ -291,7 +296,7 @@ class BattleScreen {
     if (!el) {
       el = document.createElement('div');
       el.className = `bt-unit ${u.side}`;
-      el.innerHTML = `<div class="bt-face">${tokenFace(CLASSES[u.cls].face)}</div><span class="bt-lv"></span><span class="bt-st"></span><div class="bt-hp"><b></b><i></i></div>`;
+      el.innerHTML = `<div class="bt-face">${this.face(u.cls)}</div><span class="bt-lv"></span><span class="bt-st"></span><div class="bt-hp"><b></b><i></i></div>`;
       this.board.querySelector('.bt-units')!.appendChild(el);
       this.tokens.set(u.uid, el);
       this.place(el, u.x, u.y);
@@ -426,7 +431,7 @@ class BattleScreen {
     if (c.flying) status.push('<span class="tag">비행</span>');
     if (u.side === 'enemy' && c.ai === 'guard' && !u.alerted) status.push('<span class="tag">경계 중 · 가까이 가면 움직인다</span>');
     return `<div class="bt-info-head ${u.side}">
-        <span class="bt-mini">${tokenFace(c.face)}</span>
+        <span class="bt-mini">${this.face(u.cls)}</span>
         <div><b>${esc(u.name)}</b><small>Lv ${u.lv} · ${esc(c.role)}</small></div>
       </div>
       <div class="bt-hpline"><span>체력 ${hp}/${u.s.hp}</span><span class="bar hull${hp / u.s.hp <= 0.34 ? ' low' : ''}"><i style="width:${(hp / u.s.hp) * 100}%"></i></span></div>
@@ -505,10 +510,10 @@ class BattleScreen {
       const after = Math.max(0, d.hp - f.atk.dmg);
       const back = f.counter && after > 0 ? f.counter : undefined;
       body = `<div class="bt-vs">
-        <div class="ally"><span class="bt-mini">${tokenFace(CLASSES[a.cls].face)}</span><b>${esc(a.name)}</b>
+        <div class="ally"><span class="bt-mini">${this.face(a.cls)}</span><b>${esc(a.name)}</b>
           <p>피해 <b>${f.atk.dmg}</b></p><p>명중 <b>${f.atk.hit}%</b></p><p>치명 <b>${f.atk.crit}%</b></p>
           <p class="hpc">체력 ${a.hp}${back ? ` → ${Math.max(0, a.hp - back.dmg)}` : ''}</p></div>
-        <div class="enemy"><span class="bt-mini">${tokenFace(CLASSES[d.cls].face)}</span><b>${esc(d.name)}</b>
+        <div class="enemy"><span class="bt-mini">${this.face(d.cls)}</span><b>${esc(d.name)}</b>
           ${back ? `<p>반격 <b>${back.dmg}</b></p><p>명중 <b>${back.hit}%</b></p><p>치명 <b>${back.crit}%</b></p>` : `<p class="none">${after <= 0 ? '쓰러뜨릴 수 있다' : this.tkind === 'snipe' ? '저격엔 반격 못 함' : this.tkind === 'charge' ? '돌격엔 반격 못 함' : '반격할 수 없는 거리'}</p>`}
           <p class="hpc">체력 ${d.hp} → ${after}</p></div>
       </div>${this.forecastTags(a, d, f.atk)}`;
