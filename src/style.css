@@ -619,7 +619,6 @@ button.link:hover:not(:disabled) { background: none; color: var(--accent); }
 .roster-btn { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; color: inherit; text-decoration: none; }
 
 /* time and the wider market */
-.port-head .clock { margin: 4px 0 0; color: var(--accent2, #9fd3ff); font-size: 0.9em; }
 .tag.mk { font-size: 0.72em; padding: 0 5px; margin-left: 3px; vertical-align: middle; }
 .tag.mk.exp { --c: #9be38a; }
 .tag.mk.imp { --c: #ffb35c; }
@@ -769,7 +768,7 @@ button.link, .roster-btn { clip-path: none; }
   box-shadow: 0 0 8px rgba(255, 196, 107, 0.5);
 }
 
-/* calendar strip: year · date · time */
+/* calendar strip: year · date · time · wages */
 .chrono {
   display: flex; align-items: stretch;
   border: 1px solid var(--line-hi);
@@ -789,6 +788,10 @@ button.link, .roster-btn { clip-path: none; }
 .chrono > div > small { font-size: 10px; letter-spacing: 0.08em; color: var(--muted); margin-top: 2px; white-space: nowrap; }
 .chrono-era b { color: var(--accent2); text-shadow: 0 0 12px rgba(255, 196, 107, 0.55); }
 .chrono-time b { color: #e4f1ff; }
+.chrono-pay b { color: #e4f1ff; white-space: nowrap; }
+.chrono-pay b small { margin: 0 0 0 2px; }
+.chrono-pay b small:first-child { margin: 0 5px 0 0; }
+.chrono-pay b small.owed { margin-left: 7px; color: var(--muted); }
 
 /* ship readouts */
 .stats { gap: 6px 14px; align-items: center; }
@@ -832,11 +835,6 @@ button.link, .roster-btn { clip-path: none; }
 .port { background: linear-gradient(180deg, rgba(5, 10, 22, 0.97), rgba(3, 6, 13, 0.99)); animation: portIn 0.35s var(--ease); }
 @keyframes portIn { from { opacity: 0; transform: translateY(8px); } }
 .port-head h2 { font-size: 28px; letter-spacing: 0.04em; text-shadow: 0 0 22px rgba(94, 231, 255, 0.3); }
-.port-head .clock {
-  display: inline-block; margin-top: 8px; padding: 3px 10px;
-  font-family: var(--mono); font-size: 12px; color: var(--accent);
-  border: 1px solid var(--line); border-left: 3px solid var(--accent); background: rgba(94, 231, 255, 0.05);
-}
 .news { border-color: rgba(255, 196, 107, 0.45); background: linear-gradient(90deg, rgba(255, 196, 107, 0.14), rgba(255, 196, 107, 0.03)); }
 .news::before { content: '▲ '; font-size: 0.8em; }
 .row { border-bottom-color: rgba(94, 231, 255, 0.08); }
@@ -1442,3 +1440,37 @@ em.cheap { color: #7ee6a0; font-style: normal; font-size: 11px; }
 .danger .tag.dg { --c: #ffb35c; margin: 0; padding: 0 6px; font-size: 11px; }
 .danger.d3 .tag.dg { --c: #ff7a6a; }
 .danger > small { flex-basis: 100%; color: var(--muted); }
+
+/* the calendar strip also carries wages and the next payday (user asked 2026-12-24), so make room for it:
+   tighter cells on laptops, the ship readouts on their own row on narrow windows, fitted cells on phones */
+.chrono b { white-space: nowrap; }
+@media (min-width: 1280px) and (max-width: 1600px) {
+  .topbar { gap: 12px; }
+  .chrono { padding: 0 8px; }
+  .chrono > div { padding: 4px 8px; }
+  .stats { gap: 6px 9px; }
+  .stat { min-width: 0; padding-left: 7px; }
+}
+@media (min-width: 861px) and (max-width: 1279px) {
+  .topbar { grid-template-columns: auto 1fr auto; grid-template-areas: 'brand chrono actions' 'stats stats stats'; gap: 6px 14px; }
+  .brand { grid-area: brand; }
+  .chrono { grid-area: chrono; justify-self: start; }
+  .stats { grid-area: stats; }
+  .top-actions { grid-area: actions; }
+}
+@media (min-width: 861px) and (max-width: 1023px) { .brand > div { display: none; } }
+@media (max-width: 520px) {
+  .chrono > div { flex: 1 1 auto; padding: 4px 5px; }
+  .chrono > div > small { letter-spacing: 0; }
+}
+@media (max-width: 400px) {
+  .chrono b { letter-spacing: 0; }
+  .chrono b small { font-size: 10px; margin-left: 3px; }
+  .chrono-pay b small:first-child { margin-right: 3px; }
+  .chrono-pay b small.owed { margin-left: 4px; }
+}
+@media (max-width: 350px) {
+  .chrono { padding: 0; }
+  .chrono > div { padding: 4px 3px; }
+  .chrono b { font-size: 13px; }
+}
