@@ -9,7 +9,8 @@
   "portrait_freeport": "art/gen/chatgpt-05/portrait_freeport.jpg",
   "portrait_voyager": "art/gen/chatgpt-06/portrait_voyager.jpg",
   "portrait_clan": "art/gen/chatgpt-06/portrait_clan.jpg",
-  "portrait_oracle": "art/gen/chatgpt-06/portrait_oracle.jpg"
+  "portrait_oracle": "art/gen/chatgpt-06/portrait_oracle.jpg",
+  "portrait_exile": "art/gen/chatgpt-07/portrait_exile.jpg"
  },
  "drafts": [
   "seoyun-v2"
