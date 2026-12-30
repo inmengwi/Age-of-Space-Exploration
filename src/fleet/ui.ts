@@ -10,6 +10,7 @@ import {
 import { type FleetOutcome, settleFleet, startFleet } from './outcome';
 import { COMMANDS, CREW_CMDS, type CmdId, FORMATIONS, type FormationId, HULLS } from './ships';
 import { drawShip, paintField } from './art';
+import { buzz, play as sfx, setSfx, sfxOn } from '../sfx';
 
 export function runFleet(S: GameState, id: string): Promise<FleetOutcome> {
   return new Promise((resolve) => {
@@ -126,6 +127,7 @@ class FleetScreen {
     const o = settleFleet(this.S, this.b);
     const r = o.result;
     const title = r === 'win' ? '승리' : r === 'retreat' ? '이탈' : '패배';
+    sfx(r === 'lose' ? 'lose' : 'win');
     const line = r === 'win'
       ? (this.b.spec.objective === 'escape' ? '추격을 뿌리쳤다. 도약 항적이 별빛 속으로 흩어진다.' : '마지막 적선의 엔진 불빛이 멀어진다. 함교에 안도의 숨소리가 번진다.')
       : r === 'retreat'
@@ -165,6 +167,7 @@ class FleetScreen {
         <div class="bt-turn" id="bt-turn"></div>
         <div class="bt-actions">
           <button class="ghost" id="bt-speed">빠르게</button>
+          <button class="ghost" id="bt-sound" title="효과음 켜기/끄기">소리</button>
           <button class="ghost" id="bt-auto" title="남은 함선을 자동으로 움직이고 턴을 마친다">자동 행동</button>
           <button class="primary" id="bt-end">턴 종료</button>
         </div>
@@ -184,6 +187,11 @@ class FleetScreen {
     const $ = (s: string) => this.root.querySelector<HTMLButtonElement>(s)!;
     $('#bt-end').onclick = () => void this.endTurn();
     $('#bt-auto').onclick = () => void this.autoTurn();
+    $('#bt-sound').classList.toggle('on', sfxOn());
+    $('#bt-sound').onclick = () => {
+      setSfx(!sfxOn());
+      $('#bt-sound').classList.toggle('on', sfxOn());
+    };
     $('#bt-speed').classList.toggle('on', this.fast);
     $('#bt-speed').onclick = () => {
       this.fast = !this.fast;
@@ -566,11 +574,14 @@ class FleetScreen {
         for (const p of ev.pulls) this.float({ x: d.x, y: d.y - 0.3 }, `${p.body} 중력 ${arrow(p.dx, p.dy)}`, '#c9b6ff');
         if (ev.crash) {
           this.addFx({ kind: 'boom', dur: 700, x: d.x, y: d.y, size: 1.4 });
+          sfx('boom', 0.6);
+          this.quake(true);
           this.float(s, `충돌! -${ev.crashDmg}`, '#ff8a5a');
           this.log(`${s.name} 행성에 충돌 (-${ev.crashDmg})`);
           d.hull = Math.max(0, d.hull - ev.crashDmg);
         }
         if (ev.rockDmg) {
+          sfx('thud', 0.4);
           this.float(s, `소행성 -${ev.rockDmg}`, '#d8b48a');
           d.hull = Math.max(0, d.hull - ev.rockDmg);
         }
@@ -588,9 +599,11 @@ class FleetScreen {
         const color = a.side === 'ally' ? (a.npc ? '#9be38a' : '#8fe9ff') : '#ff6a5a';
         if (ev.weapon === 'beam') {
           this.addFx({ kind: 'beam', dur: 380, x: da.x, y: da.y, x2: dt.x + (ev.hit ? 0 : 0.6), y2: dt.y + (ev.hit ? 0 : -0.5), color });
+          sfx('beam');
           await this.ms(200);
         } else {
           this.addFx({ kind: 'torp', dur: 520, x: da.x, y: da.y, x2: dt.x + (ev.hit ? 0 : 0.8), y2: dt.y + (ev.hit ? 0 : 0.7), color });
+          sfx('torp');
           await this.ms(500);
         }
         const what = ev.weapon === 'beam' ? '포격' : '어뢰';
@@ -598,16 +611,22 @@ class FleetScreen {
           dt.shield = Math.max(0, dt.shield - ev.shieldDmg);
           dt.hull = Math.max(0, dt.hull - ev.dmg);
           this.addFx({ kind: 'boom', dur: 450, x: dt.x, y: dt.y, size: ev.weapon === 'torpedo' ? 1 : 0.55 });
+          sfx(ev.crit ? 'crit' : ev.dmg ? 'hit' : 'zap', ev.weapon === 'torpedo' ? 0.8 : 0.4);
+          if (ev.crit || ev.weapon === 'torpedo') this.quake(ev.crit);
           const parts = [ev.dmg ? `-${ev.dmg}` : '', ev.shieldDmg ? `보호막 -${ev.shieldDmg}` : ''].filter(Boolean).join(' ');
           this.float(t, `${ev.crit ? '치명타! ' : ''}${parts || '0'}`, ev.dmg ? (ev.crit ? '#ffd34a' : '#ffffff') : '#8fc8ff');
           this.log(`${a.name} ${what} → ${t.name} ${ev.dmg ? `선체 ${ev.dmg}` : ''}${ev.shieldDmg ? ` 보호막 ${ev.shieldDmg}` : ''}${ev.sunk ? ' · 격침!' : ''}`);
         } else {
           this.float(t, ev.weapon === 'torpedo' ? '요격·빗나감' : '빗나감', '#a6b2d4');
+          sfx('miss');
           this.log(`${a.name} ${what} → ${t.name} 빗나감`);
         }
         await this.ms(300);
         if (ev.sunk) {
           this.addFx({ kind: 'boom', dur: 900, x: dt.x, y: dt.y, size: 1.8 });
+          sfx('sunk');
+          this.quake(true);
+          buzz(60);
           await this.ms(200);
           dt.alpha = 0;
           await this.ms(300);
@@ -620,6 +639,7 @@ class FleetScreen {
           d.hull = s.hull;
           d.shield = s.shield;
           this.float(s, ev.id === 'jam' ? '교란!' : '수리', ev.id === 'jam' ? '#ffe05a' : '#7dffb0');
+          sfx(ev.id === 'jam' ? 'zap' : 'heal');
         } else this.showBanner(ev.text, 'ally');
         this.renderAll();
         await this.ms(500);
@@ -633,6 +653,7 @@ class FleetScreen {
         this.log(ev.side === 'enemy' ? '── 적 차례' : `── ${ev.turn}턴 · 우리 차례`);
         this.renderTop();
         this.renderCmd();
+        sfx(ev.side === 'enemy' ? 'foe' : 'turn');
         this.showBanner(ev.side === 'enemy' ? '적 차례' : `${ev.turn}턴 · 우리 차례`, ev.side);
         await this.ms(800);
       } else if (ev.t === 'charge') {
@@ -645,6 +666,7 @@ class FleetScreen {
         await this.ms(800);
       } else if (ev.t === 'jump') {
         this.addFx({ kind: 'flash', dur: 900, x: 0, y: 0 });
+        sfx('laser');
         for (const s of this.b.ships) if (s.gone === 'jumped') this.disp.get(s.uid)!.alpha = 0;
         this.log('도약! 함대가 전장을 벗어났다');
         await this.ms(900);
@@ -652,6 +674,14 @@ class FleetScreen {
     }
     this.sync();
     this.renderAll();
+  }
+
+  private quake(big = false) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.cv.classList.remove('quake', 'quake-big');
+    void this.cv.offsetWidth;
+    this.cv.classList.add(big ? 'quake-big' : 'quake');
+    setTimeout(() => this.cv.classList.remove('quake', 'quake-big'), 420);
   }
 
   /** Brings the drawn ships in line with the true state. */
